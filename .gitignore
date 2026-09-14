@@ -13,6 +13,7 @@ Thumbs.db
 # Go
 /bin/
 /vendor/
+/static/upload/
 *.exe
 *.test
 *.out

@@ -48,7 +48,7 @@ const tableManager = useTableManager({
             order: 'desc',
             sort: 'created_at',
         },
-        expandAll: false,
+        expandAll: true,
         dblClickNotEditColumn: ['status'],
         column: [
             { type: 'selection', align: 'center', operator: false },
@@ -189,7 +189,7 @@ const sessionStateDefault = {
     expanded: [] as any[],
     scrollTop: 0,
     scrollLeft: 0,
-    expandAll: false,
+    expandAll: true,
 }
 let sessionState = sessionStateDefault
 
@@ -249,7 +249,10 @@ const restoreState = () => {
 }
 
 tableManager.opts.before!.getData = () => {
-    tableManager.table.expandAll = tableManager.table.filter!.quickSearchKeywords ? true : false
+    // 快速搜索时强制展开全部；其余情况保留当前展开状态（默认为全部展开，用户手动折叠后保持折叠）
+    if (tableManager.table.filter!.quickSearchKeywords) {
+        tableManager.table.expandAll = true
+    }
 }
 
 // 表格顶部按钮事件触发后的钩子
