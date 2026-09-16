@@ -14,6 +14,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoAuth "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/auth"
 	repoCrud "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/crud"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcCrud "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud"
 	svcGen "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud/gen"
 	tbl "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud/table"
@@ -62,7 +63,8 @@ func (h *Handler) TableList(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Exclusions []string `json:"exclusions"`
+		Exclusions []string             `json:"exclusions"`
+		Wheres     []service.WhereGroup `json:"wheres"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
@@ -80,8 +82,12 @@ func (h *Handler) TableList(c *gin.Context) {
 		tables[i].Comment = tables[i].Table + " - " + tables[i].Comment
 	}
 
+	// 根据 wheres 关键词过滤
+	tables = filterTableList(tables, req.Wheres)
+
 	httpx.Success(c, httpx.WithData(gin.H{
-		"list": tables,
+		"list":  tables,
+		"total": len(tables),
 	}))
 }
 
@@ -114,7 +120,8 @@ func (h *Handler) ModelList(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Exclusions []string `json:"exclusions"`
+		Exclusions []string             `json:"exclusions"`
+		Wheres     []service.WhereGroup `json:"wheres"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
@@ -132,8 +139,12 @@ func (h *Handler) ModelList(c *gin.Context) {
 		models[i].Comment = models[i].Name + " - " + models[i].Comment
 	}
 
+	// 根据 wheres 关键词过滤
+	models = filterModelList(models, req.Wheres)
+
 	httpx.Success(c, httpx.WithData(gin.H{
-		"list": models,
+		"list":  models,
+		"total": len(models),
 	}))
 }
 
@@ -529,6 +540,58 @@ func (h *Handler) ChatStream(c *gin.Context) {
 		// 上游流读取出错（如连接中断），流式输出到此结束
 		return
 	}
+}
+
+// filterTableList 根据 WhereGroup 条件过滤数据表列表（内存过滤）
+func filterTableList(tables []svcCrud.TableInfo, wheres []service.WhereGroup) []svcCrud.TableInfo {
+	keywords := extractKeywords(wheres)
+	if len(keywords) == 0 {
+		return tables
+	}
+	filtered := make([]svcCrud.TableInfo, 0, len(tables))
+	for _, t := range tables {
+		for _, kw := range keywords {
+			if strings.Contains(strings.ToLower(t.Table), kw) || strings.Contains(strings.ToLower(t.Comment), kw) {
+				filtered = append(filtered, t)
+				break
+			}
+		}
+	}
+	return filtered
+}
+
+// filterModelList 根据 WhereGroup 条件过滤模型列表（内存过滤）
+func filterModelList(models []svcCrud.ModelInfo, wheres []service.WhereGroup) []svcCrud.ModelInfo {
+	keywords := extractKeywords(wheres)
+	if len(keywords) == 0 {
+		return models
+	}
+	filtered := make([]svcCrud.ModelInfo, 0, len(models))
+	for _, m := range models {
+		for _, kw := range keywords {
+			if strings.Contains(strings.ToLower(m.Name), kw) || strings.Contains(strings.ToLower(m.Comment), kw) {
+				filtered = append(filtered, m)
+				break
+			}
+		}
+	}
+	return filtered
+}
+
+// extractKeywords 从 WhereGroup 中提取 ILIKE/LIKE 操作的关键词（小写）
+func extractKeywords(wheres []service.WhereGroup) []string {
+	var keywords []string
+	for _, g := range wheres {
+		for _, w := range g.Wheres {
+			op := strings.ToUpper(w.Operator)
+			if op == "ILIKE" || op == "LIKE" {
+				if v, ok := w.Value.(string); ok && v != "" {
+					keywords = append(keywords, strings.ToLower(v))
+				}
+			}
+		}
+	}
+	return keywords
 }
 
 // checkPermission 校验 CRUD 权限节点，无权限时返回 false（内部已输出响应）

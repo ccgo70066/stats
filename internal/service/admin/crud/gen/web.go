@@ -413,7 +413,7 @@ func buildIndexColumns(langPrefix string, table dto.CRUDTable, fields []dto.CRUD
 	if weigh {
 		optWidth = "140"
 	}
-	fmt.Fprintf(&b, "{ label: t('common.operate'), align: 'center', width: %s, render: 'buttons', buttons: optButtons, operator: false },\n", optWidth)
+	fmt.Fprintf(&b, "{ label: t('common.operate'), align: 'center', width: %s, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },\n", optWidth)
 	return b.String()
 }
 
@@ -508,6 +508,51 @@ func buildFormDefaultValue(f dto.CRUDFields) string {
 	}
 }
 
+// jsonArrayDesignTypes 直接绑定数组的输入组件（jsonb 字段）：
+// el-checkbox-group / el-select(multiple) 的 v-model 必须为数组，
+// 编辑回显时后端可能返回 null 或 JSON 字符串，需在表单内归一为数组，否则点击无响应
+var jsonArrayDesignTypes = map[string]bool{
+	"checkbox": true,
+	"selects":  true,
+}
+
+// buildArrayNormalizeBlock 生成 jsonb 数组字段的回显归一化代码块，names 为空时返回空串
+func buildArrayNormalizeBlock(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	quoted := make([]string, 0, len(names))
+	for _, n := range names {
+		quoted = append(quoted, "'"+strings.ReplaceAll(n, "'", "\\'")+"'")
+	}
+	return `// jsonb 数组字段回显归一化：el-checkbox-group / el-select(multiple) 的 v-model 必须为数组，
+// 编辑回显时后端可能返回 null 或 JSON 字符串，统一归一为数组，否则点击无响应
+const normalizeArrayField = (name: string) => {
+    const val = formItems.value?.[name]
+    if (Array.isArray(val)) return
+    if (typeof val === 'string') {
+        const s = val.trim()
+        if (s === '') {
+            formItems.value![name] = []
+            return
+        }
+        try {
+            const parsed = JSON.parse(s)
+            formItems.value![name] = Array.isArray(parsed) ? parsed : [parsed]
+        } catch {
+            formItems.value![name] = s.split(',')
+        }
+        return
+    }
+    formItems.value![name] = []
+}
+
+const arrayFields = [` + strings.Join(quoted, ", ") + `]
+watch(formItems, () => arrayFields.forEach((name) => normalizeArrayField(name)), { deep: true, immediate: true })
+
+`
+}
+
 // CreateIndexVueFile 创建路由入口组件（表格）index.vue
 func CreateIndexVueFile(basic map[string]dto.GenerateFileBasicDataInfo, table dto.CRUDTable, fields []dto.CRUDFields) error {
 	info := basic["views"]
@@ -579,11 +624,16 @@ func CreateDialogFormFile(basic map[string]dto.GenerateFileBasicDataInfo, table 
 	var fieldsBlock strings.Builder
 	importSet := map[string]bool{}
 	rules := make([]string, 0)
+	arrayFieldNames := make([]string, 0)
 	for _, f := range fields {
 		if f.Name == "" || !slices.Contains(table.FormFields, f.Name) {
 			continue
 		}
 		fieldsBlock.WriteString(buildFormField(langPrefix, f, importSet))
+		// 原生绑定数组的组件（jsonb），记录以便生成回显归一化代码
+		if jsonArrayDesignTypes[f.DesignType] {
+			arrayFieldNames = append(arrayFieldNames, f.Name)
+		}
 		// 验证规则取自 Form.validator（规则名数组）
 		validators := crud.FormValidators(f)
 		if len(validators) > 0 {
@@ -597,7 +647,8 @@ func CreateDialogFormFile(basic map[string]dto.GenerateFileBasicDataInfo, table 
 					parts = append(parts, "buildValidatorRule({ name: '"+v+"', title: "+fieldLabelExpr(langPrefix, f)+" })")
 				}
 			}
-			rules = append(rules, util.SnakeToLowerCamel(f.Name)+": ["+strings.Join(parts, ", ")+"],")
+			// rule key 使用蛇形字段名，与表单项 prop / formItems 绑定名保持一致
+			rules = append(rules, f.Name+": ["+strings.Join(parts, ", ")+"],")
 		}
 	}
 
@@ -605,6 +656,9 @@ func CreateDialogFormFile(basic map[string]dto.GenerateFileBasicDataInfo, table 
 	if len(rules) > 0 {
 		rulesBlock = "const rules: Partial<Record<string, FormItemRule[]>> = {\n" + strings.Join(rules, "\n") + "\n}\n"
 	}
+
+	// jsonb 数组字段回显归一化代码块（无此类字段时为空）
+	normalizeBlock := buildArrayNormalizeBlock(arrayFieldNames)
 
 	// imports 的拼接带有正确的排序，排序依据为 vscode source.organizeImports 指令排序结果
 	imports := make([]string, 0, 11)
@@ -630,14 +684,19 @@ func CreateDialogFormFile(basic map[string]dto.GenerateFileBasicDataInfo, table 
 	if len(rules) > 0 {
 		imports = append(imports, "import { buildValidatorRule } from '@/utils/validate'")
 	}
+	vueImport := "import { useTemplateRef } from 'vue'"
+	if normalizeBlock != "" {
+		vueImport = "import { useTemplateRef, watch } from 'vue'"
+	}
 	imports = append(imports,
 		"import type { FormItemRule } from 'element-plus'",
-		"import { useTemplateRef } from 'vue'",
+		vueImport,
 		"import { useI18n } from 'vue-i18n'",
 	)
 
 	content, err := crud.RenderTmpl(dialogFormTmpl, map[string]any{
 		"FormFields": fieldsBlock.String(),
+		"Normalize":  normalizeBlock,
 		"Rules":      rulesBlock,
 		"Imports":    strings.Join(imports, "\n"),
 	})
@@ -726,7 +785,16 @@ func buildFormField(langPrefix string, f dto.CRUDFields, importSet map[string]bo
 		fmt.Fprintf(&b, "<RemoteSelect v-model=\"formItems.%s\" pk=\"%s\" field=\"%s\" remote-url=\"%s\"%s%s />\n", f.Name, pk, field, url, multiple, clearAttrs)
 	case "array":
 		importSet["ArrayInput"] = true
-		fmt.Fprintf(&b, "<ArrayInput v-model=\"formItems.%s\" />\n", f.Name)
+		// 注释含字典项时，作为 ArrayInput 的 fields 列定义（key 为字段名，值为对应 i18n 标题）
+		if len(dict) > 0 {
+			fieldParts := make([]string, 0, len(dict))
+			for _, item := range dict {
+				fieldParts = append(fieldParts, item.Key+": t('"+fieldLangKey(langPrefix, f)+" "+item.Key+"')")
+			}
+			fmt.Fprintf(&b, "<ArrayInput v-model=\"formItems.%s\" :fields=\"{ %s }\" />\n", f.Name, strings.Join(fieldParts, ", "))
+		} else {
+			fmt.Fprintf(&b, "<ArrayInput v-model=\"formItems.%s\" />\n", f.Name)
+		}
 	case "datetime":
 		fmt.Fprintf(&b, "<el-date-picker class=\"w100\" v-model=\"formItems.%s\" value-format=\"YYYY-MM-DDTHH:mm:ssZ\" type=\"datetime\" :placeholder=\"%s\" />\n", f.Name, placeholderSelect)
 	case "date":

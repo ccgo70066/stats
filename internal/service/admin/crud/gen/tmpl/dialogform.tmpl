@@ -1,12 +1,13 @@
 <template>
     <!-- 对话框表单 -->
-    <el-dialog
+    <el-drawer
         class="ag-operate-dialog"
         :close-on-click-modal="false"
         :model-value="['create', 'update'].includes(manager.form.operate!)"
         @close="manager.toggleForm"
         :destroy-on-close="true"
         :draggable="true"
+        size="45%"
     >
         <template #header>
             <div class="title">
@@ -41,7 +42,7 @@
                 </el-button>
             </div>
         </template>
-    </el-dialog>
+    </el-drawer>
 </template>
 
 <script setup lang="ts">
@@ -59,6 +60,6 @@ const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
 
-{{ .Rules }}</script>
+{{ .Normalize }}{{ .Rules }}</script>
 
 <style scoped lang="scss"></style>

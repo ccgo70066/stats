@@ -2,6 +2,7 @@ package crud
 
 import (
 	"context"
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,6 +16,8 @@ import (
 	repoAuth "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/auth"
 	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	tbl "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud/table"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
+	"gorm.io/datatypes"
 )
 
 // TableInfo 数据表信息
@@ -196,6 +199,43 @@ type menuNode struct {
 	action string
 }
 
+// menuTitleEn 菜单标题的内置英文翻译，与迁移 000005 回填的标题映射保持一致
+var menuTitleEn = map[string]string{
+	"查看": "Read",
+	"添加": "Create",
+	"创建": "Create",
+	"更新": "Update",
+	"删除": "Delete",
+	"排序": "Sort",
+}
+
+// menuTitleLang 组装菜单规则的 title_lang: 优先取内置翻译；未命中时，中文标题回退到 fallback（按路由命名生成的英文），
+// fallback 也为空则视标题本身为英文（非中文时按命名转 Pascal）；均失败返回 nil
+func menuTitleLang(title string, fallback string) datatypes.JSON {
+	en, ok := menuTitleEn[title]
+	if !ok {
+		en = fallback
+		if en == "" && util.ContainsCJK(title) {
+			return nil
+		}
+		if en == "" {
+			segs := SplitPath(title)
+			if len(segs) == 0 {
+				return nil
+			}
+			for i, s := range segs {
+				segs[i] = util.SnakeToPascal(s)
+			}
+			en = strings.Join(segs, " ")
+		}
+	}
+	data, err := json.Marshal(map[string]string{"en": en})
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
 // CreateMenuRule 写入后台菜单与权限节点，多层级路由如 a/b/c 会生成 a、a/b 两个目录与 a/b/c 菜单
 func CreateMenuRule(ctx context.Context, repoAuth *repoAuth.AdminRuleRepository, basic map[string]dto.GenerateFileBasicDataInfo, table dto.CRUDTable, fields []dto.CRUDFields) error {
 	// 菜单 name/path 取前端路由路径，组件路径取视图目录
@@ -225,6 +265,7 @@ func CreateMenuRule(ctx context.Context, repoAuth *repoAuth.AdminRuleRepository,
 		children = append(children, &model.AdminRule{
 			Type:      "node",
 			Title:     n.title,
+			TitleLang: menuTitleLang(n.title, util.SnakeToPascal(n.action)),
 			Name:      menuPath + "/" + n.action,
 			Path:      &empty,
 			Icon:      &empty,
@@ -251,13 +292,22 @@ func CreateMenuRule(ctx context.Context, repoAuth *repoAuth.AdminRuleRepository,
 		ruleOpenType := &empty
 		if isLast {
 			ruleType = "menu"
-			title = table.Comment + "管理"
+			title = table.Comment
 			ruleComponent = &component
 			ruleOpenType = new("tab")
+		}
+		// 英文标题回退: 按当前层级路由段生成 Pascal 英文，如 user_log -> User Log
+		titleFallback := ""
+		if fbSegs := SplitPath(levelPath); len(fbSegs) > 0 {
+			for i, s := range fbSegs {
+				fbSegs[i] = util.SnakeToPascal(s)
+			}
+			titleFallback = strings.Join(fbSegs, " ")
 		}
 		rule := &model.AdminRule{
 			Type:      ruleType,
 			Title:     title,
+			TitleLang: menuTitleLang(title, titleFallback),
 			Name:      levelPath,
 			Path:      &levelPath,
 			Icon:      &empty,

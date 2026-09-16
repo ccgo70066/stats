@@ -777,6 +777,14 @@ const onFieldDesignTypeChange = (designType: string) => {
             state.fields[state.activateField] = handleFieldAttr(fieldDesignData)
             state.fields[state.activateField].name = name
 
+            // 注释合并：保留原注释，追加到预设新注释之后，字段名以外属性重置但注释不丢失
+            const newComment = state.fields[state.activateField].comment ?? ''
+            const originalComment = field.comment ?? ''
+            if (originalComment && originalComment != newComment) {
+                let comment = newComment ? `${newComment}-${originalComment}` : originalComment
+                state.fields[state.activateField].comment = originalComment
+            }
+
             if (fieldDesignData.primaryKey) {
                 // 设置为默认排序字段、快速搜索字段
                 state.table.quickSearchField.push(state.fields[state.activateField].uuid!)
@@ -1170,7 +1178,22 @@ const handleFieldAttr = (field: FieldItem) => {
     field.form = designTypeAttr.form
     field.table = designTypeAttr.table
     field.uuid = uuid()
+    presetRequiredValidator(field)
     return field
+}
+
+/**
+ * Allow null 为 false 的字段自动预填必填验证规则
+ * 例外：主键字段、switch 开关字段、有 INPUT 默认值的字段（提交时不会为空）
+ */
+const presetRequiredValidator = (field: FieldItem) => {
+    if (field.null || field.primaryKey || field.designType == 'switch') return
+    if (field.defaultType == 'INPUT' && field.default) return
+    const validatorAttr = (field.form as AnyObj)['validator']
+    // pk 等设计类型没有 validator 属性，跳过
+    if (!validatorAttr || !Array.isArray(validatorAttr.value)) return
+    if (validatorAttr.value.includes('required')) return
+    validatorAttr.value.push('required')
 }
 
 /**

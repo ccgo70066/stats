@@ -73,7 +73,7 @@ const optButtons: OptButton[] = [
         },
     },
     {
-        render: 'confirm',
+        render: 'tip',
         name: 'copy',
         icon: 'lucide-copy-plus',
         type: 'primary',

@@ -70,3 +70,13 @@ func UintsToStrs(ids []uint) []string {
 	}
 	return result
 }
+
+// ContainsCJK 判断字符串是否包含 CJK 统一表意文字（基本区 + 扩展 A 区）
+func ContainsCJK(s string) bool {
+	for _, r := range s {
+		if (r >= 0x4E00 && r <= 0x9FFF) || (r >= 0x3400 && r <= 0x4DBF) {
+			return true
+		}
+	}
+	return false
+}
