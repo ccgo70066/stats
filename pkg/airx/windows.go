@@ -11,12 +11,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var (
-	ntdll            = windows.NewLazySystemDLL("ntdll.dll")
-	ntSuspendProcess = ntdll.NewProc("NtSuspendProcess")
-	ntResumeProcess  = ntdll.NewProc("NtResumeProcess")
-)
-
 // AirPID 沿当前进程的父进程链向上查找 air.exe，返回其 PID
 //
 // Windows 下 os.Getppid() 不可靠（InheritedFromUniqueProcessId 可能为 0 或非 air），
@@ -63,22 +57,23 @@ func isAirProcess(pid int) bool {
 	return strings.EqualFold(filepath.Base(windows.UTF16ToString(buf[:size])), "air.exe")
 }
 
-// pauseProcess 通过 NtSuspendProcess 挂起进程
-func pauseProcess(pid int) {
-	handle, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(pid))
-	if err != nil {
-		return
-	}
-	defer windows.CloseHandle(handle)
-	ntSuspendProcess.Call(uintptr(handle))
-}
+// stillActive 是 GetExitCodeProcess 对仍在运行进程返回的退出码（STILL_ACTIVE，值 259）
+const stillActive = 259
 
-// resumeProcess 通过 NtResumeProcess 恢复进程
-func resumeProcess(pid int) {
-	handle, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(pid))
+// processAlive 判断指定 PID 的进程是否仍存活
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
-		return
+		return false
 	}
 	defer windows.CloseHandle(handle)
-	ntResumeProcess.Call(uintptr(handle))
+
+	var code uint32
+	if err := windows.GetExitCodeProcess(handle, &code); err != nil {
+		return false
+	}
+	return code == stillActive
 }

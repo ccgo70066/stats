@@ -33,7 +33,9 @@ follow_symlink = true
 log = "air.log"
 
 # 执行的命令
-cmd = "go build -o ./tmp/main ./cmd/main.go"
+# 构建前先经 airwait 等待热重载锁解除：CRUD 生成/删除代码期间会创建锁文件（pkg/airx），
+# 避免生成过程中被热重启打断；锁文件方式不会像 SIGSTOP 那样把前台 air 挤到后台，Ctrl+C 仍可停止服务
+cmd = "go run ./cmd/airwait && go build -o ./tmp/main ./cmd/main.go"
 #cmd = "go run ./cmd/main.go"
 
 # 运行的二进制文件

@@ -36,12 +36,12 @@ func isAirProcess(pid int) bool {
 	return filepath.Base(strings.TrimSpace(string(out))) == "air"
 }
 
-// pauseProcess 通过 SIGSTOP 挂起进程
-func pauseProcess(pid int) {
-	_ = syscall.Kill(pid, syscall.SIGSTOP)
-}
-
-// resumeProcess 通过 SIGCONT 恢复进程
-func resumeProcess(pid int) {
-	_ = syscall.Kill(pid, syscall.SIGCONT)
+// processAlive 判断指定 PID 的进程是否仍存活
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	// 信号 0 不实际投递，仅用于探测进程是否存在；EPERM 表示进程存在但无权限
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
 }
