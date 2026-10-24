@@ -109,3 +109,17 @@ type CrudLog struct {
 func (CrudLog) TableName() string {
 	return "crud_logs"
 }
+
+// DebugLog 调试日志模型
+type DebugLog struct {
+	ID        uint      `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
+	Title     string    `gorm:"comment:标题;type:varchar(500);not null;default:''" json:"title"`
+	SubTitle  string    `gorm:"comment:副标题;type:varchar(500);default:''" json:"sub_title"`
+	Content   string    `gorm:"comment:内容;type:text" json:"content"`
+	CreatedAt time.Time `gorm:"comment:创建时间" json:"created_at"`
+}
+
+// TableName 指定 DebugLog 模型表名
+func (DebugLog) TableName() string {
+	return "debug_log"
+}

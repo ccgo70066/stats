@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/crontab"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	"github.com/ai-go-hub/ai-go-admin/internal/router"
@@ -61,6 +62,10 @@ func Run(cmd *cobra.Command, args []string) error {
 
 	// 注册路由
 	router.Setup(engine)
+
+	// 启动定时任务调度器
+	crontab.Manager().Start()
+	defer crontab.Manager().Stop()
 
 	cfg := config.Get()
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)

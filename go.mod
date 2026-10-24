@@ -19,6 +19,7 @@ require (
 	github.com/gin-contrib/cors v1.7.7
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/microcosm-cc/bluemonday v1.0.27
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/spf13/cobra v1.10.2
 	gorm.io/datatypes v1.2.7
 	gorm.io/driver/mysql v1.5.7
