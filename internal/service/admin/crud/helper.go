@@ -341,17 +341,7 @@ func TableFieldComments(ctx context.Context, table string) (map[string]string, e
 	table = WithPrefix(table)
 
 	var fields []FieldInfo
-	if err := db.Raw(`
-SELECT
-    a.attname AS "name",
-    COALESCE(col_description(a.attrelid, a.attnum), '') AS "comment"
-FROM pg_catalog.pg_attribute a
-JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = current_schema()
-    AND c.relname = ?
-    AND a.attnum > 0
-    AND NOT a.attisdropped`, table).Scan(&fields).Error; err != nil {
+	if err := db.Raw(tbl.Current().FieldCommentsSQL(), table).Scan(&fields).Error; err != nil {
 		return nil, err
 	}
 
@@ -368,12 +358,7 @@ func TableComment(ctx context.Context, table string) (string, error) {
 	table = WithPrefix(table)
 
 	var comment string
-	if err := db.Raw(`
-SELECT COALESCE(obj_description(t.oid, 'pg_class'), '') AS "comment"
-FROM pg_catalog.pg_class t
-JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
-WHERE n.nspname = current_schema()
-    AND t.relname = ?`, table).Scan(&comment).Error; err != nil {
+	if err := db.Raw(tbl.Current().TableCommentSQL(), table).Scan(&comment).Error; err != nil {
 		return "", err
 	}
 	return comment, nil
@@ -381,20 +366,7 @@ WHERE n.nspname = current_schema()
 
 // TableExists 检查数据表是否存在
 func (s *Service) TableExists(ctx context.Context, table string) (bool, error) {
-	db := database.DB().WithContext(ctx)
-	table = WithPrefix(table)
-
-	var count int64
-	if err := db.Raw(`
-SELECT COUNT(*) AS count
-FROM pg_catalog.pg_class t
-JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
-WHERE n.nspname = current_schema()
-    AND t.relkind = 'r'
-    AND t.relname = ?`, table).Scan(&count).Error; err != nil {
-		return false, err
-	}
-	return count > 0, nil
+	return tbl.TableExists(ctx, WithPrefix(table)), nil
 }
 
 // TableEmpty 判断数据表是否为空（无数据行）；表不存在时视为空

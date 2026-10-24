@@ -29,7 +29,7 @@ func NewConfigService(repo *repoCommon.ConfigRepository) *ConfigService {
 func (s *ConfigService) BatchSave(ctx context.Context, group string, data map[string]string) error {
 	// 预加载该分组配置的 name -> type 映射，对 editor 类型值做反 XSS 清洗
 	list, err := gorm.G[model.Config](s.repo.DB()).
-		Where(`"group" = ?`, group).
+		Where(map[string]any{"group": group}).
 		Find(ctx)
 	if err != nil {
 		return err
@@ -45,7 +45,7 @@ func (s *ConfigService) BatchSave(ctx context.Context, group string, data map[st
 		}
 		_, err := gorm.G[map[string]any](s.repo.DB()).
 			Table(model.Config{}.TableName()).
-			Where(`name = ? AND "group" = ?`, name, group).
+			Where(map[string]any{"name": name, "group": group}).
 			Updates(ctx, map[string]any{"value": value})
 		if err != nil {
 			return err

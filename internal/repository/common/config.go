@@ -70,7 +70,7 @@ func (r *ConfigRepository) GetConfigGroups(ctx context.Context) ([]ConfigGroupIt
 // GetConfigsByGroup 获取指定分组的配置
 func (r *ConfigRepository) GetConfigsByGroup(ctx context.Context, group string) (map[string]string, error) {
 	list, err := gorm.G[model.Config](r.DB()).
-		Where(`"group" = ?`, group).
+		Where(map[string]any{"group": group}).
 		Find(ctx)
 	if err != nil {
 		return nil, err

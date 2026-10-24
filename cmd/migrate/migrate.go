@@ -4,17 +4,19 @@ import (
 	"embed"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 
 	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/mysql"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/spf13/cobra"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations
 var migrationFS embed.FS
 
 // NewCommand 返回数据库迁移命令组
@@ -41,9 +43,19 @@ func NewCommand() *cobra.Command {
 	return root
 }
 
+// dialect 依据配置返回迁移方言目录名（postgres / mysql）
+func dialect() string {
+	switch strings.ToLower(strings.TrimSpace(config.Get().Database.Type)) {
+	case "mysql":
+		return "mysql"
+	default:
+		return "postgres"
+	}
+}
+
 // newMigrate 基于内嵌迁移文件与项目数据库配置构造迁移实例
 func newMigrate() (*migrate.Migrate, error) {
-	src, err := iofs.New(migrationFS, "migrations")
+	src, err := iofs.New(migrationFS, "migrations/"+dialect())
 	if err != nil {
 		return nil, fmt.Errorf("加载内嵌迁移文件: %w", err)
 	}
@@ -61,9 +73,24 @@ func newMigrate() (*migrate.Migrate, error) {
 	return m, nil
 }
 
-// dsn 依据项目数据库写库配置生成 PostgreSQL 连接 URL
+// dsn 依据项目数据库写库配置生成对应方言的连接 URL
 func dsn() string {
-	c := config.Get().Database.Write
+	c := config.Get().Database.Active().Write
+	tz := config.Get().App.Timezone
+
+	if dialect() == "mysql" {
+		userinfo := ""
+		if c.User != "" {
+			userinfo = url.UserPassword(c.User, c.Password).String() + "@"
+		}
+		dsn := fmt.Sprintf("mysql://%stcp(%s:%d)/%s?charset=utf8mb4&parseTime=true&multiStatements=true",
+			userinfo, c.Host, c.Port, c.DBName)
+		if tz != "" {
+			dsn += "&loc=" + url.QueryEscape(tz)
+		}
+		return dsn
+	}
+
 	u := &url.URL{
 		Scheme: "postgres",
 		User:   url.UserPassword(c.User, c.Password),
@@ -72,7 +99,7 @@ func dsn() string {
 	}
 	q := u.Query()
 	q.Set("sslmode", c.SSLMode)
-	if tz := config.Get().App.Timezone; tz != "" {
+	if tz != "" {
 		q.Set("TimeZone", tz)
 	}
 	u.RawQuery = q.Encode()

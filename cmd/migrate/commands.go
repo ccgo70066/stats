@@ -88,7 +88,7 @@ type migEntry struct {
 
 // parseMigrations 从内嵌迁移文件中解析并按版本号排序
 func parseMigrations() ([]migEntry, error) {
-	entries, err := fs.ReadDir(migrationFS, "migrations")
+	entries, err := fs.ReadDir(migrationFS, "migrations/"+dialect())
 	if err != nil {
 		return nil, fmt.Errorf("读取内嵌迁移文件: %w", err)
 	}
@@ -185,11 +185,11 @@ func forceCmd() *cobra.Command {
 func createCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "create <name>",
-		Short: "创建一对新的迁移 SQL 文件（版本号自动递增）",
+		Short: "创建一对新的迁移 SQL 文件（版本号自动递增，同时生成 postgres/mysql 两种方言）",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
-			dir := filepath.Join("cmd", "migrate", "migrations")
+			base := filepath.Join("cmd", "migrate", "migrations")
 
 			// 找到下一个版本号
 			migs, err := parseMigrations()
@@ -202,20 +202,23 @@ func createCmd() *cobra.Command {
 			}
 			ver := fmt.Sprintf("%06d", next)
 
-			upFile := filepath.Join(dir, fmt.Sprintf("%s_%s.up.sql", ver, name))
-			downFile := filepath.Join(dir, fmt.Sprintf("%s_%s.down.sql", ver, name))
+			for _, d := range []string{"postgres", "mysql"} {
+				dir := filepath.Join(base, d)
+				upFile := filepath.Join(dir, fmt.Sprintf("%s_%s.up.sql", ver, name))
+				downFile := filepath.Join(dir, fmt.Sprintf("%s_%s.down.sql", ver, name))
 
-			upContent := fmt.Sprintf("-- 创建 %s 相关表\n", name)
-			downContent := fmt.Sprintf("-- 回滚: 删除 %s 相关表\n", name)
+				upContent := fmt.Sprintf("-- 创建 %s 相关表（%s 方言）\n", name, d)
+				downContent := fmt.Sprintf("-- 回滚: 删除 %s 相关表（%s 方言）\n", name, d)
 
-			if err := os.WriteFile(upFile, []byte(upContent), 0644); err != nil {
-				return fmt.Errorf("创建 %s: %w", upFile, err)
+				if err := os.WriteFile(upFile, []byte(upContent), 0644); err != nil {
+					return fmt.Errorf("创建 %s: %w", upFile, err)
+				}
+				if err := os.WriteFile(downFile, []byte(downContent), 0644); err != nil {
+					return fmt.Errorf("创建 %s: %w", downFile, err)
+				}
+
+				fmt.Printf("已创建迁移文件:\n  %s\n  %s\n", upFile, downFile)
 			}
-			if err := os.WriteFile(downFile, []byte(downContent), 0644); err != nil {
-				return fmt.Errorf("创建 %s: %w", downFile, err)
-			}
-
-			fmt.Printf("已创建迁移文件:\n  %s\n  %s\n", upFile, downFile)
 			return nil
 		},
 	}

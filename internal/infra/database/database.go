@@ -3,6 +3,7 @@ package database
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -22,6 +24,7 @@ var db *gorm.DB
 // 初始化数据库连接
 func Init() error {
 	cfg := config.Get().Database
+	active := cfg.Active()
 
 	// 自定义 GORM logger: 忽略 ErrRecordNotFound 日志（仅日志层，程序行为不变）
 	newLogger := logger.New(
@@ -42,7 +45,11 @@ func Init() error {
 	}
 
 	var err error
-	db, err = gorm.Open(postgres.Open(buildDSN(cfg.Write)), gormCfg)
+	writeDialector, err := buildDialector(cfg.Type, active.Write)
+	if err != nil {
+		return err
+	}
+	db, err = gorm.Open(writeDialector, gormCfg)
 	if err != nil {
 		return fmt.Errorf("connect write database: %w", err)
 	}
@@ -53,18 +60,22 @@ func Init() error {
 	}
 
 	// 连接池配置
-	sqlDB.SetMaxOpenConns(cfg.Write.MaxOpenConns)
-	sqlDB.SetMaxIdleConns(cfg.Write.MaxIdleConns)
-	sqlDB.SetConnMaxLifetime(time.Duration(cfg.Write.ConnMaxLifetime) * time.Second)
+	sqlDB.SetMaxOpenConns(active.Write.MaxOpenConns)
+	sqlDB.SetMaxIdleConns(active.Write.MaxIdleConns)
+	sqlDB.SetConnMaxLifetime(time.Duration(active.Write.ConnMaxLifetime) * time.Second)
 
 	// 配置读写分离
-	if cfg.Read.Enabled {
+	if active.Read.Enabled {
+		readDialector, err := buildDialector(cfg.Type, active.Read.DatabaseSource)
+		if err != nil {
+			return err
+		}
 		resolver := dbresolver.Register(dbresolver.Config{
-			Replicas: []gorm.Dialector{postgres.Open(buildDSN(cfg.Read.DatabaseSource))},
+			Replicas: []gorm.Dialector{readDialector},
 		})
-		resolver.SetMaxOpenConns(cfg.Read.MaxOpenConns)
-		resolver.SetMaxIdleConns(cfg.Read.MaxIdleConns)
-		resolver.SetConnMaxLifetime(time.Duration(cfg.Read.ConnMaxLifetime) * time.Second)
+		resolver.SetMaxOpenConns(active.Read.MaxOpenConns)
+		resolver.SetMaxIdleConns(active.Read.MaxIdleConns)
+		resolver.SetConnMaxLifetime(time.Duration(active.Read.ConnMaxLifetime) * time.Second)
 
 		if err := db.Use(resolver); err != nil {
 			return fmt.Errorf("configure read database: %w", err)
@@ -92,8 +103,20 @@ func FromContext(c *gin.Context) *gorm.DB {
 	return c.MustGet("db").(*gorm.DB)
 }
 
+// 根据数据库类型构建对应的 GORM Dialector
+func buildDialector(dbType string, src config.DatabaseSource) (gorm.Dialector, error) {
+	switch strings.ToLower(strings.TrimSpace(dbType)) {
+	case "mysql":
+		return mysql.Open(buildMySQLDSN(src)), nil
+	case "postgres", "postgresql", "":
+		return postgres.Open(buildPostgresDSN(src)), nil
+	default:
+		return nil, fmt.Errorf("unsupported database type: %s", dbType)
+	}
+}
+
 // 根据配置构建 PostgreSQL DSN
-func buildDSN(src config.DatabaseSource) string {
+func buildPostgresDSN(src config.DatabaseSource) string {
 	// 密码为空时省略 password 键
 	// 非空时按 libpq 规则转义并单引号包裹，兼容密码含空格、引号等特殊字符
 	password := ""
@@ -106,4 +129,23 @@ func buildDSN(src config.DatabaseSource) string {
 	return fmt.Sprintf("host=%s user=%s%s dbname=%s port=%d sslmode=%s TimeZone=%s",
 		src.Host, src.User, password, src.DBName, src.Port, src.SSLMode, config.Get().App.Timezone,
 	)
+}
+
+// 根据配置构建 MySQL DSN
+func buildMySQLDSN(src config.DatabaseSource) string {
+	// loc 需要 URL 转义（时区名如 Asia/Shanghai 含 `/`）
+	loc := url.QueryEscape(config.Get().App.Timezone)
+
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=%s",
+		src.User, src.Password, src.Host, src.Port, src.DBName, loc,
+	)
+
+	// sslmode 映射到 MySQL 的 tls 参数（为空或 disable 时不启用 TLS）
+	switch strings.ToLower(src.SSLMode) {
+	case "", "disable", "disabled":
+	default:
+		dsn += "&tls=" + url.QueryEscape(src.SSLMode)
+	}
+
+	return dsn
 }

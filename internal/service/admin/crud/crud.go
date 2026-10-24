@@ -57,25 +57,15 @@ func NewService(configRepo *repoCommon.ConfigRepository) *Service {
 func (s *Service) TableList(ctx context.Context, exclusions []string) ([]TableInfo, error) {
 	db := database.DB().WithContext(ctx)
 
-	q := `
-SELECT
-    c.relname AS "table",
-    COALESCE(obj_description(c.oid, 'pg_class'), '') AS "comment"
-FROM pg_catalog.pg_class c
-JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relkind = 'r'
-    AND n.nspname = current_schema()
-`
 	var args []any
 	if len(exclusions) > 0 {
 		excluded := make([]string, 0, len(exclusions))
 		for _, name := range exclusions {
 			excluded = append(excluded, WithPrefix(name))
 		}
-		q += "    AND c.relname NOT IN (?)\n"
 		args = append(args, excluded)
 	}
-	q += "ORDER BY c.relname"
+	q := tbl.Current().TablesSQL(len(args) > 0)
 
 	var tables []TableInfo
 	if err := db.Raw(q, args...).Scan(&tables).Error; err != nil {
@@ -91,27 +81,7 @@ func (s *Service) TableFieldList(ctx context.Context, table string) (string, []F
 	table = WithPrefix(table)
 
 	var fields []FieldInfo
-	fieldsSQL := `
-SELECT
-    a.attname AS "name",
-    COALESCE(col_description(a.attrelid, a.attnum), '') AS "comment",
-    EXISTS (
-        SELECT 1
-        FROM pg_catalog.pg_index i
-        WHERE i.indrelid = a.attrelid
-            AND i.indisprimary
-            AND a.attnum = ANY(i.indkey)
-    ) AS "is_pk"
-FROM pg_catalog.pg_attribute a
-JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = current_schema()
-    AND c.relname = ?
-    AND a.attnum > 0
-    AND NOT a.attisdropped
-ORDER BY a.attnum
-`
-	if err := db.Raw(fieldsSQL, table).Scan(&fields).Error; err != nil {
+	if err := db.Raw(tbl.Current().FieldsSQL(), table).Scan(&fields).Error; err != nil {
 		return "", nil, err
 	}
 

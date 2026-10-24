@@ -25,26 +25,50 @@ cdn:
   url_params:
 
 database:
+  # 切换数据库只需修改 type: mysql | postgres，下方两套连接参数常驻，改一处即生效
   type: postgres
   prefix:
-  write:
-    host: 127.0.0.1
-    port: 5432
-    user: postgres
-    password: "123456"
-    dbname: aigo
-    sslmode: disable
-    max_open_conns: 25
-    max_idle_conns: 10
-    conn_max_lifetime: 300 # 秒
-  read:
-    enabled: false # 是否启用读写分离
-    host: 
-    port: 5433 # 读副本默认配置了不同的端口号
-    user: 
-    password: 
-    dbname: 
-    sslmode: disable
-    max_open_conns: 50
-    max_idle_conns: 20
-    conn_max_lifetime: 300 # 秒
+  mysql:
+    write:
+      host: 127.0.0.1
+      port: 3306
+      user: root
+      password: "123456"
+      dbname: go_base
+      sslmode: disable
+      max_open_conns: 25
+      max_idle_conns: 10
+      conn_max_lifetime: 300 # 秒
+    read:
+      enabled: false # 是否启用读写分离
+      host:
+      port: 3307 # 读副本默认配置了不同的端口号
+      user:
+      password:
+      dbname:
+      sslmode: disable
+      max_open_conns: 50
+      max_idle_conns: 20
+      conn_max_lifetime: 300 # 秒
+  postgres:
+    write:
+      host: 127.0.0.1
+      port: 5432
+      user: postgres
+      password: "123456"
+      dbname: aigo
+      sslmode: disable
+      max_open_conns: 25
+      max_idle_conns: 10
+      conn_max_lifetime: 300 # 秒
+    read:
+      enabled: false # 是否启用读写分离
+      host:
+      port: 5433 # 读副本默认配置了不同的端口号
+      user:
+      password:
+      dbname:
+      sslmode: disable
+      max_open_conns: 50
+      max_idle_conns: 20
+      conn_max_lifetime: 300 # 秒

@@ -44,47 +44,14 @@ type RawColumn struct {
 	IsUnique           bool
 }
 
-// columnsSQL 查询数据表字段元数据
-const columnsSQL = `
-SELECT
-    c.column_name AS "name",
-    c.data_type AS "data_type",
-    c.character_maximum_length AS "length",
-    c.numeric_precision AS "numeric_precision",
-    c.numeric_scale AS "numeric_scale",
-    c.is_nullable AS "is_nullable",
-    c.column_default AS "column_default",
-    c.is_identity AS "is_identity",
-    c.identity_generation AS "identity_generation",
-    COALESCE(pg_catalog.col_description(t.oid, c.ordinal_position), '') AS "comment",
-    EXISTS (
-        SELECT 1 FROM pg_catalog.pg_index i
-        WHERE i.indrelid = t.oid
-            AND i.indisprimary
-            AND c.ordinal_position = ANY(i.indkey)
-    ) AS "is_pk",
-    EXISTS (
-        SELECT 1 FROM pg_catalog.pg_index i
-        WHERE i.indrelid = t.oid
-            AND i.indisunique
-            AND NOT i.indisprimary
-            AND array_length(i.indkey, 1) = 1
-            AND c.ordinal_position = ANY(i.indkey)
-    ) AS "is_unique"
-FROM information_schema.columns c
-JOIN pg_catalog.pg_class t ON t.relname = c.table_name
-JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace AND n.nspname = c.table_schema
-WHERE c.table_schema = current_schema()
-    AND c.table_name = ?
-ORDER BY c.ordinal_position
-`
+// columnsSQL 已迁移至各方言实现，参见 Dialect.ColumnsSQL()
 
 // ParseFieldData 解析指定数据表的字段数据
 func ParseFieldData(ctx context.Context, table string) ([]FieldItem, error) {
 	db := database.DB().WithContext(ctx)
 
 	var cols []RawColumn
-	if err := db.Raw(columnsSQL, table).Scan(&cols).Error; err != nil {
+	if err := db.Raw(Current().ColumnsSQL(), table).Scan(&cols).Error; err != nil {
 		return nil, err
 	}
 
@@ -186,9 +153,10 @@ func cleanDefault(def string) string {
 	return strings.Join(parts, ",")
 }
 
-// normalizeType 归一化数据库字段类型为前端预设类型
+// normalizeType 归一化数据库字段类型为前端预设类型（兼容 PostgreSQL 与 MySQL 原生类型名）
 func normalizeType(dataType string) string {
 	switch dataType {
+	// PostgreSQL 原生类型名
 	case "character varying":
 		return "varchar"
 	case "character":
@@ -203,10 +171,32 @@ func normalizeType(dataType string) string {
 		return "time"
 	case "double precision":
 		return "double precision"
-	case "json", "jsonb":
-		return "jsonb"
 	case "ARRAY":
 		return "array"
+	// MySQL 原生类型名
+	case "int", "mediumint":
+		return "integer"
+	case "tinyint", "year":
+		return "smallint"
+	case "decimal":
+		return "numeric"
+	case "double":
+		return "double precision"
+	case "float":
+		return "real"
+	case "datetime", "timestamp":
+		return "timestamptz"
+	case "tinytext", "mediumtext", "longtext":
+		return "text"
+	case "enum", "set":
+		return "varchar"
+	case "blob", "tinyblob", "mediumblob", "longblob", "binary", "varbinary":
+		return "text"
+	case "bit":
+		return "boolean"
+	// 两方言共用
+	case "json", "jsonb":
+		return "jsonb"
 	default:
 		return dataType
 	}

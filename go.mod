@@ -21,6 +21,7 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/spf13/cobra v1.10.2
 	gorm.io/datatypes v1.2.7
+	gorm.io/driver/mysql v1.5.7
 )
 
 require (
@@ -29,7 +30,6 @@ require (
 	github.com/go-pkgz/expirable-cache/v3 v3.0.0 // indirect
 	github.com/go-sql-driver/mysql v1.8.1 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
-	gorm.io/driver/mysql v1.5.7 // indirect
 )
 
 require (

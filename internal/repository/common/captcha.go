@@ -24,7 +24,7 @@ func NewCaptchaRepository() *CaptchaRepository {
 
 // GetByKey 根据 key 查询验证码记录
 func (r *CaptchaRepository) GetByKey(ctx context.Context, key string) (*model.Captcha, error) {
-	record, err := gorm.G[model.Captcha](r.DB()).Where("key = ?", key).First(ctx)
+	record, err := gorm.G[model.Captcha](r.DB()).Where(map[string]any{"key": key}).First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -33,15 +33,14 @@ func (r *CaptchaRepository) GetByKey(ctx context.Context, key string) (*model.Ca
 
 // DeleteByKey 根据 key 删除验证码记录
 func (r *CaptchaRepository) DeleteByKey(ctx context.Context, key string) error {
-	_, err := gorm.G[model.Captcha](r.DB()).Where("key = ?", key).Delete(ctx)
+	_, err := gorm.G[model.Captcha](r.DB()).Where(map[string]any{"key": key}).Delete(ctx)
 	return err
 }
 
 // DeleteByKeyCounted 根据 key 删除验证码记录，返回实际删除的行数
 func (r *CaptchaRepository) DeleteByKeyCounted(ctx context.Context, key, captchaType string) (int, error) {
 	return gorm.G[model.Captcha](r.DB()).
-		Where("key = ?", key).
-		Where("type = ?", captchaType).
+		Where(map[string]any{"key": key, "type": captchaType}).
 		Where("expired_at > ?", time.Now()).
 		Delete(ctx)
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud"
+	tbl "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud/table"
 	"github.com/ai-go-hub/ai-go-admin/pkg/filesystem"
 	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 )
@@ -236,22 +237,9 @@ func buildBindingTag(f dto.CRUDFields) string {
 	return ""
 }
 
-// buildDBType 构建字段的 type 定义
+// buildDBType 构建字段的 type 定义（按当前数据库方言生成原生列类型）
 func buildDBType(f dto.CRUDFields) string {
-	switch f.Type {
-	case "varchar", "char":
-		if f.Length > 0 {
-			return fmt.Sprintf("%s(%d)", f.Type, f.Length)
-		}
-		return f.Type
-	case "numeric":
-		if f.Length > 0 && f.Precision > 0 {
-			return fmt.Sprintf("numeric(%d,%d)", f.Length, f.Precision)
-		}
-		return f.Type
-	default:
-		return f.Type
-	}
+	return tbl.Current().NativeType(f)
 }
 
 // buildGormDefault 构建字段的 default 值

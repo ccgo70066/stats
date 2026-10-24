@@ -103,12 +103,27 @@ type UploadConfig struct {
 	AllowSuffix []string `mapstructure:"allow_suffix"`
 }
 
+// 单个方言的连接配置（写库 + 读库）
+type DatabaseDialect struct {
+	Write DatabaseSource `mapstructure:"write"`
+	Read  ReadConfig     `mapstructure:"read"`
+}
+
 // 数据库配置
+// 通过 Type 选择使用 mysql 还是 postgres 的连接配置，切换数据库只需修改 type
 type DatabaseConfig struct {
-	Type   string
-	Prefix string
-	Write  DatabaseSource
-	Read   ReadConfig
+	Type     string          `mapstructure:"type"`
+	Prefix   string          `mapstructure:"prefix"`
+	MySQL    DatabaseDialect `mapstructure:"mysql"`
+	Postgres DatabaseDialect `mapstructure:"postgres"`
+}
+
+// Active 返回当前 Type 选中的方言连接配置（mysql / postgres），默认 postgres
+func (c DatabaseConfig) Active() DatabaseDialect {
+	if strings.ToLower(strings.TrimSpace(c.Type)) == "mysql" {
+		return c.MySQL
+	}
+	return c.Postgres
 }
 
 // 接口节流配置
