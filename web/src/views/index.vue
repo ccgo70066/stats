@@ -5,8 +5,7 @@
             <div class="navbar-inner">
                 <span class="logo">{{ config.site.name }}</span>
                 <nav class="nav-links">
-                    <a href="https://github.com/ai-go-hub/ai-go-admin" target="_blank" class="nav-link">GitHub</a>
-                    <a href="https://gitee.com/ai-go-hub/ai-go-admin" target="_blank" class="nav-link">Gitee</a>
+                    <a href="/" target="_blank" class="nav-link">home</a>
                 </nav>
             </div>
         </header>
@@ -58,7 +57,7 @@
         </section>
 
         <!-- ==================== 开发理念 ==================== -->
-        <section class="philosophy-section">
+        <section class="philosophy-section" v-if="false">
             <div class="section-header">
                 <h2>{{ $t('index.philosophyTitle') }}</h2>
                 <p>{{ $t('index.philosophySubtitle') }}</p>
@@ -89,7 +88,7 @@
         </section>
 
         <!-- ==================== 博客链接 ==================== -->
-        <section class="blog-section">
+        <section class="blog-section" v-if="false">
             <div class="section-header">
                 <h2>{{ $t('index.blogTitle') }}</h2>
                 <p>{{ $t('index.blogSubtitle') }}</p>
@@ -146,9 +145,7 @@
                     <span class="footer-tagline">{{ $t('index.footerTagline') }}</span>
                 </div>
                 <div class="footer-links">
-                    <a href="https://github.com/ai-go-hub/ai-go-admin" rel="noreferrer" target="_blank">GitHub</a>
-                    <span class="footer-divider">·</span>
-                    <a href="https://gitee.com/ai-go-hub/ai-go-admin" rel="noreferrer" target="_blank">Gitee</a>
+                    <a href="" rel="noreferrer" target="_blank">GitHub</a>
                     <template v-if="config.site.recordNumber">
                         <span class="footer-divider">·</span>
                         <a href="http://beian.miit.gov.cn/" rel="noreferrer" target="_blank">{{ config.site.recordNumber }}</a>
