@@ -21,7 +21,8 @@ func NewUploadHandler(up *upload.Service) *UploadHandler {
 // Upload 处理文件上传
 func (h *UploadHandler) Upload(c *gin.Context) {
 	topic := c.DefaultPostForm("topic", "default")
-	driver := c.DefaultPostForm("driver", "local")
+	// driver 为空时，由 Service 回退到配置 upload.type（local / minio）
+	driver := c.PostForm("driver")
 
 	file, err := c.FormFile("file")
 	if err != nil {

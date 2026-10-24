@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { upload as uploadFile } from '@/api/common'
+import { upload as uploadFile, type UploadDriver } from '@/api/common'
 import { stringToArray } from '@/components/agInput/helper'
 import { arrayFullURL, fullURL, getArrayKey, getFileNameFromPath } from '@/utils/common'
 import { uuid } from '@/utils/random'
@@ -102,8 +102,8 @@ interface Props extends /* @vue-ignore */ Partial<UploadProps> {
     modelValue: string | string[] | null
     // 业务分类，透传到上传接口 topic
     topic?: string
-    // 存储驱动，透传到上传接口 driver
-    driver?: string
+    // 存储驱动，透传到上传接口 driver；留空则由后端 upload.type 配置决定
+    driver?: UploadDriver
     // 返回带域名的完整路径
     returnFullURL?: boolean
     // 强制使用本地存储驱动
@@ -124,7 +124,7 @@ const props = withDefaults(defineProps<Props>(), {
     type: 'image',
     modelValue: () => [],
     topic: '',
-    driver: '',
+    driver: undefined,
     returnFullURL: false,
     forceLocal: false,
     hideImagePlusOnOverLimit: false,

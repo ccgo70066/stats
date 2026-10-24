@@ -95,12 +95,26 @@ type CDNConfig struct {
 }
 
 // 上传配置
+// 通过 Type 选择上传驱动（local / minio），切换存储只需修改 type
 type UploadConfig struct {
-	Dir         string   `mapstructure:"dir"`
-	URLPrefix   string   `mapstructure:"url_prefix"`
-	MaxSize     int      `mapstructure:"max_size"`
-	Filename    string   `mapstructure:"filename"`
-	AllowSuffix []string `mapstructure:"allow_suffix"`
+	Type        string      `mapstructure:"type"`
+	Dir         string      `mapstructure:"dir"`
+	URLPrefix   string      `mapstructure:"url_prefix"`
+	MaxSize     int         `mapstructure:"max_size"`
+	Filename    string      `mapstructure:"filename"`
+	AllowSuffix []string    `mapstructure:"allow_suffix"`
+	Minio       MinioConfig `mapstructure:"minio"`
+}
+
+// MinioConfig MinIO（S3 兼容）对象存储配置
+// 文件访问 URL 复用 cdn.url 前缀，故此处不含独立的访问域名配置
+type MinioConfig struct {
+	Endpoint  string `mapstructure:"endpoint"`   // 服务地址，形如 127.0.0.1:9000，不含 http(s)://
+	AccessKey string `mapstructure:"access_key"` // 访问密钥
+	SecretKey string `mapstructure:"secret_key"` // 私密密钥
+	Bucket    string `mapstructure:"bucket"`     // 存储桶名称
+	UseSSL    bool   `mapstructure:"use_ssl"`    // 是否使用 HTTPS 连接
+	Region    string `mapstructure:"region"`     // 区域，建桶时使用，可为空
 }
 
 // 单个方言的连接配置（写库 + 读库）

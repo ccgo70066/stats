@@ -55,9 +55,12 @@ func NewService(repo *repoCommon.AttachmentRepository) *Service {
 }
 
 // Upload 上传文件，校验大小与后缀白名单，按 sha1 去重（命中则引用计数 +1 并复用已存文件），入库附件记录
-// driverName 指定上传驱动名称（如 local），topic 为业务分类（如 avatar、article），userID/userType 标识上传者
+// driverName 指定上传驱动名称（为空时使用配置 upload.type，仍为空则默认 local），topic 为业务分类（如 avatar、article），userID/userType 标识上传者
 func (s *Service) Upload(ctx context.Context, header *multipart.FileHeader, driverName string, topic string, userID uint, userType string) (*Result, error) {
 	cfg := config.Get().Upload
+
+	// 解析实际使用的驱动：请求未指定时回退到配置 upload.type，再回退到 local
+	driverName = resolveDriverName(driverName, cfg.Type)
 
 	// 校验文件大小
 	if cfg.MaxSize > 0 && header.Size > int64(cfg.MaxSize) {
@@ -201,12 +204,36 @@ func Manager() *Service {
 	return instance
 }
 
+// resolveDriverName 归一化驱动名称：去除首尾空白并转小写，为空时依次回退到 fallback、local
+func resolveDriverName(name string, fallback ...string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name != "" {
+		return name
+	}
+	for _, f := range fallback {
+		if f = strings.ToLower(strings.TrimSpace(f)); f != "" {
+			return f
+		}
+	}
+	return "local"
+}
+
 // NewDriver 根据驱动名称创建上传驱动
 func NewDriver(name string) (Driver, error) {
-	switch name {
+	cfg := config.Get()
+	switch resolveDriverName(name, cfg.Upload.Type) {
 	case "local":
-		cfg := config.Get().Upload
-		return driver.NewLocal(cfg.Dir, cfg.URLPrefix), nil
+		return driver.NewLocal(cfg.Upload.Dir, cfg.Upload.URLPrefix), nil
+	case "minio":
+		return driver.NewMinio(driver.MinioOptions{
+			Endpoint:  cfg.Upload.Minio.Endpoint,
+			AccessKey: cfg.Upload.Minio.AccessKey,
+			SecretKey: cfg.Upload.Minio.SecretKey,
+			Bucket:    cfg.Upload.Minio.Bucket,
+			UseSSL:    cfg.Upload.Minio.UseSSL,
+			Region:    cfg.Upload.Minio.Region,
+			URLPrefix: cfg.CDN.URL,
+		})
 	default:
 		return nil, fmt.Errorf("不支持的上传驱动: %s", name)
 	}

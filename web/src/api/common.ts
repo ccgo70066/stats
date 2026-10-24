@@ -30,6 +30,12 @@ export function checkClickCaptcha(data: ClickRequest, apiBaseURL?: string) {
 // ==================== 文件上传 ====================
 
 /**
+ * 上传存储驱动类型：local=本地磁盘，minio=MinIO 对象存储
+ * 留空则由后端 upload.type 配置决定
+ */
+export type UploadDriver = 'local' | 'minio'
+
+/**
  * 文件上传请求参数
  */
 export interface UploadParams {
@@ -37,8 +43,8 @@ export interface UploadParams {
     file: File
     // 业务主题分类，如 avatar、article
     topic?: string
-    // 上传驱动，默认 local
-    driver?: string
+    // 上传驱动，留空则由后端 upload.type 配置决定
+    driver?: UploadDriver
 }
 
 /**
