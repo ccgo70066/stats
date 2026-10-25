@@ -1,4 +1,7 @@
 title: 规则标题
+titleLang: 多语言标题
+titleLangKey: 语言标识
+titleLangValue: 标题译文
 name: 规则名称
 pid: 上级规则
 type: 规则类型

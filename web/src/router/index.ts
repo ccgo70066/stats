@@ -1,6 +1,6 @@
-import i18n from '@/lang/index'
 import staticRoutes from '@/router/static'
 import { useConfig } from '@/stores/config'
+import { menuTitle } from '@/utils/menuTitle'
 import { loading } from '@/utils/loading'
 import { useTitle } from '@vueuse/core'
 import NProgress from 'nprogress'
@@ -30,10 +30,9 @@ router.afterEach((to) => {
     }
     NProgress.done()
 
-    // 设置浏览器标题
+    // 设置浏览器标题（多语言菜单标题随当前语言实时取值）
     const config = useConfig()
-    const titleKey = to?.meta?.title as string | undefined
-    const title = titleKey && i18n.global.te(titleKey) ? i18n.global.t(titleKey) : ''
+    const title = menuTitle(to?.meta)
     useTitle().value = title ? `${title}${config.site.name ? ' - ' + config.site.name : ''}` : `${config.site.name}`
 })
 

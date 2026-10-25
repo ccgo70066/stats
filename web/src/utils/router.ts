@@ -132,6 +132,7 @@ const handleMenuRule = (routes: any, pathPrefix = '/', type = ['menu', 'dir']) =
             meta: {
                 id: routes[key].id,
                 title: routes[key].title,
+                titleLang: routes[key].titleLang,
                 icon: routes[key].icon,
                 keepalive: routes[key].keepalive,
                 openType: routes[key].openType,
@@ -227,6 +228,7 @@ export const addRouteItem = (viewsComponent: Record<string, any>, route: any, pa
         component: component,
         meta: {
             title: route.title,
+            titleLang: route.titleLang,
             extend: route.extend,
             icon: route.icon,
             keepalive: route.keepalive,

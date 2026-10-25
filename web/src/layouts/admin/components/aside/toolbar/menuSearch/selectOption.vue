@@ -3,7 +3,7 @@
         <template v-for="(item, idx) in props.menus" :key="idx">
             <el-option
                 class="select-option"
-                :label="pad(' ', props.level * 4) + item.meta?.title"
+                :label="pad(' ', props.level * 4) + menuTitle(item.meta)"
                 :value="item.path"
                 :disabled="item.meta?.type != 'menu'"
             />
@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { pad } from 'lodash-es'
+import { menuTitle } from '@/utils/menuTitle'
 import { RouteRecordRaw } from 'vue-router'
 
 interface Props {

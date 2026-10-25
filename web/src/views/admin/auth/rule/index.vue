@@ -40,6 +40,28 @@ const tableRef = useTemplateRef('tableRef')
 const defaultIcon = 'lucide-circle'
 
 /**
+ * 多语言标题：JSON 对象 -> 键值对数组（供 ArrayInput 编辑）
+ */
+const titleLangToArray = (val: any): { key: string; value: string }[] => {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) return []
+    return Object.entries(val).map(([key, value]) => ({ key, value: String(value ?? '') }))
+}
+
+/**
+ * 多语言标题：键值对数组 -> JSON 对象（忽略空语言标识）
+ */
+const titleLangToObject = (arr: any): Record<string, string> => {
+    const obj: Record<string, string> = {}
+    if (Array.isArray(arr)) {
+        for (const item of arr) {
+            const key = String(item?.key ?? '').trim()
+            if (key) obj[key] = String(item?.value ?? '')
+        }
+    }
+    return obj
+}
+
+/**
  * 内存缓存表格的一些状态数据，供数据刷新后恢复
  */
 const sessionStateDefault = {
@@ -204,10 +226,19 @@ tableManager.opts.before!.getData = () => {
     tableManager.table.expandAll = tableManager.table.filter!.quickSearchKeywords ? true : false
 }
 
+// 提交前将多语言标题由键值对数组转回 JSON 对象（形如 {"en":"Dashboard"}）
+tableManager.opts.before!.submitForm = () => {
+    if (tableManager.form.items) {
+        tableManager.form.items.title_lang = titleLangToObject(tableManager.form.items.title_lang)
+    }
+}
+
 tableManager.opts.after!.getEditData = () => {
     if (tableManager.form.items && !tableManager.form.items.icon) {
         tableManager.form.items.icon = defaultIcon
     }
+    // 编辑回填：将多语言标题 JSON 对象转为键值对数组供 ArrayInput 编辑
+    tableManager.form.items!.title_lang = titleLangToArray(tableManager.form.items!.title_lang)
 }
 
 // 表格顶部按钮事件触发后的钩子

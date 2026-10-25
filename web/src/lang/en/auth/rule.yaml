@@ -1,4 +1,7 @@
 title: Rule title
+titleLang: Multilingual title
+titleLangKey: Lang key
+titleLangValue: Translation
 name: Rule name
 pid: Parent rule
 type: Rule type

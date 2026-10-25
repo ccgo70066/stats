@@ -20,7 +20,7 @@
                         :key="getMenuKey(menu)"
                     >
                         <Icon :size="20" :name="menu.meta?.icon ? menu.meta?.icon : config.layout.menuDefaultIcon" />
-                        <span>{{ menu.meta?.title ? menu.meta?.title : $t('layouts.untitled') }}</span>
+                        <span>{{ menuTitle(menu.meta) || $t('layouts.untitled') }}</span>
                     </el-menu-item>
                 </el-menu>
             </el-scrollbar>
@@ -52,6 +52,7 @@ import { useMenu } from '@/stores/menu'
 import { layoutMenuRef, layoutMenuScrollbarRef } from '@/stores/ref'
 import { getMenuDataByRoute } from '@/utils/common'
 import { getMenuKey, openMenu } from '@/utils/router'
+import { menuTitle } from '@/utils/menuTitle'
 import type { MenuInstance, ScrollbarInstance } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteUpdate, RouteLocationNormalized, RouteRecordRaw, useRoute, type RouteLocationNormalizedLoaded } from 'vue-router'

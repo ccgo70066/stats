@@ -54,6 +54,7 @@ export const useNavTab = defineStore('navTab', () => {
             tabView.name = menuData.name
             tabView.meta.id = menuData.meta.id
             tabView.meta.title = menuData.meta.title
+            tabView.meta.titleLang = menuData.meta.titleLang
         }
 
         for (const key in state.list) {

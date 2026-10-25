@@ -4,7 +4,7 @@
             <el-sub-menu @click="onClickSubMenu(menu)" :index="getMenuKey(menu)" :key="getMenuKey(menu)">
                 <template #title>
                     <Icon :size="18" :name="menu.meta?.icon ? menu.meta?.icon : config.layout.menuDefaultIcon" />
-                    <span>{{ menu.meta?.title ? menu.meta?.title : $t('layouts.untitled') }}</span>
+                    <span>{{ menuTitle(menu.meta) || $t('layouts.untitled') }}</span>
                 </template>
                 <MenuLeftSplitTree :extends="{ ...props.extends, level: props.extends.level + 1 }" :menus="menu.children" />
             </el-sub-menu>
@@ -12,7 +12,7 @@
         <template v-else>
             <el-menu-item @click="openMenu(menu)" :index="getMenuKey(menu)" :key="getMenuKey(menu)">
                 <Icon :size="18" :name="menu.meta?.icon ? menu.meta?.icon : config.layout.menuDefaultIcon" />
-                <span>{{ menu.meta?.title ? menu.meta?.title : $t('layouts.untitled') }}</span>
+                <span>{{ menuTitle(menu.meta) || $t('layouts.untitled') }}</span>
             </el-menu-item>
         </template>
     </template>
@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { useConfig } from '@/stores/config'
 import { getFirstMenu, getMenuKey, openMenu } from '@/utils/router'
+import { menuTitle } from '@/utils/menuTitle'
 import { ElNotification } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import type { RouteRecordRaw } from 'vue-router'

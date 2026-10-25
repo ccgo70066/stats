@@ -9,7 +9,7 @@
             :ref="tabsRefs.set"
             :key="idx"
         >
-            {{ item.meta.title }}
+            {{ menuTitle(item.meta) }}
             <transition @after-leave="selectNavTab(tabsRefs[navTab.state.activeIndex])" name="el-fade-in">
                 <Icon v-show="navTab.state.list.length > 1" class="close-icon" @click.stop="closeTab(item)" size="15" name="el-close" />
             </transition>
@@ -29,6 +29,7 @@ import { useMenu } from '@/stores/menu'
 import { useNavTab } from '@/stores/navTab'
 import horizontalScroll from '@/utils/horizontalScroll'
 import { getFirstMenu } from '@/utils/router'
+import { menuTitle } from '@/utils/menuTitle'
 import { useTemplateRefsList } from '@vueuse/core'
 import { nextTick, onMounted, reactive, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'

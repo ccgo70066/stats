@@ -58,6 +58,14 @@
                         <el-input v-model="formItems.title" :placeholder="t('common.pleaseEnter', { field: t('auth.rule.title') })"></el-input>
                     </el-form-item>
 
+                    <el-form-item :label="t('auth.rule.titleLang')" prop="title_lang">
+                        <ArrayInput
+                            v-model="formItems.title_lang"
+                            :key-title="t('auth.rule.titleLangKey')"
+                            :value-title="t('auth.rule.titleLangValue')"
+                        />
+                    </el-form-item>
+
                     <el-form-item :label="t('auth.rule.name')" prop="name">
                         <el-input v-model="formItems.name" :placeholder="t('common.pleaseEnter', { field: t('auth.rule.name') })"></el-input>
                     </el-form-item>
@@ -152,6 +160,7 @@ import type { FormItemRule } from 'element-plus'
 import { reactive, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconSelect from '@/components/agInput/components/iconSelect.vue'
+import ArrayInput from '@/components/agInput/components/array.vue'
 import { useConfig } from '@/stores/config'
 import { buildValidatorRule } from '@/utils/validate'
 import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'

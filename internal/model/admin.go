@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -34,24 +35,25 @@ func (Admin) TableName() string {
 
 // AdminRule 菜单和权限规则模型
 type AdminRule struct {
-	ID        uint         `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
-	Pid       *uint        `gorm:"comment:上级规则" json:"pid"`
-	Type      string       `gorm:"comment:规则类型:dir=规则目录,menu=菜单项,node=权限节点;type:varchar(64);not null;default:''" binding:"required,oneof=dir menu node" json:"type"`
-	Title     string       `gorm:"comment:规则标题;type:varchar(64);not null;default:''" binding:"required" json:"title"`
-	Name      string       `gorm:"comment:规则名称;type:varchar(64);not null;default:''" binding:"required" json:"name"`
-	Path      *string      `gorm:"comment:菜单路由路径;type:varchar(255);default:''" json:"path"`
-	Icon      *string      `gorm:"comment:菜单图标;type:varchar(64);default:''" json:"icon"`
-	OpenType  *string      `gorm:"comment:菜单打开方式:tab=选项卡,link=链接,iframe=Iframe;type:varchar(64);default:''" json:"open_type"`
-	URL       *string      `gorm:"comment:菜单URL;type:varchar(255);default:''" json:"url"`
-	Component *string      `gorm:"comment:菜单组件路径;type:varchar(255);default:''" json:"component"`
-	Keepalive *uint8       `gorm:"comment:缓存:0=关闭,1=开启;default:0" json:"keepalive"`
-	Extend    *string      `gorm:"comment:扩展属性:add_route_only=只添加为路由,add_menu_only=只添加为菜单;type:varchar(64);default:''" json:"extend"`
-	Remark    *string      `gorm:"comment:备注;type:varchar(255);default:''" json:"remark"`
-	Weigh     *int         `gorm:"comment:权重;default:0" json:"weigh"`
-	Status    *uint8       `gorm:"comment:状态:0=禁用,1=启用;not null;default:1" binding:"required" json:"status"`
-	UpdatedAt *time.Time   `gorm:"comment:更新时间" json:"updated_at"`
-	CreatedAt *time.Time   `gorm:"comment:创建时间" json:"created_at"`
-	Children  []*AdminRule `gorm:"-" json:"children,omitempty"`
+	ID        uint           `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
+	Pid       *uint          `gorm:"comment:上级规则" json:"pid"`
+	Type      string         `gorm:"comment:规则类型:dir=规则目录,menu=菜单项,node=权限节点;type:varchar(64);not null;default:''" binding:"required,oneof=dir menu node" json:"type"`
+	Title     string         `gorm:"comment:规则标题;type:varchar(64);not null;default:''" binding:"required" json:"title"`
+	TitleLang datatypes.JSON `gorm:"comment:规则标题多语言(JSON,如{\"en\":\"Dashboard\"});type:jsonb" json:"title_lang"`
+	Name      string         `gorm:"comment:规则名称;type:varchar(64);not null;default:''" binding:"required" json:"name"`
+	Path      *string        `gorm:"comment:菜单路由路径;type:varchar(255);default:''" json:"path"`
+	Icon      *string        `gorm:"comment:菜单图标;type:varchar(64);default:''" json:"icon"`
+	OpenType  *string        `gorm:"comment:菜单打开方式:tab=选项卡,link=链接,iframe=Iframe;type:varchar(64);default:''" json:"open_type"`
+	URL       *string        `gorm:"comment:菜单URL;type:varchar(255);default:''" json:"url"`
+	Component *string        `gorm:"comment:菜单组件路径;type:varchar(255);default:''" json:"component"`
+	Keepalive *uint8         `gorm:"comment:缓存:0=关闭,1=开启;default:0" json:"keepalive"`
+	Extend    *string        `gorm:"comment:扩展属性:add_route_only=只添加为路由,add_menu_only=只添加为菜单;type:varchar(64);default:''" json:"extend"`
+	Remark    *string        `gorm:"comment:备注;type:varchar(255);default:''" json:"remark"`
+	Weigh     *int           `gorm:"comment:权重;default:0" json:"weigh"`
+	Status    *uint8         `gorm:"comment:状态:0=禁用,1=启用;not null;default:1" binding:"required" json:"status"`
+	UpdatedAt *time.Time     `gorm:"comment:更新时间" json:"updated_at"`
+	CreatedAt *time.Time     `gorm:"comment:创建时间" json:"created_at"`
+	Children  []*AdminRule   `gorm:"-" json:"children,omitempty"`
 }
 
 func (AdminRule) TableName() string {
@@ -80,6 +82,7 @@ func (r *AdminRule) ToMap() map[string]any {
 		"pid":        pid,
 		"type":       r.Type,
 		"title":      r.Title,
+		"title_lang": r.TitleLang,
 		"name":       r.Name,
 		"path":       r.Path,
 		"icon":       r.Icon,
