@@ -1,4 +1,4 @@
-import { findIndexRow } from '@/components/table/index'
+import { autoSizeColumn, findIndexRow } from '@/components/table/index'
 import i18n from '@/lang/index'
 import { auth as authentication, getArrayKey } from '@/utils/common'
 import { dayjs, ElNotification, FormInstance } from 'element-plus'
@@ -105,6 +105,8 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
             .then((res) => {
                 table.data = res.data.data.list
                 table.total = res.data.data.total
+                // 按当前页数据自适应估算列宽，避免内容换行且保持紧凑
+                autoSizeColumn(table)
                 runAfter('getData', { res })
             })
             .catch((err) => {

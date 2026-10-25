@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="ag-table-render-images">
         <template v-if="isArray(cellValue) && cellValue.length">
             <el-image
                 v-for="(item, idx) in cellValue"
@@ -26,9 +26,15 @@ const props = defineProps<CellRendererProps>()
 </script>
 
 <style scoped lang="scss">
+.ag-table-render-images {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+}
 .ag-table-render-images-item {
     height: 36px;
     width: 36px;
     margin: 0 5px;
+    flex-shrink: 0;
 }
 </style>

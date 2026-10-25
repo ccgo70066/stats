@@ -250,6 +250,17 @@ defineExpose({
 <style scoped lang="scss">
 .ag-data-table {
     width: 100%;
+    // 紧凑内边距 + 单行不换行（列宽取自估算 minWidth，列少时富余空间由 el-table 拉伸分配避免空白，内容更长时省略号兜底）
+    :deep(.el-table__cell) .cell {
+        padding: 0 8px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    // tag 内部文字不折行兜底
+    :deep(.el-tag__content) {
+        white-space: nowrap;
+    }
     :deep(.table-header-cell) .cell {
         color: var(--el-text-color-primary);
         overflow: hidden;
