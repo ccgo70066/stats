@@ -7,6 +7,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/crontab"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	"github.com/ai-go-hub/ai-go-admin/internal/router"
 
@@ -66,6 +67,10 @@ func Run(cmd *cobra.Command, args []string) error {
 	// 启动定时任务调度器
 	crontab.Manager().Start()
 	defer crontab.Manager().Stop()
+
+	// 启动队列消费（queue.enabled 关闭时为空操作）
+	queue.Manager().Start()
+	defer queue.Manager().Stop()
 
 	cfg := config.Get()
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)

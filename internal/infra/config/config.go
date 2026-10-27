@@ -140,6 +140,35 @@ func (c DatabaseConfig) Active() DatabaseDialect {
 	return c.Postgres
 }
 
+// 队列 Redis 驱动配置
+type RedisQueueConfig struct {
+	Host         string
+	Port         int
+	Password     string
+	DB           int
+	PollInterval int `mapstructure:"poll_interval"` // 延时消息轮询移仓间隔，单位: 秒
+}
+
+// 队列 AMQP（RabbitMQ）驱动配置
+type AMQPQueueConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	VHost    string `mapstructure:"vhost"`
+}
+
+// 队列配置
+// 通过 Driver 选择队列后端（redis / amqp），切换驱动只需修改 driver，延时消息两种驱动均支持
+type QueueConfig struct {
+	Enabled bool             `mapstructure:"enabled"` // 总开关，关闭时不初始化驱动、不启动消费协程
+	Driver  string           `mapstructure:"driver"`
+	Workers int              `mapstructure:"workers"` // 每个队列启动的消费协程数
+	Prefix  string           `mapstructure:"prefix"`  // 队列名称前缀，避免共用实例时冲突
+	Redis   RedisQueueConfig `mapstructure:"redis"`
+	AMQP    AMQPQueueConfig  `mapstructure:"amqp"`
+}
+
 // 接口节流配置
 type ThrottleConfig struct {
 	Enabled            bool                `mapstructure:"enabled"`
@@ -165,6 +194,7 @@ type Config struct {
 	Upload   UploadConfig
 	CDN      CDNConfig
 	Throttle ThrottleConfig
+	Queue    QueueConfig
 }
 
 var (

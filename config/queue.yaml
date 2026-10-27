@@ -1,0 +1,24 @@
+queue:
+  # 队列总开关，关闭时不初始化驱动、不启动消费协程
+  enabled: false
+  # 驱动类型: redis | amqp（amqp 即 RabbitMQ），切换驱动只需修改此处
+  driver: redis
+  # 每个队列启动的消费协程数
+  workers: 1
+  # 队列名称前缀（redis 的 key 前缀 / amqp 的队列名前缀），避免与其他应用共用实例时冲突
+  prefix: queue
+
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password:
+    db: 0
+    # 延时消息轮询移仓间隔，单位: 秒（到期消息从延时 ZSET 移入就绪 LIST 的轮询周期）
+    poll_interval: 1
+
+  amqp:
+    host: 127.0.0.1
+    port: 5672
+    user: guest
+    password: guest
+    vhost: /
