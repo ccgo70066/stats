@@ -72,3 +72,29 @@ database:
       max_open_conns: 50
       max_idle_conns: 20
       conn_max_lifetime: 300 # 秒
+  # 额外数据库实例，供 database.ExtraDB(name) 获取
+  # 条目不继承主库表前缀，type 为空时默认 mysql；host/dbname 为空时跳过连接
+  # 真实连接参数请写在 .env.yaml 中覆盖对应条目
+  extra:
+    mysql_one:
+      type: mysql
+      host:
+      port: 3306
+      user:
+      password:
+      dbname:
+      sslmode: disable
+      max_open_conns: 25
+      max_idle_conns: 10
+      conn_max_lifetime: 300 # 秒
+    mysql_two:
+      type: mysql
+      host:
+      port: 3306
+      user:
+      password:
+      dbname:
+      sslmode: disable
+      max_open_conns: 25
+      max_idle_conns: 10
+      conn_max_lifetime: 300 # 秒

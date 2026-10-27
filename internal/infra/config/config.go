@@ -123,13 +123,29 @@ type DatabaseDialect struct {
 	Read  ReadConfig     `mapstructure:"read"`
 }
 
+// 额外数据库连接配置
+// 键为实例名，供 database.ExtraDB(name) 获取；Type 为空时默认 mysql
+type ExtraDatabaseSource struct {
+	Type           string `mapstructure:"type"`
+	DatabaseSource `mapstructure:",squash"`
+}
+
+// TypeOrMySQL 返回条目的数据库类型，未配置时默认 mysql
+func (s ExtraDatabaseSource) TypeOrMySQL() string {
+	if strings.TrimSpace(s.Type) == "" {
+		return "mysql"
+	}
+	return s.Type
+}
+
 // 数据库配置
 // 通过 Type 选择使用 mysql 还是 postgres 的连接配置，切换数据库只需修改 type
 type DatabaseConfig struct {
-	Type     string          `mapstructure:"type"`
-	Prefix   string          `mapstructure:"prefix"`
-	MySQL    DatabaseDialect `mapstructure:"mysql"`
-	Postgres DatabaseDialect `mapstructure:"postgres"`
+	Type     string                         `mapstructure:"type"`
+	Prefix   string                         `mapstructure:"prefix"`
+	MySQL    DatabaseDialect                `mapstructure:"mysql"`
+	Postgres DatabaseDialect                `mapstructure:"postgres"`
+	Extra    map[string]ExtraDatabaseSource `mapstructure:"extra"`
 }
 
 // Active 返回当前 Type 选中的方言连接配置（mysql / postgres），默认 postgres

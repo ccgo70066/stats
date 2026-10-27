@@ -21,6 +21,9 @@ import (
 
 var db *gorm.DB
 
+// Extra 额外数据库实例集合，键为配置中 database.extra 的条目名
+var Extra map[string]*gorm.DB
+
 // 初始化数据库连接
 func Init() error {
 	cfg := config.Get().Database
@@ -82,7 +85,42 @@ func Init() error {
 		}
 	}
 
+	// 连接额外数据库（如额外的 MySQL 业务库）
+	// host 或 dbname 为空的条目视为占位配置直接跳过，其余条目连接失败即中止启动
+	Extra = make(map[string]*gorm.DB, len(cfg.Extra))
+	for name, src := range cfg.Extra {
+		if strings.TrimSpace(src.Host) == "" || strings.TrimSpace(src.DBName) == "" {
+			continue
+		}
+
+		dialector, err := buildDialector(src.TypeOrMySQL(), src.DatabaseSource)
+		if err != nil {
+			return fmt.Errorf("extra database %q: %w", name, err)
+		}
+
+		// 额外库不继承主库表前缀，模型可通过 TableName 或列 tag 自定义表名
+		extraDB, err := gorm.Open(dialector, &gorm.Config{Logger: newLogger})
+		if err != nil {
+			return fmt.Errorf("connect extra database %q: %w", name, err)
+		}
+
+		sqlExtra, err := extraDB.DB()
+		if err != nil {
+			return fmt.Errorf("get extra sql.DB %q: %w", name, err)
+		}
+		sqlExtra.SetMaxOpenConns(src.MaxOpenConns)
+		sqlExtra.SetMaxIdleConns(src.MaxIdleConns)
+		sqlExtra.SetConnMaxLifetime(time.Duration(src.ConnMaxLifetime) * time.Second)
+
+		Extra[name] = extraDB
+	}
+
 	return nil
+}
+
+// ExtraDB 返回指定名称的额外数据库实例，未初始化或不存在时返回 nil
+func ExtraDB(name string) *gorm.DB {
+	return Extra[name]
 }
 
 // 返回全局数据库实例
