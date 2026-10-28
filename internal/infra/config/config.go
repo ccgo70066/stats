@@ -143,6 +143,7 @@ func (s ExtraDatabaseSource) TypeOrMySQL() string {
 type DatabaseConfig struct {
 	Type     string                         `mapstructure:"type"`
 	Prefix   string                         `mapstructure:"prefix"`
+	LogLevel string                         `mapstructure:"log_level"` // SQL 日志级别: silent | error | warn | info（info 打印全部 SQL）
 	MySQL    DatabaseDialect                `mapstructure:"mysql"`
 	Postgres DatabaseDialect                `mapstructure:"postgres"`
 	Extra    map[string]ExtraDatabaseSource `mapstructure:"extra"`

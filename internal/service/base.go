@@ -385,13 +385,9 @@ func (s *Service[T]) BuildRelationWhereExpr(sch *schema.Schema, segments []strin
 		return nil
 	}
 
-	// 使用双引号包裹标识符
-	quote := func(parts ...string) string {
-		if len(parts) == 0 {
-			return ""
-		}
-		return `"` + strings.Join(parts, `"."`) + `"`
-	}
+	// 按当前数据库方言包裹标识符：PostgreSQL 用双引号、MySQL 用反引号等，由 Dialector 决定
+	// 不可硬编码双引号，否则切换到 MySQL 后生成的 SQL 会因标识符引用错误而报 1064
+	quote := s.QuoteFunc()
 
 	// 若 schema 存在名为 DeletedAt 的字段，返回追加到 WHERE 后的软删过滤 SQL 片段
 	// 固定检查名为 DeletedAt 的字段，否则需要使用反射检查字段类型
@@ -493,6 +489,25 @@ func (s *Service[T]) BuildRelationWhereExpr(sch *schema.Schema, segments []strin
 	return nil
 }
 
+// QuoteFunc 返回一个基于当前数据库方言的标识符引用函数
+// 走 Dialector.QuoteTo（PostgreSQL 写双引号、MySQL 写反引号），而非硬编码引号，保证多数据库（postgres/mysql）下生成的子查询 SQL 均合法
+func (s *Service[T]) QuoteFunc() func(parts ...string) string {
+	d := s.repo.DB().Dialector
+	return func(parts ...string) string {
+		if len(parts) == 0 {
+			return ""
+		}
+		var b strings.Builder
+		for i, p := range parts {
+			if i > 0 {
+				b.WriteByte('.')
+			}
+			d.QuoteTo(&b, p)
+		}
+		return b.String()
+	}
+}
+
 // LookUpRelation 按名称查找关联，兼容 PascalCase 和 snake_case 两种命名风格
 func (s *Service[T]) LookUpRelation(sch *schema.Schema, name string) *schema.Relationship {
 	// 直接精确匹配
@@ -512,6 +527,20 @@ func (s *Service[T]) LookUpRelation(sch *schema.Schema, name string) *schema.Rel
 
 // BuildLeafExpr 生成叶子（基础）的字段条件表达式
 func (s *Service[T]) BuildLeafExpr(field, op string, value any) clause.Expression {
+	// MySQL 等方言不支持 ILIKE，统一翻译为 LIKE
+	// MySQL 默认 collation（utf8mb4_general_ci / _unicode_ci / _0900_ai_ci）本身大小写不敏感，语义等价于 ILIKE
+	// 若列为 _bin / _cs collation 则仍区分大小写；PostgreSQL 保持原生 ILIKE 行为
+	switch s.repo.DB().Dialector.Name() {
+	case "postgres", "postgresql":
+	default:
+		switch op {
+		case "ILIKE":
+			op = "LIKE"
+		case "NOT ILIKE":
+			op = "NOT LIKE"
+		}
+	}
+
 	switch op {
 	case "IS NULL", "IS NOT NULL":
 		return gorm.Expr(field + " " + op)

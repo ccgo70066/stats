@@ -28,6 +28,8 @@ database:
   # 切换数据库只需修改 type: mysql | postgres，下方两套连接参数常驻，改一处即生效
   type: postgres
   prefix:
+  # SQL 日志级别: silent | error | warn | info（info 打印全部 SQL，warn 仅慢查询与错误）
+  log_level: warn
   mysql:
     write:
       host: 127.0.0.1

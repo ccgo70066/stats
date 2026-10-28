@@ -30,11 +30,12 @@ func Init() error {
 	active := cfg.Active()
 
 	// 自定义 GORM logger: 忽略 ErrRecordNotFound 日志（仅日志层，程序行为不变）
+	// 日志级别由 database.log_level 控制，info 时打印全部 SQL，默认 warn（仅慢查询与错误）
 	newLogger := logger.New(
 		log.New(os.Stdout, "", log.LstdFlags),
 		logger.Config{
 			SlowThreshold:             200 * time.Millisecond,
-			LogLevel:                  logger.Warn,
+			LogLevel:                  parseGormLogLevel(cfg.LogLevel),
 			IgnoreRecordNotFoundError: true,
 			Colorful:                  gin.Mode() == gin.DebugMode,
 		},
@@ -126,6 +127,21 @@ func ExtraDB(name string) *gorm.DB {
 // 返回全局数据库实例
 func DB() *gorm.DB {
 	return db
+}
+
+// parseGormLogLevel 将配置的 SQL 日志级别字符串映射为 GORM logger 级别
+// 为空或无法识别时返回 logger.Warn，与历史默认行为保持一致
+func parseGormLogLevel(level string) logger.LogLevel {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "silent":
+		return logger.Silent
+	case "error":
+		return logger.Error
+	case "info":
+		return logger.Info
+	default:
+		return logger.Warn
+	}
 }
 
 // 将 *gorm.DB 注入 gin.Context，绑定当前请求的 context
