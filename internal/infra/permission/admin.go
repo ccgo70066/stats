@@ -287,6 +287,78 @@ func (p *Permission) GetVisibleGroupIDs(ctx context.Context, adminID uint, ruleS
 	return result, nil
 }
 
+// GetDataLimitAdminIDs 返回数据权限（auth 模式）可见的管理员 ID 集合：
+// 自身 + 所属分组及其所有下级分组（沿 AdminGroup.Pid 树）下的管理员。
+// 超管返回 (nil, nil)，由调用方视为「不限制」。
+func (p *Permission) GetDataLimitAdminIDs(ctx context.Context, adminID uint) ([]uint, error) {
+	super, err := p.IsSuperAdmin(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	if super {
+		return nil, nil
+	}
+
+	groups, err := p.GetGroups(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+
+	// 加载全部分组，构建 pid -> 子分组 ID 映射
+	all, err := gorm.G[model.AdminGroup](database.DB()).Find(ctx)
+	if err != nil {
+		return nil, err
+	}
+	childrenByPid := make(map[uint][]uint, len(all))
+	for _, g := range all {
+		var pid uint
+		if g.Pid != nil {
+			pid = *g.Pid
+		}
+		childrenByPid[pid] = append(childrenByPid[pid], g.ID)
+	}
+
+	// BFS 收集自身所属分组及全部下级分组 ID（去重）
+	groupIDSet := make(map[uint]struct{})
+	queue := make([]uint, 0, len(groups))
+	for _, g := range groups {
+		queue = append(queue, g.ID)
+	}
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if _, ok := groupIDSet[id]; ok {
+			continue
+		}
+		groupIDSet[id] = struct{}{}
+		queue = append(queue, childrenByPid[id]...)
+	}
+
+	groupIDs := make([]uint, 0, len(groupIDSet))
+	for id := range groupIDSet {
+		groupIDs = append(groupIDs, id)
+	}
+
+	// 查询这些分组下的管理员 UID
+	idSet := map[uint]struct{}{adminID: {}}
+	if len(groupIDs) > 0 {
+		accesses, err := gorm.G[model.AdminGroupAccess](database.DB()).
+			Where("group_id IN ?", groupIDs).Find(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range accesses {
+			idSet[a.UID] = struct{}{}
+		}
+	}
+
+	result := make([]uint, 0, len(idSet))
+	for id := range idSet {
+		result = append(result, id)
+	}
+	return result, nil
+}
+
 // parseGroupRuleIDs 解析分组 rules 字符串为规则 ID 列表，格式非法时返回错误
 func parseGroupRuleIDs(rules string) ([]uint, error) {
 	ids := make([]uint, 0)

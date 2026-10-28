@@ -57,6 +57,28 @@ type ActionFields struct {
 // ExtensionResolver 扩展参数解析函数
 type ExtensionResolver func(c *gin.Context) any
 
+// DataLimitMode 数据限制模式
+type DataLimitMode string
+
+const (
+	DataLimitOff      DataLimitMode = ""         // 关闭（默认）：不做数据限制
+	DataLimitPersonal DataLimitMode = "personal" // 仅当前管理员自己的数据
+	DataLimitAuth     DataLimitMode = "auth"     // 当前管理员 + 其下级分组下的管理员数据
+)
+
+// DataLimitConfig 数据权限限制配置
+type DataLimitConfig struct {
+	Mode     DataLimitMode // 限制模式，默认关闭
+	Field    string        // 限制字段（数据库列名 / json 键），为空默认 "admin_id"
+	AutoFill bool          // 数据开启时是否自动填充限制字段为当前管理员 ID
+	// AdminIDsFunc 自定义 auth 模式下可见 ID 的获取逻辑（返回的 ID 集与 Field 匹配，以 IN 过滤）
+	// 为 nil 时使用默认实现 permission.GetDataLimitAdminIDs（按管理员分组树推导）
+	AdminIDsFunc func(ctx context.Context, adminID uint) ([]uint, error)
+	// WriteChecker 写操作（Update / Delete / Sort）的目标行可见性校验，pks 为本次操作涉及的主键集合
+	// 读路径靠追加过滤条件天然受限，写路径只按主键定位，需要额外的目标行校验；为 nil 时写操作不限制
+	WriteChecker func(ctx context.Context, adminID uint, pks []string) error
+}
+
 // HandlerConfig 通用控制器配置
 type HandlerConfig struct {
 	Adapter           Adapter              // 数据适配器
@@ -64,6 +86,7 @@ type HandlerConfig struct {
 	SelectFields      ActionFields         // 出入库白名单字段
 	Preloads          []repository.Preload // 预加载关联配置
 	ExtensionResolver ExtensionResolver    // 任意自定义扩展数据的解析函数
+	DataLimit         DataLimitConfig      // 数据权限限制配置
 }
 
 // Option 通用控制器选项函数
@@ -129,6 +152,16 @@ func WithPreloads(p []repository.Preload) Option {
 	return func(c *HandlerConfig) { c.Preloads = p }
 }
 
+// WithDataLimit 开启数据权限限制，Field 为空时默认使用 "admin_id"
+func WithDataLimit(cfg DataLimitConfig) Option {
+	return func(c *HandlerConfig) {
+		if cfg.Field == "" {
+			cfg.Field = "admin_id"
+		}
+		c.DataLimit = cfg
+	}
+}
+
 // NewHandler 创建通用控制器实例，支持函数式选项传递配置
 func NewHandler[T any](svc service.IService[T], opts ...Option) *Handler[T] {
 	cfg := HandlerConfig{}
@@ -158,6 +191,14 @@ func (h *Handler[T]) Create(c *gin.Context) {
 	}
 
 	opts := h.BuildSerOpts(c, "Create", Request{})
+
+	// 数据权限开启且允许自动填充时，将限制字段落为当前管理员 ID
+	if h.cfg.DataLimit.Mode != DataLimitOff && h.cfg.DataLimit.AutoFill {
+		if admin := middleware.GetAdmin(c); admin != nil {
+			fillDataLimitField(&tri.Model, h.cfg.DataLimit.Field, admin.ID)
+		}
+	}
+
 	if err := h.svc.Create(c.Request.Context(), &tri, opts); err != nil {
 		httpx.Fail(c, httpx.WithMessage("创建失败: "+err.Error()))
 		return
@@ -171,6 +212,11 @@ func (h *Handler[T]) Create(c *gin.Context) {
 //   - 各层使用仓储的 Update 方法时，传 map 可实现所见即所得（结构体更新有默认赋零值和自动跳过零值机制）。
 func (h *Handler[T]) Update(c *gin.Context) {
 	pk := c.Param("pk")
+
+	if err := h.checkDataLimitWrite(c, []string{pk}); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
 
 	body, err := c.GetRawData()
 	if err != nil {
@@ -205,6 +251,11 @@ func (h *Handler[T]) List(c *gin.Context) {
 	}
 
 	opts := h.BuildSerOpts(c, "List", req.Request)
+	if err := h.applyDataLimitFilter(c, &opts); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
+
 	list, err := h.svc.List(c.Request.Context(), opts)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
@@ -239,6 +290,10 @@ func (h *Handler[T]) Get(c *gin.Context) {
 	opts := h.BuildSerOpts(c, "Get", Request{
 		PrimaryKeyValue: c.Param("pk"),
 	})
+	if err := h.applyDataLimitFilter(c, &opts); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
 
 	entity, err := h.svc.Get(c.Request.Context(), opts)
 	if err != nil {
@@ -270,6 +325,11 @@ func (h *Handler[T]) Delete(c *gin.Context) {
 		return
 	}
 
+	if err := h.checkDataLimitWrite(c, req.PrimaryKeyValues); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
+
 	if err := h.svc.Delete(c.Request.Context(), h.BuildSerOpts(c, "Delete", Request{
 		PrimaryKeyValues: req.PrimaryKeyValues,
 	})); err != nil {
@@ -289,6 +349,16 @@ func (h *Handler[T]) Sort(c *gin.Context) {
 	}
 
 	opts := h.BuildSerOpts(c, "Sort", req.Request)
+	// 位移范围同样限定在可见数据内，避免拖拽时连带调整他人数据的权重
+	if err := h.applyDataLimitFilter(c, &opts); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
+	if err := h.checkDataLimitWrite(c, []string{req.Move, req.Target}); err != nil {
+		h.failDataLimit(c, err)
+		return
+	}
+
 	if err := h.svc.Sort(c.Request.Context(), opts, req.Move, req.Target, req.Direction, req.Weigh); err != nil {
 		httpx.Fail(c, httpx.WithMessage("调整排序失败: "+err.Error()))
 		return
