@@ -1,4 +1,5 @@
 pId: p_id
+pIdDisabledTip: Please select a company first
 companyId: company_id
 adminId: admin_id
 name: name

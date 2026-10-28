@@ -75,6 +75,8 @@ interface Props extends /* @vue-ignore */ ElSelectProps {
     remoteUrl: string
     remoteParams?: AnyObj
     remoteSearchFields?: string[]
+    // 外部附加的过滤条件，与关键词搜索条件 AND 叠加，用于级联场景（如仅显示指定公司名下的专员）
+    remoteWheres?: ComSearchData[]
     modelValue: ValueTypes | null
     pagination?: boolean | PaginationProps
     tooltipParams?: Record<string, string>
@@ -90,6 +92,9 @@ const props = withDefaults(defineProps<Props>(), {
         return {}
     },
     remoteSearchFields: () => {
+        return []
+    },
+    remoteWheres: () => {
         return []
     },
     modelValue: null,
@@ -280,6 +285,22 @@ const getData = debounce((initValue: ValueTypes = '') => {
         wheres.push(kwGroup)
     }
 
+    // 外部附加过滤条件（值为空的条目视为上级尚未选择，跳过不下发）
+    const extraWheres: ComSearchData[] = []
+    for (const item of props.remoteWheres) {
+        if (item.value === null || item.value === undefined || item.value === '') {
+            continue
+        }
+        extraWheres.push({
+            field: item.field,
+            value: item.value,
+            operator: item.operator || 'eq',
+        })
+    }
+    if (extraWheres.length) {
+        wheres.push({ wheres: extraWheres, or: false })
+    }
+
     // 绑定值初始化，使用精确匹配
     if (!isEmpty(initValue) && initValue !== 0 && initValue !== '0') {
         state.currentPage = 1
@@ -373,6 +394,17 @@ onMounted(() => {
 onUnmounted(() => {
     io?.disconnect()
 })
+
+watch(
+    () => props.remoteWheres,
+    () => {
+        // 附加条件变化（如级联上级被切换）：回到第一页并强制按新条件重新拉取选项
+        state.currentPage = 1
+        state.optionsValid = false
+        if (state.isInitialized) getData(state.value)
+    },
+    { deep: true }
+)
 
 watch(
     () => props.modelValue,

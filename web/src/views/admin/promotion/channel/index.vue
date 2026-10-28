@@ -1,0 +1,140 @@
+<template>
+    <div class="default-main">
+        <TableHeader
+            :manager="tableManager"
+            v-model:com-search="tableManager.comSearch"
+            :buttons="['refresh', 'add', 'edit', 'delete', 'comSearch', 'quickSearch', 'columnDisplay']"
+        />
+        <Table ref="tableRef" :manager="tableManager" />
+
+        <DialogForm :manager="tableManager" v-model:form-items="tableManager.form.items!" />
+
+        <SetScoreDialog :manager="tableManager" @refresh="tableManager.getData()" />
+    </div>
+</template>
+
+<script setup lang="ts">
+import { TableManagerAPI } from '@/api/table'
+import TableHeader from '@/components/table/header/index.vue'
+import { getDefaultOptButtons } from '@/components/table/index'
+import Table from '@/components/table/index.vue'
+import { useTableManager } from '@/hooks/useTableManager'
+import { auth } from '@/utils/common'
+import { cloneDeep } from 'lodash-es'
+import { onMounted, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import DialogForm from './dialogForm.vue'
+import SetScoreDialog from './setScoreDialog.vue'
+
+const { t } = useI18n()
+const tableRef = useTemplateRef('tableRef')
+
+// 设置经验：独立权限节点，需单独鉴权（自定义 name 的按钮不会被自动过滤）
+const optButtons: OptButton[] = [
+    {
+        render: 'tip',
+        name: 'set_score',
+        title: t('promotion.channel.setScore'),
+        text: '',
+        type: 'warning',
+        icon: 'lucide-trending-up',
+        class: 'table-row-set-score',
+        display: () => auth('set_score'),
+        click: (row: TableRow) => {
+            openSetScore(row)
+        },
+    },
+    ...getDefaultOptButtons(['sort', 'edit', 'delete']),
+]
+
+// 打开设置经验弹窗：深克隆行数据，避免弹窗内的改动影响表格
+const openSetScore = (row: TableRow) => {
+    if (!row) return
+    tableManager.form.extend!['set_score'] = cloneDeep(row)
+    tableManager.form.operate = 'set_score'
+}
+
+const tableManager = useTableManager({
+    api: new TableManagerAPI('/admin/promotion/channel/'),
+    table: {
+        column: [
+            { type: 'selection', align: 'center', operator: false },
+            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            {
+                label: t('promotion.channel.promotionCompanyName'),
+                prop: 'promotion_company.name',
+                align: 'center',
+                operator: 'ILIKE',
+                render: 'tags',
+            },
+            {
+                label: t('promotion.channel.promotionPromoterName'),
+                prop: 'promotion_promoter.name',
+                align: 'center',
+                operator: 'ILIKE',
+                render: 'tags',
+            },
+            {
+                label: t('promotion.channel.name'),
+                prop: 'name',
+                align: 'center',
+                operator: 'ILIKE',
+                sortable: false,
+                quickSearch: true,
+                showOverflowTooltip: true,
+            },
+            {
+                label: t('promotion.channel.code'),
+                prop: 'code',
+                align: 'center',
+                operator: 'ILIKE',
+                sortable: false,
+                quickSearch: true,
+                showOverflowTooltip: true,
+            },
+            { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+
+            { label: t('promotion.channel.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.totalCount'), prop: 'total_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // { label: t('promotion.channel.userId'), prop: 'user_id', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: 'BETWEEN', width: 80, sortable: 'custom' },
+            { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
+            {
+                label: t('common.createdAt'),
+                prop: 'created_at',
+                align: 'center',
+                operator: 'BETWEEN',
+                render: 'datetime',
+                width: 160,
+                sortable: 'custom',
+                comSearchRender: 'datetime',
+            },
+            { label: t('common.operate'), align: 'center', width: 180, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+        ],
+        filter: {
+            sort: 'weigh',
+            order: 'desc',
+        },
+        dblClickNotEditColumn: ['status'],
+    },
+    form: {
+        defaultItems: {
+            total_recharge: 0.0,
+            status: 1,
+        },
+    },
+})
+
+onMounted(() => {
+    tableManager.table.ref = tableRef.value
+    tableManager.initCtx()
+    tableManager.getData()?.then(() => {
+        tableManager.initDragSort()
+    })
+})
+</script>
+
+<style scoped lang="scss"></style>

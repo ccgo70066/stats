@@ -1,0 +1,22 @@
+companyId: company_id
+promoterId: promoter_id
+name: name
+code: code
+username: username
+password: password
+passwordHint: Leave blank to keep unchanged
+score: score
+level: level
+balance: balance
+totalAmount: total_amount
+totalRecharge: total_recharge
+totalCount: total_count
+userId: user_id
+remark: remark
+promotionCompanyName: promotionCompanyName
+promotionPromoterName: promotionPromoterName
+setScore: Set experience
+setScoreTip: Experience will be set to the recharge threshold of the selected level, and the level will be recalculated automatically
+setLevel: Target level
+reason: Reason
+currentScore: Current experience/Level

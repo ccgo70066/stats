@@ -7,6 +7,7 @@ import (
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/auth"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/crud"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/promotion"
+	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/promotion/score"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/routine"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/common"
 

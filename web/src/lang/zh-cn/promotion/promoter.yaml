@@ -1,4 +1,5 @@
 pId: 上级
+pIdDisabledTip: 请先选择公司
 companyId: 公司
 adminId: 登录账号
 name: 名称

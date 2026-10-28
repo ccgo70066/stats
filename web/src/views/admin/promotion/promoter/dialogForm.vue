@@ -38,6 +38,7 @@
                             remote-url="/admin/promotion/company/list"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
+                            @change="onCompanyChange"
                         />
                     </el-form-item>
                     <el-form-item :label="t('promotion.promoter.pId')" prop="p_id">
@@ -48,6 +49,13 @@
                             remote-url="/admin/promotion/promoter/list"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
+                            :disabled="!formItems.company_id"
+                            :remote-wheres="parentWheres"
+                            :placeholder="
+                                formItems.company_id
+                                    ? t('common.pleaseSelect', { field: t('promotion.promoter.pId') })
+                                    : t('promotion.promoter.pIdDisabledTip')
+                            "
                         />
                     </el-form-item>
 
@@ -133,6 +141,20 @@ const config = useConfig()
 const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
+
+// 上级仅可选已选公司名下的专员（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
+const parentWheres = computed<ComSearchData[]>(() => [
+    {
+        field: 'company_id',
+        value: formItems.value.company_id ?? 0,
+        operator: 'eq',
+    },
+])
+
+// 用户主动切换公司时清空已选上级（编辑回填不走 change 事件，不影响回显）
+const onCompanyChange = () => {
+    formItems.value.p_id = 0
+}
 
 // 公司为必填（远程下拉空值为 0，需自定义校验）；登录账号名与密码仅新增时必填，编辑时账号名为只读展示、密码留空则不修改
 const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
