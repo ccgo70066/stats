@@ -30,7 +30,7 @@
                     :rules="rules"
                     v-if="!manager.form.loading"
                 >
-                    <el-form-item :label="t('promotion.promoter.companyId')" prop="company_id">
+                    <el-form-item v-if="companyFieldVisible" :label="t('promotion.promoter.companyId')" prop="company_id">
                         <RemoteSelect
                             v-model="formItems.company_id"
                             pk="id"
@@ -123,11 +123,12 @@
 </template>
 
 <script setup lang="ts">
+import { getMyPromoterCompany } from '@/api/admin/promotion'
 import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 import { useConfig } from '@/stores/config'
 import { buildValidatorRule } from '@/utils/validate'
 import type { FormItemRule } from 'element-plus'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
@@ -155,6 +156,53 @@ const parentWheres = computed<ComSearchData[]>(() => [
 const onCompanyChange = () => {
     formItems.value.p_id = 0
 }
+
+// 当前用户绑定公司的缓存（拉取一次后长期保留，已绑定时公司字段全程不渲染，
+// 避免提交成功关闭抽屉的动画期间表单重渲染导致公司下拉重新挂载触发无权限的 company/list 请求）
+const companyLocked = ref(false)
+
+// 绑定公司 ID（锁定后回填新增默认值用）
+const lockedCompanyId = ref(0)
+
+// 绑定状态确认中（确认前不渲染公司字段，避免误发无权限的 company/list 请求）
+const companyChecking = ref(false)
+
+// 拉取当前用户绑定的公司：绑定则锁定公司字段；preset 为 true（新增）时同时将公司值预填为绑定公司
+const applyMyCompany = async (preset: boolean) => {
+    // 已确认过绑定的用户直接复用缓存，不再重复请求 /company
+    if (companyLocked.value) {
+        companyChecking.value = false
+        if (preset) formItems.value.company_id = lockedCompanyId.value
+        return
+    }
+    companyChecking.value = true
+    try {
+        const res = await getMyPromoterCompany()
+        const ids = res.data.data.company_ids ?? []
+        if (ids.length > 0) {
+            companyLocked.value = true
+            lockedCompanyId.value = ids[0]
+            if (preset) formItems.value.company_id = ids[0]
+        }
+    } catch {
+        // 未绑定公司或查询失败：保持自由选择
+    } finally {
+        companyChecking.value = false
+    }
+}
+
+// 公司字段是否渲染：已绑定用户始终不渲染；未确认绑定时暂不渲染，确认未绑定后恢复
+const companyFieldVisible = computed(() => !companyLocked.value && (!companyChecking.value || !['create', 'update'].includes(props.manager.form.operate)))
+
+// 监听表单开关：新增/编辑时确认绑定状态（已确认过则走缓存），关闭时不再重置锁定态
+watch(
+    () => [props.manager.form.operate, props.manager.form.loading] as const,
+    ([operate, loading]) => {
+        if ((operate !== 'create' && operate !== 'update') || loading) return
+        applyMyCompany(operate === 'create')
+    },
+    { immediate: true }
+)
 
 // 公司为必填（远程下拉空值为 0，需自定义校验）；登录账号名与密码仅新增时必填，编辑时账号名为只读展示、密码留空则不修改
 const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
