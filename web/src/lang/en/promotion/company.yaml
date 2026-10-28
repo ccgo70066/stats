@@ -3,4 +3,6 @@ name: name
 contact: contact
 mobile: mobile
 remark: remark
-adminUsername: adminUsername
+adminUsername: Login account
+adminPassword: Login password
+adminPasswordHint: Leave blank to keep unchanged

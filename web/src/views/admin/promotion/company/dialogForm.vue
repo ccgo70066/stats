@@ -30,14 +30,25 @@
                     :rules="rules"
                     v-if="!manager.form.loading"
                 >
-                    <el-form-item :label="t('promotion.company.adminId')" prop="admin_id">
-                        <RemoteSelect
-                            v-model="formItems.admin_id"
-                            pk="id"
-                            field="username"
-                            remote-url="/admin/auth/admin/list"
-                            :empty-values="[null, 0]"
-                            :value-on-clear="0"
+                    <el-form-item :label="t('promotion.company.adminUsername')" prop="admin_username">
+                        <el-input
+                            v-if="manager.form.operate === 'create'"
+                            v-model="formItems.admin_username"
+                            :placeholder="t('common.pleaseEnter', { field: t('promotion.company.adminUsername') })"
+                        />
+                        <el-input v-else :model-value="formItems.admin?.username" disabled />
+                    </el-form-item>
+
+                    <el-form-item :label="t('promotion.company.adminPassword')" prop="admin_password">
+                        <el-input
+                            v-model="formItems.admin_password"
+                            type="password"
+                            show-password
+                            :placeholder="
+                                manager.form.operate === 'create'
+                                    ? t('common.pleaseEnter', { field: t('promotion.company.adminPassword') })
+                                    : t('promotion.company.adminPasswordHint')
+                            "
                         />
                     </el-form-item>
 
@@ -91,18 +102,17 @@
 </template>
 
 <script setup lang="ts">
-import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 import { useConfig } from '@/stores/config'
 import { buildValidatorRule } from '@/utils/validate'
 import type { FormItemRule } from 'element-plus'
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
     manager: TableManagerInstance
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 const formItems = defineModel<AnyObj>('formItems', { required: true })
 
 const config = useConfig()
@@ -110,9 +120,18 @@ const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
 
-const rules: Partial<Record<string, FormItemRule[]>> = {
-    name: [buildValidatorRule({ name: 'required', title: t('promotion.company.name') })],
-}
+// 登录账号名与密码仅新增时必填；编辑时账号名为只读展示、密码留空则不修改
+const rules = computed<Partial<Record<string, FormItemRule[]>>>(() =>
+    props.manager.form.operate === 'create'
+        ? {
+              name: [buildValidatorRule({ name: 'required', title: t('promotion.company.name') })],
+              admin_username: [buildValidatorRule({ name: 'required', title: t('promotion.company.adminUsername') })],
+              admin_password: [buildValidatorRule({ name: 'required', title: t('promotion.company.adminPassword') })],
+          }
+        : {
+              name: [buildValidatorRule({ name: 'required', title: t('promotion.company.name') })],
+          }
+)
 </script>
 
 <style scoped lang="scss"></style>

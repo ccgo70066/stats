@@ -13,11 +13,15 @@ type PromotionPromoter struct {
 	PromotionCompany *PromotionCompany `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
 	AdminID          int64             `gorm:"comment:登录账号;type:bigint;not null;default:0" json:"admin_id"`
 	Admin            *Admin            `gorm:"foreignKey:AdminID;references:ID" json:"admin,omitempty"`
-	Code             string            `gorm:"comment:渠道码;type:varchar(255);not null;default:''" json:"code"`
-	Weigh            *int64            `gorm:"comment:权重;type:bigint" json:"weigh"`
-	Remark           string            `gorm:"comment:备注;type:text;not null;default:''" json:"remark"`
-	Status           bool              `gorm:"comment:状态;type:tinyint(1);not null;default:true" json:"status"`
-	CreatedAt        *time.Time        `gorm:"comment:创建时间;type:datetime(3)" json:"created_at"`
+	// AdminUsername / AdminPassword 仅用于新增记录时接收登录账号名与明文密码以自动创建 admin 账号，
+	// 非数据库字段不参与入库，且 omitempty 保证它们不随查询结果回流至编辑表单
+	AdminUsername string     `gorm:"-" json:"admin_username,omitempty"`
+	AdminPassword string     `gorm:"-" json:"admin_password,omitempty"`
+	Code          string     `gorm:"comment:渠道码;type:varchar(255);not null;default:''" json:"code"`
+	Weigh         *int64     `gorm:"comment:权重;type:bigint" json:"weigh"`
+	Remark        string     `gorm:"comment:备注;type:text;not null;default:''" json:"remark"`
+	Status        bool       `gorm:"comment:状态;type:tinyint(1);not null;default:true" json:"status"`
+	CreatedAt     *time.Time `gorm:"comment:创建时间;type:datetime(3)" json:"created_at"`
 }
 
 // TableName 指定 PromotionPromoter 模型表名

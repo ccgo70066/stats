@@ -3,4 +3,6 @@ name: 公司名称
 contact: 联系人
 mobile: 电话
 remark: 备注
-adminUsername: 用户名
+adminUsername: 登录账号
+adminPassword: 登录密码
+adminPasswordHint: 留空则不修改
