@@ -40,6 +40,16 @@
                             :value-on-clear="0"
                         />
                     </el-form-item>
+                    <el-form-item :label="t('promotion.promoter.pId')" prop="p_id">
+                        <RemoteSelect
+                            v-model="formItems.p_id"
+                            pk="id"
+                            field="name"
+                            remote-url="/admin/promotion/promoter/list"
+                            :empty-values="[null, 0]"
+                            :value-on-clear="0"
+                        />
+                    </el-form-item>
 
                     <el-form-item :label="t('promotion.promoter.adminUsername')" prop="admin_username">
                         <el-input
@@ -63,8 +73,8 @@
                         />
                     </el-form-item>
 
-                    <el-form-item :label="t('promotion.promoter.code')" prop="code">
-                        <el-input v-model="formItems.code" :placeholder="t('common.pleaseEnter', { field: t('promotion.promoter.code') })" />
+                    <el-form-item :label="t('promotion.promoter.name')" prop="name">
+                        <el-input v-model="formItems.name" :placeholder="t('common.pleaseEnter', { field: t('promotion.promoter.name') })" />
                     </el-form-item>
 
                     <el-form-item :label="t('common.weigh')" prop="weigh">
@@ -124,15 +134,30 @@ const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
 
-// 登录账号名与密码仅新增时必填；编辑时账号名为只读展示、密码留空则不修改
-const rules = computed<Partial<Record<string, FormItemRule[]>>>(() =>
-    props.manager.form.operate === 'create'
-        ? {
-              admin_username: [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminUsername') })],
-              admin_password: [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminPassword') })],
-          }
-        : {}
-)
+// 公司为必填（远程下拉空值为 0，需自定义校验）；登录账号名与密码仅新增时必填，编辑时账号名为只读展示、密码留空则不修改
+const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
+    const result: Partial<Record<string, FormItemRule[]>> = {
+        company_id: [
+            {
+                required: true,
+                trigger: 'change',
+                validator: (rule: any, val: any, callback: Function) => {
+                    if (!val) {
+                        return callback(new Error(t('common.pleaseSelect', { field: t('promotion.promoter.companyId') })))
+                    }
+                    return callback()
+                },
+            },
+        ],
+    }
+
+    if (props.manager.form.operate === 'create') {
+        result.admin_username = [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminUsername') })]
+        result.admin_password = [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminPassword') })]
+    }
+
+    return result
+})
 </script>
 
 <style scoped lang="scss"></style>

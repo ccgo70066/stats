@@ -1,8 +1,10 @@
+pId: p_id
 companyId: company_id
 adminId: admin_id
-code: code
+name: name
 remark: remark
 adminUsername: Login account
 adminPassword: Login password
 adminPasswordHint: Leave blank to keep unchanged
 promotionCompanyName: promotionCompanyName
+promotionPromoterName: promotionPromoterName

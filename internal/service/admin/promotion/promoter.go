@@ -12,13 +12,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// PromotionPromoterService 推广员服务
+// PromotionPromoterService 推广专员服务
 type PromotionPromoterService struct {
 	service.IService[model.PromotionPromoter]
 	repo *repoPromotion.PromotionPromoterRepository
 }
 
-// NewPromotionPromoterService 创建推广员服务实例
+// NewPromotionPromoterService 创建推广专员服务实例
 func NewPromotionPromoterService(repo *repoPromotion.PromotionPromoterRepository) *PromotionPromoterService {
 	return &PromotionPromoterService{
 		IService: service.NewService(repo),
@@ -33,7 +33,7 @@ const promoterAdminGroupID = uint(4)
 func (s *PromotionPromoterService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionPromoter], opts service.Options) error {
 	m := &tri.Model
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		adminID, err := createAdminAccount(ctx, tx, m.AdminUsername, m.Code, m.AdminPassword, promoterAdminGroupID)
+		adminID, err := createAdminAccount(ctx, tx, m.AdminUsername, m.Name, m.AdminPassword, promoterAdminGroupID)
 		if err != nil {
 			return err
 		}
