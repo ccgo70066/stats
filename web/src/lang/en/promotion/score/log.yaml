@@ -1,0 +1,10 @@
+id: id
+channelId: channel_id
+score: score
+before: before
+after: after
+memo: memo
+adminId: admin_id
+createtime: createtime
+adminUsername: adminUsername
+promotionChannelName: promotionChannelName
