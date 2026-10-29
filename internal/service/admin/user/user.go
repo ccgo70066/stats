@@ -1,0 +1,413 @@
+package user
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
+	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
+
+	"gorm.io/gorm"
+)
+
+// 渠道类筛选的伪字段名：前端以这三个字段筛选，服务层解析为主库渠道编码集合后再过滤业务库
+const (
+	fieldChannelID  = "channel_id"
+	fieldPromoterID = "promoter_id"
+	fieldCompanyID  = "company_id"
+)
+
+// Service 业务用户服务
+// 用户数据位于外部业务库，且渠道/业务员/公司位于主库，跨库无法直接 JOIN，
+// 因此本模块以自定义方法为主，泛型基类仅作为分层约定与后续扩展的底座
+type Service struct {
+	service.IService[biz.User]
+	repo   *repoUser.UserRepository
+	logSvc service.IService[biz.UserBusinessLog]
+}
+
+// NewService 创建业务用户服务实例
+func NewService(repo *repoUser.UserRepository, logRepo *repoUser.UserBusinessLogRepository) *Service {
+	return &Service{
+		IService: service.NewService[biz.User](repo),
+		repo:     repo,
+		logSvc:   service.NewService[biz.UserBusinessLog](logRepo),
+	}
+}
+
+// ListRows 用户列表：按数据权限限定可见渠道，再从主库补全渠道/业务员/公司名称
+// 返回的是跨库拼接的行数据（dto.UserRow），方法名避开基类的 List，以免破坏 IService 的接口实现
+func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRow, int64, error) {
+	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
+	if err != nil {
+		return nil, 0, err
+	}
+	// 非超管且无任何可见渠道时直接返回空集，无需查询业务库
+	if !unrestricted && len(codes) == 0 {
+		return []dto.UserRow{}, 0, nil
+	}
+
+	groups, err := s.buildFilters(ctx, opts.Wheres, codes, unrestricted)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	rows, total, err := s.repo.ListRows(ctx, repoUser.ListQuery{
+		Groups:    groups,
+		SortField: opts.SortField,
+		SortDesc:  strings.EqualFold(strings.TrimSpace(opts.SortOrder), "desc"),
+		Page:      opts.Page,
+		Limit:     opts.Limit,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	if err := s.fillPromotionInfo(ctx, rows); err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+// buildFilters 将前端筛选条件转换为仓储过滤条件
+// 伪字段 channel_id / promoter_id / company_id 解析为 channel_code IN 条件，
+// 与数据权限的渠道白名单以 AND 叠加（等价于取交集）；ID 上的模糊条件收敛为等值匹配；其余字段交由仓储列白名单映射
+func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, permCodes []string, unrestricted bool) ([]repoUser.FilterGroup, error) {
+	groups := make([]repoUser.FilterGroup, 0, len(wg)+1)
+
+	for _, g := range wg {
+		if len(g.Wheres) == 0 {
+			continue
+		}
+		filters := make([]repoUser.Filter, 0, len(g.Wheres))
+		for _, w := range g.Wheres {
+			op := service.GetOperatorByAlias(w.Operator)
+			if op == "" {
+				continue
+			}
+
+			switch w.Field {
+			case fieldChannelID, fieldPromoterID, fieldCompanyID:
+				codes, err := s.codesByPromotionFilter(ctx, w.Field, w.Value)
+				if err != nil {
+					return nil, err
+				}
+				// 空集合以 IN (NULL) 表达「无匹配」，与权限过滤同样取交集
+				filters = append(filters, repoUser.Filter{Field: "channel_code", Operator: "IN", Value: codes})
+			default:
+				// 快速搜索对所有参与列统一下发 ILIKE，而 ID 是整型列不能与模式串比较
+				// 纯数字关键词收敛为等值匹配，否则丢弃该条件（同组内其余模糊条件仍然保留）
+				if converted, ok := adaptIDFilter(w.Field, op, w.Value); ok {
+					filters = append(filters, converted)
+					continue
+				}
+				if dropIDLike(w.Field, op) {
+					continue
+				}
+				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})
+			}
+		}
+		if len(filters) > 0 {
+			groups = append(groups, repoUser.FilterGroup{Filters: filters, Or: g.Or})
+		}
+	}
+
+	if !unrestricted {
+		groups = append(groups, repoUser.FilterGroup{
+			Filters: []repoUser.Filter{{Field: "channel_code", Operator: "IN", Value: permCodes}},
+		})
+	}
+	return groups, nil
+}
+
+// dropIDLike 判断一条 ID 条件是否必须丢弃
+// ID 为整型列，MySQL 下整型与模式串比较结果不可控，PostgreSQL 直接报类型不匹配；
+// 模糊操作符中只有正向匹配能被收敛为等值，其余（如 NOT ILIKE）无法等价表达，只能丢弃
+func dropIDLike(field, op string) bool {
+	if field != "id" {
+		return false
+	}
+	switch op {
+	case "LIKE", "ILIKE", "NOT LIKE", "NOT ILIKE":
+		return true
+	}
+	return false
+}
+
+// adaptIDFilter 将 ID 上的模糊条件转换为等值条件，关键词非纯数字时返回 false
+// 整型主键不可能命中含字母的关键词，丢弃后既保持 SQL 合法，也不影响同组内其他列的模糊匹配
+func adaptIDFilter(field, op string, value any) (repoUser.Filter, bool) {
+	if field != "id" || (op != "LIKE" && op != "ILIKE") {
+		return repoUser.Filter{}, false
+	}
+
+	str, ok := value.(string)
+	if !ok {
+		return repoUser.Filter{}, false
+	}
+	id, err := strconv.ParseUint(strings.TrimSpace(str), 10, 64)
+	if err != nil || id == 0 {
+		return repoUser.Filter{}, false
+	}
+	return repoUser.Filter{Field: "id", Operator: "=", Value: id}, true
+}
+
+// codesByPromotionFilter 解析渠道类筛选值为渠道编码集合
+// channel_id 取所选渠道自身；promoter_id 取该业务员自有渠道；company_id 取该公司名下全部业务员的渠道
+func (s *Service) codesByPromotionFilter(ctx context.Context, field string, value any) ([]string, error) {
+	ids := toIDs(value)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	db := database.DB().WithContext(ctx)
+	promoterIDs := ids
+	if field == fieldCompanyID {
+		promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", ids).Find(ctx)
+		if err != nil {
+			return nil, err
+		}
+		promoterIDs = make([]int64, 0, len(promoters))
+		for _, p := range promoters {
+			promoterIDs = append(promoterIDs, int64(p.ID))
+		}
+	}
+
+	q := gorm.G[model.PromotionChannel](db)
+	var (
+		channels []model.PromotionChannel
+		err      error
+	)
+	if field == fieldChannelID {
+		channels, err = q.Where("id IN ?", ids).Find(ctx)
+	} else {
+		channels, err = q.Where("promoter_id IN ?", promoterIDs).Find(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	codes := make([]string, 0, len(channels))
+	for _, ch := range channels {
+		if ch.Code != nil {
+			codes = append(codes, *ch.Code)
+		}
+	}
+	return codes, nil
+}
+
+// fillPromotionInfo 按渠道编码批量补全渠道、业务员与公司名称
+// 公司取业务员记录上的所属公司（promotion_promoter.company_id），未绑定公司时留空
+func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) error {
+	codes := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.ChannelCode != "" {
+			codes = append(codes, row.ChannelCode)
+		}
+	}
+	if len(codes) == 0 {
+		return nil
+	}
+
+	db := database.DB().WithContext(ctx)
+	channels, err := gorm.G[model.PromotionChannel](db).Where("code IN ?", uniqStrings(codes)).Find(ctx)
+	if err != nil {
+		return err
+	}
+	channelByCode := make(map[string]model.PromotionChannel, len(channels))
+	promoterIDs := make([]int64, 0, len(channels))
+	for _, ch := range channels {
+		if ch.Code != nil {
+			channelByCode[*ch.Code] = ch
+		}
+		promoterIDs = append(promoterIDs, ch.PromoterID)
+	}
+
+	promoters, err := gorm.G[model.PromotionPromoter](db).Where("id IN ?", promoterIDs).Find(ctx)
+	if err != nil {
+		return err
+	}
+	promoterByID := make(map[int64]model.PromotionPromoter, len(promoters))
+	companyIDs := make([]int64, 0, len(promoters))
+	for _, p := range promoters {
+		promoterByID[int64(p.ID)] = p
+		if p.CompanyID > 0 {
+			companyIDs = append(companyIDs, p.CompanyID)
+		}
+	}
+
+	// 业务员所属公司，单独一次查询避免逐行取数
+	companies, err := gorm.G[model.PromotionCompany](db).Where("id IN ?", companyIDs).Find(ctx)
+	if err != nil {
+		return err
+	}
+	companyNameByID := make(map[int64]string, len(companies))
+	for _, c := range companies {
+		companyNameByID[int64(c.ID)] = c.Name
+	}
+
+	for i := range rows {
+		ch, ok := channelByCode[rows[i].ChannelCode]
+		if !ok {
+			continue
+		}
+		rows[i].ChannelName = ch.Name
+		if p, ok := promoterByID[ch.PromoterID]; ok {
+			rows[i].PromoterName = p.Name
+			rows[i].CompanyName = companyNameByID[p.CompanyID]
+		}
+	}
+	return nil
+}
+
+// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己」：
+// 超管返回 unrestricted=true 不受限；其余管理员以绑定的推广员记录（promotion_promoter.admin_id）为根，
+// 沿 pid 树向下收集自身与全部下级（部门 → 业务员）所拥有渠道的编码
+// 未绑定推广员的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
+func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
+	super, err := permission.New().IsSuperAdmin(ctx, adminID)
+	if err != nil {
+		return nil, false, err
+	}
+	if super {
+		return nil, true, nil
+	}
+
+	db := database.DB().WithContext(ctx)
+	own, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(own) == 0 {
+		return []string{}, false, nil
+	}
+
+	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	roots := make([]int64, 0, len(own))
+	for _, p := range own {
+		roots = append(roots, int64(p.ID))
+	}
+
+	channels, err := gorm.G[model.PromotionChannel](db).
+		Where("promoter_id IN ?", descendantIDs(all, roots)).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+
+	codes = make([]string, 0, len(channels))
+	for _, ch := range channels {
+		if ch.Code != nil && *ch.Code != "" {
+			codes = append(codes, *ch.Code)
+		}
+	}
+	return codes, false, nil
+}
+
+// assertUserVisible 校验目标用户是否在当前管理员的数据权限范围内，返回用户记录
+func (s *Service) assertUserVisible(ctx context.Context, adminID uint, userID uint) (*biz.User, error) {
+	user, err := gorm.G[biz.User](s.repo.DB().WithContext(ctx)).Where("id = ?", userID).First(ctx)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("用户不存在")
+		}
+		return nil, err
+	}
+
+	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	if !unrestricted && !slices.Contains(codes, user.ChannelCode) {
+		return nil, errors.New("无权操作该用户")
+	}
+	return &user, nil
+}
+
+// descendantIDs 从推广员全量列表中，自给定的根节点向下收集自身与全部下级节点 ID
+// pid 指向自身或形成环路的节点将被跳过，避免异常数据导致死循环
+func descendantIDs(all []model.PromotionPromoter, roots []int64) []int64 {
+	childrenByPid := make(map[int64][]int64, len(all))
+	for _, p := range all {
+		childrenByPid[p.PID] = append(childrenByPid[p.PID], int64(p.ID))
+	}
+
+	seen := make(map[int64]struct{}, len(all))
+	queue := append([]int64{}, roots...)
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		queue = append(queue, childrenByPid[id]...)
+	}
+
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// parseID 解析路径主键参数
+func parseID(pk string) (uint, error) {
+	id, err := strconv.ParseUint(strings.TrimSpace(pk), 10, 64)
+	if err != nil || id == 0 {
+		return 0, errors.New("用户 ID 无效")
+	}
+	return uint(id), nil
+}
+
+// toIDs 将筛选值（数值 / 字符串 / 数组）统一转换为 ID 列表，无法解析的值被忽略
+func toIDs(value any) []int64 {
+	var ids []int64
+	appendOne := func(v any) {
+		switch t := v.(type) {
+		case int:
+			ids = append(ids, int64(t))
+		case int64:
+			ids = append(ids, t)
+		case float64:
+			ids = append(ids, int64(t))
+		case string:
+			if n, err := strconv.ParseInt(strings.TrimSpace(t), 10, 64); err == nil {
+				ids = append(ids, n)
+			}
+		}
+	}
+
+	if slice, ok := value.([]any); ok {
+		for _, v := range slice {
+			appendOne(v)
+		}
+	} else {
+		appendOne(value)
+	}
+	return ids
+}
+
+// uniqStrings 去重并保持首次出现顺序
+func uniqStrings(in []string) []string {
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	return out
+}

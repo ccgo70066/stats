@@ -192,7 +192,9 @@ const applyMyCompany = async (preset: boolean) => {
 }
 
 // 公司字段是否渲染：已绑定用户始终不渲染；未确认绑定时暂不渲染，确认未绑定后恢复
-const companyFieldVisible = computed(() => !companyLocked.value && (!companyChecking.value || !['create', 'update'].includes(props.manager.form.operate)))
+const companyFieldVisible = computed(
+    () => !companyLocked.value && (!companyChecking.value || !['create', 'update'].includes(props.manager.form.operate ?? ''))
+)
 
 // 监听表单开关：新增/编辑时确认绑定状态（已确认过则走缓存），关闭时不再重置锁定态
 watch(

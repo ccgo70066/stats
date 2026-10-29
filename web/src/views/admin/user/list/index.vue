@@ -1,0 +1,275 @@
+<template>
+    <div class="default-main">
+        <TableHeader
+            :manager="tableManager"
+            v-model:com-search="tableManager.comSearch"
+            :buttons="['refresh', 'comSearch', 'quickSearch', 'columnDisplay']"
+            :quick-search-placeholder="quickSearchPlaceholder"
+        />
+        <Table ref="tableRef" :manager="tableManager" />
+
+        <SetAnchorDialog :manager="tableManager" @refresh="tableManager.getData()" />
+        <BalanceDialog :manager="tableManager" @refresh="tableManager.getData()" />
+        <FundLogDialog :manager="tableManager" />
+    </div>
+</template>
+
+<script setup lang="ts">
+import { banUser } from '@/api/admin/user'
+import { TableManagerAPI } from '@/api/table'
+import TableHeader from '@/components/table/header/index.vue'
+import Table from '@/components/table/index.vue'
+import { useTableManager } from '@/hooks/useTableManager'
+import { auth } from '@/utils/common'
+import { cloneDeep } from 'lodash-es'
+import { onMounted, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import BalanceDialog from './balanceDialog.vue'
+import FundLogDialog from './fundLogDialog.vue'
+import SetAnchorDialog from './setAnchorDialog.vue'
+
+const { t } = useI18n()
+const tableRef = useTemplateRef('tableRef')
+
+// 用户类型字典：1=普通用户,2=主播,3=robot
+const userTypeDict: Record<string, string> = {
+    1: t('user.list.userTypeNormal'),
+    2: t('user.list.userTypeAnchor'),
+    3: t('user.list.userTypeRobot'),
+}
+
+// 参与快速搜索的列：id、nickname、channel_code，三者都是业务库 aa_user 的真实列
+// 其中 ID 为整型列，后端仅在关键词为纯数字时按 ID 等值匹配，其余关键词自动忽略 ID 条件
+// 渠道名 / 业务员名 / 公司名是服务层从主库补出的跨库字段，SQL 无法下推，加入快速搜索只会搜不到数据
+const quickSearchPlaceholder = t('user.list.quickSearchTip')
+
+// 用户状态字典：0=已封禁,1=正常
+const userStatusDict: Record<string, string> = {
+    0: t('user.list.statusBanned'),
+    1: t('user.list.statusNormal'),
+}
+
+// 打开自定义操作弹窗：深克隆行数据，避免弹窗内的改动影响表格
+const openDialog = (operate: string, row: TableRow) => {
+    if (!row) return
+    tableManager.form.extend![operate] = cloneDeep(row)
+    tableManager.form.operate = operate
+}
+
+// 行操作按钮：均按独立权限节点鉴权，其中奖惩仅对主播开放
+// 设置主播与修改主播权限共用同一入口（同一节点鉴权），弹窗内按用户类型区分标题与说明
+// 奖惩合并为单一入口，奖励 / 惩罚方向在弹窗内选择，仍分别受 user/reward、user/punish 节点控制
+const optButtons: OptButton[] = [
+    {
+        render: 'tip',
+        name: 'set_anchor',
+        title: t('user.list.anchorSetting'),
+        text: '',
+        type: 'primary',
+        icon: 'lucide-mic',
+        class: 'table-row-set-anchor',
+        display: () => auth('set_anchor'),
+        click: (row: TableRow) => {
+            openDialog('set_anchor', row)
+        },
+    },
+    {
+        render: 'tip',
+        name: 'balance',
+        title: t('user.list.rewardPunish'),
+        text: '',
+        type: 'success',
+        icon: 'lucide-coins',
+        class: 'table-row-balance',
+        display: (row: TableRow) => row.type == 2 && (auth('reward') || auth('punish')),
+        click: (row: TableRow) => {
+            openDialog('balance', row)
+        },
+    },
+    {
+        render: 'tip',
+        name: 'fundlog',
+        title: t('user.list.fundLog'),
+        text: '',
+        type: 'info',
+        icon: 'lucide-wallet',
+        class: 'table-row-fundlog',
+        display: () => auth('fundlog'),
+        click: (row: TableRow) => {
+            openDialog('fundlog', row)
+        },
+    },
+    {
+        render: 'confirm',
+        name: 'ban',
+        title: t('user.list.ban'),
+        text: '',
+        type: 'danger',
+        icon: 'lucide-ban',
+        class: 'table-row-ban',
+        display: () => auth('ban'),
+        popconfirm: ({ row }) => ({
+            title:
+                row?.status == 1 ? t('user.list.banConfirm', { nickname: row?.nickname }) : t('user.list.unbanConfirm', { nickname: row?.nickname }),
+            confirmButtonText: t('common.confirm'),
+            cancelButtonText: t('common.cancel'),
+            confirmButtonType: row?.status == 1 ? 'danger' : 'primary',
+        }),
+        click: (row: TableRow) => {
+            banUser(row.id, row.status == 1).then(() => {
+                tableManager.getData()
+            })
+        },
+    },
+]
+
+const tableManager = useTableManager({
+    api: new TableManagerAPI('/admin/user/'),
+    table: {
+        column: [
+            {
+                label: 'ID',
+                prop: 'id',
+                align: 'center',
+                operator: 'BETWEEN',
+                width: 100,
+                sortable: 'custom',
+                quickSearch: true,
+            },
+            {
+                label: t('user.list.nickname'),
+                prop: 'nickname',
+                align: 'center',
+                operator: 'ILIKE',
+                sortable: false,
+                quickSearch: true,
+                showOverflowTooltip: true,
+            },
+            {
+                label: t('user.list.type'),
+                prop: 'type',
+                align: 'center',
+                operator: 'eq',
+                render: 'tag',
+                dict: userTypeDict,
+                custom: { 1: 'info', 2: 'success', 3: 'warning' },
+            },
+            // 渠道 / 业务员 / 公司 来自主库推广数据，仅展示，筛选交由下方的隐藏列（远程下拉）完成
+            // 这三列由服务层跨库补全，业务库 SQL 无法下推，故一律不参与快速搜索（quickSearch）
+            { label: t('user.list.channelCode'), prop: 'channel_code', align: 'center', operator: 'ILIKE', sortable: false, quickSearch: true },
+            {
+                label: t('user.list.channelName'),
+                prop: 'channel_name',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                showOverflowTooltip: true,
+            },
+            {
+                label: t('user.list.promoterName'),
+                prop: 'promoter_name',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                showOverflowTooltip: true,
+            },
+            {
+                label: t('user.list.companyName'),
+                prop: 'company_name',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                showOverflowTooltip: true,
+            },
+            // 渠道字段 - 筛选专用
+            {
+                show: false,
+                label: t('user.list.channelName'),
+                prop: 'channel_id',
+                operator: 'IN',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/list',
+                    pk: 'id',
+                    field: 'name',
+                    multiple: true,
+                },
+            },
+            // 业务员字段 - 筛选专用
+            {
+                show: false,
+                label: t('user.list.promoterName'),
+                prop: 'promoter_id',
+                operator: 'IN',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/list',
+                    pk: 'id',
+                    field: 'name',
+                    multiple: true,
+                },
+            },
+            // 公司字段 - 筛选专用（后端解析为该公司名下全部业务员的渠道）
+            {
+                show: false,
+                label: t('user.list.companyName'),
+                prop: 'company_id',
+                operator: 'IN',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/list',
+                    pk: 'id',
+                    field: 'name',
+                    multiple: true,
+                },
+            },
+            { label: t('user.list.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('user.list.balance'), prop: 'balance', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            {
+                label: t('common.status'),
+                prop: 'status',
+                align: 'center',
+                operator: 'eq',
+                render: 'tag',
+                dict: userStatusDict,
+                custom: { 0: 'danger', 1: 'success' },
+            },
+            {
+                label: t('user.list.joinTime'),
+                prop: 'join_time',
+                align: 'center',
+                operator: 'BETWEEN',
+                render: 'datetime',
+                comSearchRender: 'datetime',
+                sortable: 'custom',
+                width: 160,
+            },
+            {
+                label: t('user.list.loginTime'),
+                prop: 'login_time',
+                align: 'center',
+                operator: 'BETWEEN',
+                render: 'datetime',
+                comSearchRender: 'datetime',
+                sortable: 'custom',
+                width: 160,
+            },
+            { label: t('common.operate'), align: 'center', width: 150, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+        ],
+        filter: {
+            sort: 'id',
+            order: 'desc',
+        },
+        // 外部业务库数据不提供增删改，禁用双击编辑
+        dblClickNotEditColumn: ['all'],
+    },
+})
+
+onMounted(() => {
+    tableManager.table.ref = tableRef.value
+    tableManager.initCtx()
+    tableManager.getData()
+})
+</script>
+
+<style scoped lang="scss"></style>

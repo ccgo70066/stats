@@ -1,0 +1,126 @@
+import { TableManagerAPI } from '@/api/table'
+import request from '@/utils/request'
+
+// 用户相关操作接口：数据位于外部业务库，仅提供列表、主播设置、奖惩、封禁、资金明细
+const controllerURL = '/admin/user/'
+
+/**
+ * 主播功能权限，与后端 AnchorPowers 的 JSON 字段一一对应
+ * 开关列 1=开启、0=关闭；档位与出红列存放序号，0=未设置
+ */
+export interface UserAnchorPowers {
+    base_box_power: number // 开箱功能
+    box_play_level: number // 开箱档位（1-5 档）
+    battle_power: number // 对战功能
+    battle_level: number // 对战档位（1-5 档）
+    box_bottom_power: number // 开箱不走沉底
+    battle_bottom_power: number // 对战不走沉底
+    amount_level: number // 出红功能（1-10 次必出红）
+    roll_power: number // ROLL 房功能
+    recovery_power: number // 取回功能
+}
+
+/**
+ * 奖励 / 惩罚提交数据，金额恒为正数，增减方向由接口区分
+ */
+export interface UserBalancePayload {
+    amount: number
+    comment: string
+}
+
+/**
+ * 将用户设置为主播，同时写入主播功能权限
+ * @param pk 用户 ID
+ * @param powers 主播功能权限
+ */
+export function setUserAnchor(pk: string | number, powers: UserAnchorPowers) {
+    return request(
+        {
+            url: controllerURL + 'set_anchor/' + pk,
+            method: 'POST',
+            data: { powers },
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 奖励主播（增加余额并记录资金明细）
+ * @param pk 用户 ID
+ * @param data amount=奖励金额，comment=备注
+ */
+export function rewardUser(pk: string | number, data: UserBalancePayload) {
+    return request(
+        {
+            url: controllerURL + 'reward/' + pk,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 惩罚主播（扣减余额并记录资金明细，余额不足时由后端拒绝）
+ * @param pk 用户 ID
+ * @param data amount=惩罚金额，comment=备注
+ */
+export function punishUser(pk: string | number, data: UserBalancePayload) {
+    return request(
+        {
+            url: controllerURL + 'punish/' + pk,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 封禁 / 解封用户
+ * @param pk 用户 ID
+ * @param banned true=封禁，false=解封
+ */
+export function banUser(pk: string | number, banned: boolean) {
+    return request(
+        {
+            url: controllerURL + 'ban/' + pk,
+            method: 'POST',
+            data: { banned },
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 资金明细请求 API
+ * 明细以路径参数限定用户（后端据此校验数据权限），表格的筛选、分页、排序条件仍走标准的 wheres
+ */
+export class UserFundLogAPI extends TableManagerAPI {
+    // 当前查询的用户 ID，由明细弹窗在打开时写入
+    public userId: string | number = ''
+
+    constructor() {
+        super(controllerURL)
+    }
+
+    /**
+     * 指定用户的资金明细列表
+     * @param filter 数据过滤条件
+     */
+    list<T = TableManagerListAPIDefaultData>(filter: TableInterface['filter'] = {}) {
+        return request<T>({
+            url: `${this.controllerURL}fundlog/${this.userId}`,
+            method: 'POST',
+            data: filter,
+        })
+    }
+}

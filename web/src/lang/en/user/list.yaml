@@ -1,0 +1,81 @@
+nickname: Nickname
+type: User type
+userTypeNormal: User
+userTypeAnchor: Anchor
+userTypeRobot: Robot
+channelCode: Channel code
+channelName: Channel
+promoterName: Promoter
+companyName: Company
+totalRecharge: Total recharge
+balance: Balance
+joinTime: Register time
+loginTime: Last login time
+statusNormal: Normal
+statusBanned: Banned
+id: User ID
+anchorSetting: Anchor settings
+setAnchor: Set anchor
+setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor
+anchorPowers: Anchor powers
+anchorPowersTip: Adjust this anchor's powers and tiers, effective once saved
+optYes: Yes
+optNo: No
+optClose: Off
+optOpen: On
+powerBaseBox: Box opening
+powerBoxLevel: Box tier
+powerBattle: Battle
+powerBattleLevel: Battle tier
+powerBoxBottom: Skip box bottom
+powerBattleBottom: Skip battle bottom
+powerRed: Red guarantee
+powerRoll: Roll room
+powerRecovery: Recovery
+tier1: Tier 1 (+1% red rate)
+tier2: Tier 2 (+2% red rate)
+tier3: Tier 3 (+3% red rate)
+tier4: Tier 4 (+4% red rate)
+tier5: Tier 5 (+5% red rate)
+red1: Guaranteed red every 1 open
+red2: Guaranteed red every 2 opens
+red3: Guaranteed red every 3 opens
+red4: Guaranteed red every 4 opens
+red5: Guaranteed red every 5 opens
+red6: Guaranteed red every 6 opens
+red7: Guaranteed red every 7 opens
+red8: Guaranteed red every 8 opens
+red9: Guaranteed red every 9 opens
+red10: Guaranteed red every 10 opens
+rewardPunish: Reward / punish
+direction: Operation type
+reward: Reward
+punish: Punish
+rewardTip: Reward will increase the anchor balance and be recorded in the fund log
+punishTip: Punish will be deducted from the anchor balance, it fails when the balance is insufficient
+amount: Amount
+comment: Comment
+ban: Ban
+unban: Unban
+banConfirm: Are you sure to ban user {nickname}?
+unbanConfirm: Are you sure to unban user {nickname}?
+fundLog: Fund log
+cate: Change type
+cateIncrease: Increase
+cateDecrease: Decrease
+from: Source
+fromRecharge: Recharge
+fromInvite: Invite
+fromDecompose: Decompose
+fromOfficial: Official bonus
+fromPromoCode: Promo code
+fromBox: Box opening
+fromBattle: Battle
+fromRoll: Roll room
+fromBattleBack: Battle refund
+originAmount: Balance before
+changeAmount: Change amount
+afterAmount: Balance after
+adminId: Operator
+createTime: Change time
+quickSearchTip: Search user ID, nickname or channel code
