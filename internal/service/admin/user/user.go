@@ -19,10 +19,17 @@ import (
 )
 
 // 渠道类筛选的伪字段名：前端以这三个字段筛选，服务层解析为主库渠道编码集合后再过滤业务库
+// 导出供充值记录等同样以渠道编码限定可见范围的业务库列表复用
 const (
-	fieldChannelID  = "channel_id"
-	fieldPromoterID = "promoter_id"
-	fieldCompanyID  = "company_id"
+	FieldChannelID  = "channel_id"
+	FieldPromoterID = "promoter_id"
+	FieldCompanyID  = "company_id"
+)
+
+// 业务库列表可筛选的行数据伪字段名：作用于跨库补全出的行数据，由服务层解析后下推为真实列条件
+const (
+	FieldUserID   = "user_id"
+	FieldNickName = "nickname"
 )
 
 // Service 业务用户服务
@@ -95,8 +102,8 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 			}
 
 			switch w.Field {
-			case fieldChannelID, fieldPromoterID, fieldCompanyID:
-				codes, err := s.codesByPromotionFilter(ctx, w.Field, w.Value)
+			case FieldChannelID, FieldPromoterID, FieldCompanyID:
+				codes, err := s.CodesByPromotionFilter(ctx, w.Field, w.Value)
 				if err != nil {
 					return nil, err
 				}
@@ -160,9 +167,9 @@ func adaptIDFilter(field, op string, value any) (repoUser.Filter, bool) {
 	return repoUser.Filter{Field: "id", Operator: "=", Value: id}, true
 }
 
-// codesByPromotionFilter 解析渠道类筛选值为渠道编码集合
+// CodesByPromotionFilter 解析渠道类筛选值为渠道编码集合
 // channel_id 取所选渠道自身；promoter_id 取该业务员自有渠道；company_id 取该公司名下全部业务员的渠道
-func (s *Service) codesByPromotionFilter(ctx context.Context, field string, value any) ([]string, error) {
+func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, value any) ([]string, error) {
 	ids := toIDs(value)
 	if len(ids) == 0 {
 		return nil, nil
@@ -170,7 +177,7 @@ func (s *Service) codesByPromotionFilter(ctx context.Context, field string, valu
 
 	db := database.DB().WithContext(ctx)
 	promoterIDs := ids
-	if field == fieldCompanyID {
+	if field == FieldCompanyID {
 		promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", ids).Find(ctx)
 		if err != nil {
 			return nil, err
@@ -186,7 +193,7 @@ func (s *Service) codesByPromotionFilter(ctx context.Context, field string, valu
 		channels []model.PromotionChannel
 		err      error
 	)
-	if field == fieldChannelID {
+	if field == FieldChannelID {
 		channels, err = q.Where("id IN ?", ids).Find(ctx)
 	} else {
 		channels, err = q.Where("promoter_id IN ?", promoterIDs).Find(ctx)
@@ -204,23 +211,62 @@ func (s *Service) codesByPromotionFilter(ctx context.Context, field string, valu
 	return codes, nil
 }
 
-// fillPromotionInfo 按渠道编码批量补全渠道、业务员与公司名称
-// 公司取业务员记录上的所属公司（promotion_promoter.company_id），未绑定公司时留空
+// fillPromotionInfo 为用户列表行按渠道编码补全推广信息
 func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
 	codes := make([]string, 0, len(rows))
 	for _, row := range rows {
 		if row.ChannelCode != "" {
 			codes = append(codes, row.ChannelCode)
 		}
 	}
-	if len(codes) == 0 {
+	infoByCode, err := lookupPromotionInfo(ctx, codes)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		rows[i].PromotionInfo = infoByCode[rows[i].ChannelCode]
+	}
+	return nil
+}
+
+// fillRechargePromotionInfo 为充值记录行按渠道编码补全推广信息
+func fillRechargePromotionInfo(ctx context.Context, rows []dto.UserRechargeRow) error {
+	if len(rows) == 0 {
 		return nil
+	}
+	codes := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.ChannelCode != "" {
+			codes = append(codes, row.ChannelCode)
+		}
+	}
+	infoByCode, err := lookupPromotionInfo(ctx, codes)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		rows[i].PromotionInfo = infoByCode[rows[i].ChannelCode]
+	}
+	return nil
+}
+
+// lookupPromotionInfo 按渠道编码从主库批量查询渠道、业务员与公司名称，返回「渠道编码 → 推广信息」映射
+// 公司取业务员记录上的所属公司（promotion_promoter.company_id），未绑定公司时留空；
+// 渠道 / 业务员 / 公司位于主库，业务库 SQL 无法直接 JOIN，故统一在此跨库补全
+func lookupPromotionInfo(ctx context.Context, codes []string) (map[string]dto.PromotionInfo, error) {
+	result := make(map[string]dto.PromotionInfo)
+	codes = uniqStrings(codes)
+	if len(codes) == 0 {
+		return result, nil
 	}
 
 	db := database.DB().WithContext(ctx)
-	channels, err := gorm.G[model.PromotionChannel](db).Where("code IN ?", uniqStrings(codes)).Find(ctx)
+	channels, err := gorm.G[model.PromotionChannel](db).Where("code IN ?", codes).Find(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	channelByCode := make(map[string]model.PromotionChannel, len(channels))
 	promoterIDs := make([]int64, 0, len(channels))
@@ -233,7 +279,7 @@ func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) err
 
 	promoters, err := gorm.G[model.PromotionPromoter](db).Where("id IN ?", promoterIDs).Find(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	promoterByID := make(map[int64]model.PromotionPromoter, len(promoters))
 	companyIDs := make([]int64, 0, len(promoters))
@@ -247,25 +293,27 @@ func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) err
 	// 业务员所属公司，单独一次查询避免逐行取数
 	companies, err := gorm.G[model.PromotionCompany](db).Where("id IN ?", companyIDs).Find(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	companyNameByID := make(map[int64]string, len(companies))
 	for _, c := range companies {
 		companyNameByID[int64(c.ID)] = c.Name
 	}
 
-	for i := range rows {
-		ch, ok := channelByCode[rows[i].ChannelCode]
-		if !ok {
-			continue
-		}
-		rows[i].ChannelName = ch.Name
+	for code, ch := range channelByCode {
+		info := dto.PromotionInfo{ChannelName: ch.Name}
 		if p, ok := promoterByID[ch.PromoterID]; ok {
-			rows[i].PromoterName = p.Name
-			rows[i].CompanyName = companyNameByID[p.CompanyID]
+			info.PromoterName = p.Name
+			info.CompanyName = companyNameByID[p.CompanyID]
 		}
+		result[code] = info
 	}
-	return nil
+	return result, nil
+}
+
+// VisibleChannelCodes 解析当前管理员可见的渠道编码集合，供充值记录等以同一口径限定数据范围
+func (s *Service) VisibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
+	return s.visibleChannelCodes(ctx, adminID)
 }
 
 // visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己」：

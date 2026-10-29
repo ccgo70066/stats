@@ -1,0 +1,15 @@
+userId: User ID
+amount: Amount
+parentNick: Parent user
+promoterName: Promoter
+channelName: Channel
+status: Status
+createdTime: Recharge time
+paidTime: Arrival time
+orderNo: Order no
+statusFailed: Payment failed
+statusSuccess: Payment success
+statusSysCreated: System order
+statusChanCreated: Channel order
+statusRefunded: Refunded
+quickSearchTip: Search user ID or order no

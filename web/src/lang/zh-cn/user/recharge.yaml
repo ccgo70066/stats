@@ -1,0 +1,15 @@
+userId: 用户ID
+amount: 充值金额
+parentNick: 上级用户
+promoterName: 业务员
+channelName: 渠道
+status: 充值状态
+createdTime: 充值时间
+paidTime: 到账时间
+orderNo: 订单号
+statusFailed: 支付失败
+statusSuccess: 支付成功
+statusSysCreated: 系统下单
+statusChanCreated: 渠道下单
+statusRefunded: 已退款
+quickSearchTip: 搜索用户ID或订单号

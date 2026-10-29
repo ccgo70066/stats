@@ -16,13 +16,13 @@ type UserRow struct {
 	Type          int       `json:"type"`
 	Status        int       `json:"status"`
 	ChannelCode   string    `json:"channel_code"`
-	ChannelName   string    `json:"channel_name"`
-	PromoterName  string    `json:"promoter_name"`
-	CompanyName   string    `json:"company_name"`
 	TotalRecharge float64   `json:"total_recharge"`
 	Balance       float64   `json:"balance"`
 	JoinTime      time.Time `json:"join_time"`
 	LoginTime     time.Time `json:"login_time"`
+
+	// PromotionInfo 渠道 / 业务员 / 公司，服务层跨库补全
+	PromotionInfo
 
 	// AnchorPowers 主播设置列，随列表一并查出，供「设置主播」弹窗回显当前的开关与档位
 	biz.AnchorPowers
