@@ -2,6 +2,7 @@ import i18n from '@/lang'
 import router from '@/router/index'
 import { adminBaseRoutePath } from '@/router/static/adminBase'
 import { useAdminInfo } from '@/stores/adminInfo'
+import { useConfig } from '@/stores/config'
 import { keysToCamelCase, keysToSnakeCase } from '@/utils/common'
 import type { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 import axios from 'axios'
@@ -150,6 +151,9 @@ instance.interceptors.request.use(
         if (adminInfo.token) {
             config.headers.set('Authorization', `Bearer ${adminInfo.token}`)
         }
+
+        // 下发当前界面语言，供后端返回多语言相关内容（如菜单规则标题）
+        config.headers.set('language', useConfig().lang.active)
 
         // 自定义后台入口支持: 将请求 URL 中的 /admin 前缀替换为实际配置的后台路径
         if (opts.replaceCustomAdminPath !== false && adminBaseRoutePath !== '/admin' && /^\/admin\//.test(config.url!)) {

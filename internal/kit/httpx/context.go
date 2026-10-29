@@ -64,3 +64,19 @@ func Referer(c *gin.Context) string {
 func UserAgent(c *gin.Context) string {
 	return c.GetHeader("User-Agent")
 }
+
+// Language 返回当前请求的语言标识
+// 优先取 language 头（前端按用户选择的界面语言下发），为空时回退 Accept-Language 的第一个语言标签
+func Language(c *gin.Context) string {
+	if lang := c.GetHeader("language"); lang != "" {
+		return strings.ToLower(strings.TrimSpace(lang))
+	}
+	accept := c.GetHeader("Accept-Language")
+	if i := strings.IndexByte(accept, ','); i >= 0 {
+		accept = accept[:i]
+	}
+	if i := strings.IndexByte(accept, ';'); i >= 0 {
+		accept = accept[:i]
+	}
+	return strings.ToLower(strings.TrimSpace(accept))
+}

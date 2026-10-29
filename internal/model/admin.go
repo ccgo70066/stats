@@ -99,6 +99,64 @@ func (r *AdminRule) ToMap() map[string]any {
 	}
 }
 
+// TitleIn 按请求语言返回规则标题: 语言为空或为基础语言（简体中文）时返回基础标题，
+// 其余语言优先取 title_lang 中的对应译文，未命中则回退基础标题
+func (r *AdminRule) TitleIn(lang string) string {
+	if lang == "" || isBaseLang(lang) || len(r.TitleLang) == 0 {
+		return r.Title
+	}
+
+	var titles map[string]string
+	if err := json.Unmarshal(r.TitleLang, &titles); err != nil {
+		return r.Title
+	}
+
+	// 译文语言标识的大小写不敏感，统一转小写后比对
+	normalized := make(map[string]string, len(titles))
+	for key, title := range titles {
+		normalized[strings.ToLower(key)] = title
+	}
+	for _, key := range langKeys(lang) {
+		if title, ok := normalized[strings.ToLower(key)]; ok && title != "" {
+			return title
+		}
+	}
+	return r.Title
+}
+
+// isBaseLang 判断语言标识是否为规则基础标题所使用的语言（简体中文），命中时无需取译文；
+// zh-tw、zh-hk 等变体不算基础语言，它们应优先使用 title_lang 中的对应译文
+func isBaseLang(lang string) bool {
+	norm := strings.ToLower(strings.NewReplacer("_", "-").Replace(lang))
+	return norm == "zh" || strings.HasPrefix(norm, "zh-cn") || strings.HasPrefix(norm, "zh-hans")
+}
+
+// langKeys 生成语言标识的候选匹配键，兼容 zh-CN、zh_cn、zhCn 等分隔符写法差异（大小写由调用方归一）
+func langKeys(lang string) []string {
+	lower := strings.ToLower(lang)
+	keys := []string{lang, lower, strings.NewReplacer("_", "-", "-", "_").Replace(lower)}
+
+	segs := strings.FieldsFunc(lower, func(r rune) bool { return r == '-' || r == '_' })
+	if len(segs) == 0 {
+		return keys
+	}
+
+	// 主语言子标签，如 en-US -> en、zh_CN -> zh（浏览器 Accept-Language 常带地区后缀）
+	if len(segs) > 1 {
+		keys = append(keys, segs[0])
+	}
+
+	// 小驼峰，如 zh_cn -> zhCn
+	var camel strings.Builder
+	camel.WriteString(segs[0])
+	for _, seg := range segs[1:] {
+		camel.WriteString(strings.ToUpper(seg[:1]))
+		camel.WriteString(seg[1:])
+	}
+	keys = append(keys, camel.String())
+	return keys
+}
+
 // AdminGroup 管理员角色组模型
 type AdminGroup struct {
 	ID        uint       `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
