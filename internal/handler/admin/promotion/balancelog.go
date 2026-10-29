@@ -36,7 +36,7 @@ func NewPromotionBalancelogHandler(svc *svcPromotion.PromotionBalancelogService,
 			Field:        "promotion_channel.promoter_id",
 			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
 			WriteChecker: func(ctx context.Context, adminID uint, pks []string) error {
-				return svcPromotion.AssertLogsVisible[model.PromotionBalancelog](channelSvc, ctx, adminID, pks)
+				return svcPromotion.AssertChannelLinkedVisible[model.PromotionBalancelog](channelSvc, ctx, adminID, pks)
 			},
 		}))
 	return h

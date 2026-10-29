@@ -1,0 +1,13 @@
+channelId: channel_id
+date: date
+totalAmount: total_amount
+amount: amount
+todayRecharge: today_recharge
+yesterdayRecharge: yesterday_recharge
+count: count
+todayCount: today_count
+yesterdayCount: yesterday_count
+monthCount: month_count
+lastMonthCount: last_month_count
+promotionChannelName: promotionChannelName
+summary: Total

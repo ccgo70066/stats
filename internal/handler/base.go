@@ -42,8 +42,11 @@ type Handler[T any] struct {
 
 // Adapter 声明对应方法的数据适配器
 type Adapter struct {
-	Get  func(context.Context, any, service.Options) (any, error)
+	Get func(context.Context, any, service.Options) (any, error)
+	// List 加工列表数据，入参为原始记录切片
 	List func(context.Context, any, service.Options) (any, error)
+	// Summary 全量汇总数据，与列表共用同一套查询条件（含数据权限过滤），返回值追加到列表响应的 summary 键
+	Summary func(context.Context, service.Options) (any, error)
 }
 
 // ActionFields 声明对应方法的 Omit / Select 字段列表
@@ -280,6 +283,16 @@ func (h *Handler[T]) List(c *gin.Context) {
 			return
 		}
 		resp["list"] = adapted
+	}
+
+	// 全量汇总（跨分页），与列表同口径的查询条件由服务层聚合
+	if h.cfg.Adapter.Summary != nil {
+		summary, err := h.cfg.Adapter.Summary(c.Request.Context(), opts)
+		if err != nil {
+			httpx.Fail(c, httpx.WithMessage("汇总数据查询失败: "+err.Error()))
+			return
+		}
+		resp["summary"] = summary
 	}
 
 	httpx.Success(c, httpx.WithData(resp))

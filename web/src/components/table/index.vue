@@ -10,6 +10,8 @@
             :row-key="manager.table.pk"
             :border="true"
             :default-sort="defaultSort"
+            :show-summary="props.showSummary"
+            :summary-method="props.summaryMethod"
             v-loading="manager.table.loading"
             stripe
             @select="onSelect"
@@ -81,6 +83,10 @@ const tableRef = useTemplateRef('tableRef')
 interface Props extends Partial<TableProps> {
     manager: TableManagerInstance
     pagination?: boolean
+    // 声明式透传 el-table 的合计行配置：Props 继承 TableProps 后这些属性已被编译为组件自身的 props，
+    // 不会进入 $attrs 自动透传，需显式绑定给内部 el-table 才能生效
+    showSummary?: boolean
+    summaryMethod?: (data: { columns: TableColumnCtx<TableRow>[]; data: TableRow[] }) => string[]
 }
 const props = withDefaults(defineProps<Props>(), {
     pagination: true,

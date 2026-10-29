@@ -217,10 +217,10 @@ func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {
 	return ids
 }
 
-// AssertLogsVisible 校验目标变动记录（T 为以 channel_id 关联渠道的日志模型）
-// 是否全部落在当前管理员可见的渠道范围内，供各日志控制器写操作前拦截使用。
-// 日志表自身不存归属字段，只能经由所属渠道判定，口径与渠道列表完全一致
-func AssertLogsVisible[T any](s *PromotionChannelService, ctx context.Context, adminID uint, pks []string) error {
+// AssertChannelLinkedVisible 校验目标记录（T 为以 channel_id 关联渠道的模型，如变动日志、推广统计）
+// 是否全部落在当前管理员可见的渠道范围内，供各控制器写操作前拦截使用。
+// 记录自身不存归属字段，只能经由所属渠道判定，口径与渠道列表完全一致
+func AssertChannelLinkedVisible[T any](s *PromotionChannelService, ctx context.Context, adminID uint, pks []string) error {
 	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 	if err != nil {
 		return err
