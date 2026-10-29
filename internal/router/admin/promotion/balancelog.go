@@ -15,7 +15,9 @@ func init() {
 
 		repo := repoPromotion.NewPromotionBalancelogRepository()
 		svc := svcPromotion.NewPromotionBalancelogService(repo)
-		h := handlerPromotion.NewPromotionBalancelogHandler(svc)
+		// 渠道服务仅用于复用渠道的数据权限口径，与本控制器的列表查询无耦合
+		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
+		h := handlerPromotion.NewPromotionBalancelogHandler(svc, channelSvc)
 
 		h.RegisterRoutes(subGroup)
 	})

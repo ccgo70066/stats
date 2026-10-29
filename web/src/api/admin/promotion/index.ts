@@ -1,4 +1,13 @@
+import { TableManagerAPI } from '@/api/table'
 import request from '@/utils/request'
+
+// 渠道变动记录接口挂在渠道控制器下（权限节点 promotion/channel/{balance_log,score_log}），渠道 ID 以路径参数限定
+const channelControllerURL = '/admin/promotion/channel/'
+
+/**
+ * 渠道变动记录类型：收益变动 / 积分变动
+ */
+export type ChannelLogType = 'balance_log' | 'score_log'
 
 /**
  * 获取当前登录管理员绑定的推广公司 ID 列表
@@ -7,6 +16,18 @@ import request from '@/utils/request'
 export function getMyPromoterCompany() {
     return request<{ company_ids: number[] }>({
         url: '/admin/promotion/promoter/company',
+        method: 'GET',
+    })
+}
+
+/**
+ * 获取当前登录管理员绑定的推广公司与对接专员 ID
+ * 新增/编辑渠道时用于锁定对应字段：公司用户隐藏公司字段，推广员用户隐藏公司和对接专员字段
+ * @returns company_id=绑定公司 ID，promoter_id=绑定对接专员 ID；超管或未绑定推广体系时均为 0
+ */
+export function getMyChannelIdentity() {
+    return request<{ company_id: number; promoter_id: number }>({
+        url: '/admin/promotion/channel/identity',
         method: 'GET',
     })
 }
@@ -28,4 +49,32 @@ export function setChannelScore(pk: string | number, data: { level_id: number; m
             showSuccessMessage: true,
         }
     )
+}
+
+/**
+ * 渠道变动记录请求 API
+ * 记录以路径参数限定渠道（后端据此校验渠道数据权限），表格的筛选、分页、排序条件仍走标准 wheres
+ */
+export class ChannelLogAPI extends TableManagerAPI {
+    // 当前查询的渠道 ID，由变动记录弹窗在打开时写入
+    public channelId: string | number = ''
+
+    // 当前查询的记录类型，决定请求哪个渠道子接口，同样由弹窗在打开时写入
+    public logType: ChannelLogType = 'balance_log'
+
+    constructor() {
+        super(channelControllerURL)
+    }
+
+    /**
+     * 指定渠道的变动记录列表
+     * @param filter 数据过滤条件
+     */
+    list<T = TableManagerListAPIDefaultData>(filter: TableInterface['filter'] = {}) {
+        return request<T>({
+            url: `${this.controllerURL}${this.logType}/${this.channelId}`,
+            method: 'POST',
+            data: filter,
+        })
+    }
 }

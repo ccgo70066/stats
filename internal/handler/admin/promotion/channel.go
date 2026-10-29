@@ -9,6 +9,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 
 	"github.com/gin-gonic/gin"
@@ -30,6 +31,14 @@ func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *Prom
 		}),
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id", "promotion_company", "promotion_promoter"},
+		}),
+		// 数据权限（口径对齐用户列表）：超管看全部，推广员沿 promotion_promoter.pid 树看自身与下级，
+		// 仅绑定公司或未绑定推广体系的账号无可见数据；写操作额外校验目标行归属
+		handler.WithDataLimit(handler.DataLimitConfig{
+			Mode:         handler.DataLimitAuth,
+			Field:        "promoter_id",
+			AdminIDsFunc: svc.VisiblePromoterIDs,
+			WriteChecker: svc.AssertChannelsVisible,
 		}))
 	return h
 }
@@ -40,6 +49,90 @@ func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 	// 设置渠道经验（独立权限节点 promotion/channel/set_score）
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
+
+	// 渠道变动记录（独立权限节点 promotion/channel/balance_log、promotion/channel/score_log）
+	// 挂在本控制器下，有渠道菜单权限的账号可单独获授，无需再授予日志菜单
+	group.POST("/balance_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.BalanceLogs)
+	group.POST("/score_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.ScoreLogs)
+
+	// 当前登录管理员绑定的推广公司与对接专员：供前端新增/编辑渠道时锁定对应字段
+	group.GET("/identity", middleware.AdminAuth(), h.GetMyIdentity)
+}
+
+// BalanceLogs 指定渠道的收益变动记录
+func (h *PromotionChannelHandler) BalanceLogs(c *gin.Context) {
+	opts, adminID, ok := h.bindLogListRequest(c)
+	if !ok {
+		return
+	}
+
+	list, total, err := h.svc.BalanceLogs(c.Request.Context(), c.Param("pk"), opts, adminID)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
+	respondChannelLogs(c, list, total)
+}
+
+// ScoreLogs 指定渠道的积分变动记录
+func (h *PromotionChannelHandler) ScoreLogs(c *gin.Context) {
+	opts, adminID, ok := h.bindLogListRequest(c)
+	if !ok {
+		return
+	}
+
+	list, total, err := h.svc.ScoreLogs(c.Request.Context(), c.Param("pk"), opts, adminID)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
+	respondChannelLogs(c, list, total)
+}
+
+// bindLogListRequest 变动记录列表的共用入参解析
+// 服务层选项取自本控制器的配置，预加载由服务按记录模型重新指定
+func (h *PromotionChannelHandler) bindLogListRequest(c *gin.Context) (service.Options, uint, bool) {
+	admin := middleware.GetAdmin(c)
+	if admin == nil {
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		return service.Options{}, 0, false
+	}
+
+	var req handler.ListRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		return service.Options{}, 0, false
+	}
+
+	return h.BuildSerOpts(c, "List", req.Request), admin.ID, true
+}
+
+// respondChannelLogs 变动记录的统一响应体，与日志控制器的列表结构保持一致
+func respondChannelLogs(c *gin.Context, list any, total int64) {
+	httpx.Success(c, httpx.WithData(gin.H{
+		"list":  list,
+		"total": total,
+	}))
+}
+
+// GetMyIdentity 返回当前登录管理员绑定的公司与对接专员 ID
+// 超管或未绑定推广体系的管理员返回全 0，前端据此不锁定公司、对接专员字段
+func (h *PromotionChannelHandler) GetMyIdentity(c *gin.Context) {
+	admin := middleware.GetAdmin(c)
+	if admin == nil {
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		return
+	}
+
+	identity, err := h.svc.MyIdentity(c.Request.Context(), admin.ID)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c, httpx.WithData(identity))
 }
 
 // SetScore 设置渠道经验: 以所选等级的充值门槛覆盖渠道经验并重算等级，变更原因记入积分变动日志

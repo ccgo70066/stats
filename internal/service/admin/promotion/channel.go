@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/bindx"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
+	repoScore "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion/score"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 
 	"golang.org/x/crypto/bcrypt"
@@ -21,6 +25,9 @@ import (
 type PromotionChannelService struct {
 	service.IService[model.PromotionChannel]
 	repo *repoPromotion.PromotionChannelRepository
+	// 两类变动记录服务：渠道页需要按渠道展示自身的收益 / 积分变动，仅用于只读查询
+	balanceLogSvc service.IService[model.PromotionBalancelog]
+	scoreLogSvc   service.IService[model.PromotionScoreLog]
 }
 
 // NewPromotionChannelService 创建推广渠道服务实例
@@ -28,7 +35,254 @@ func NewPromotionChannelService(repo *repoPromotion.PromotionChannelRepository) 
 	return &PromotionChannelService{
 		IService: service.NewService(repo),
 		repo:     repo,
+		// 变动记录仓储无状态（统一基于全局 db），在构造内自行装配，避免调用点为只读查询多份依赖
+		balanceLogSvc: service.NewService[model.PromotionBalancelog](repoPromotion.NewPromotionBalancelogRepository()),
+		scoreLogSvc:   service.NewService[model.PromotionScoreLog](repoScore.NewPromotionScoreLogRepository()),
 	}
+}
+
+// BalanceLogs 指定渠道的收益变动记录
+func (s *PromotionChannelService) BalanceLogs(ctx context.Context, pk string, opts service.Options, adminID uint) ([]model.PromotionBalancelog, int64, error) {
+	// 所属渠道由路径参数限定，无需预加载渠道本身，只需操作人名称
+	opts.Preloads = []repository.Preload{{Association: "Admin"}}
+	return channelLogs(ctx, s, pk, adminID, opts, s.balanceLogSvc)
+}
+
+// ScoreLogs 指定渠道的积分变动记录
+func (s *PromotionChannelService) ScoreLogs(ctx context.Context, pk string, opts service.Options, adminID uint) ([]model.PromotionScoreLog, int64, error) {
+	opts.Preloads = []repository.Preload{{Association: "Admin"}}
+	return channelLogs(ctx, s, pk, adminID, opts, s.scoreLogSvc)
+}
+
+// channelLogs 变动记录的共用查询流程（T 为以 channel_id 关联渠道的日志模型）：
+// 渠道 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人渠道的记录
+func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk string, adminID uint, opts service.Options, svc service.IService[T]) ([]T, int64, error) {
+	if strings.TrimSpace(pk) == "" {
+		return nil, 0, errors.New("缺少渠道 ID")
+	}
+	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
+		return nil, 0, err
+	}
+
+	// 渠道条件恒定置于首位，前端的筛选、排序、分页条件仍走标准 wheres
+	opts.Wheres = append([]service.WhereGroup{{
+		Wheres: []service.Where{{Field: "channel_id", Operator: "eq", Value: pk}},
+	}}, opts.Wheres...)
+
+	list, err := svc.List(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := svc.Count(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+// ChannelIdentity 当前登录管理员在渠道模块的绑定身份，供前端新增/编辑渠道时
+// 隐藏并自动携带对应字段；两项均为 0 表示该账号未绑定推广体系，字段保持自由选择
+type ChannelIdentity struct {
+	CompanyID  int64 `json:"company_id"`
+	PromoterID int64 `json:"promoter_id"`
+}
+
+// MyIdentity 解析当前登录管理员绑定的推广公司与对接专员:
+// 超管不受绑定限制；绑定推广员时对接专员为自身、公司取该推广员所属公司；
+// 仅绑定公司时只锁定公司。查不到绑定记录（ErrRecordNotFound）视为未绑定而非错误
+func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) (*ChannelIdentity, error) {
+	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
+		return nil, err
+	} else if super {
+		return new(ChannelIdentity), nil
+	}
+
+	promoter, err := gorm.G[model.PromotionPromoter](s.repo.DB()).Where("admin_id = ?", adminID).First(ctx)
+	if err == nil {
+		return &ChannelIdentity{CompanyID: promoter.CompanyID, PromoterID: int64(promoter.ID)}, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	company, err := gorm.G[model.PromotionCompany](s.repo.DB()).Where("admin_id = ?", adminID).First(ctx)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return new(ChannelIdentity), nil
+		}
+		return nil, err
+	}
+	return &ChannelIdentity{CompanyID: int64(company.ID)}, nil
+}
+
+// VisiblePromoterIDs 渠道数据权限的可见对接专员范围，供控制器以 promoter_id IN 过滤（口径对齐用户列表）:
+// 超管返回 nil 表示不受限、可见全部渠道；绑定推广员时返回其沿 pid 树的自身与全部下级（部门 → 业务员）；
+// 其余账号（仅绑定公司、未绑定推广体系）返回空切片，表示无任何可见数据而非不受限
+func (s *PromotionChannelService) VisiblePromoterIDs(ctx context.Context, adminID uint) ([]uint, error) {
+	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	if unrestricted {
+		return nil, nil
+	}
+	return ids, nil
+}
+
+// AssertChannelsVisible 校验目标渠道是否全部在当前管理员的数据权限范围内，供更新 / 删除 / 排序等写操作使用
+// 基类的写操作只按主键定位记录，不会附带读路径的过滤条件，故必须在执行前显式拦截
+func (s *PromotionChannelService) AssertChannelsVisible(ctx context.Context, adminID uint, pks []string) error {
+	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	if err != nil {
+		return err
+	}
+	if unrestricted {
+		return nil
+	}
+
+	pks = uniqPrimaryKey(pks)
+	if len(pks) == 0 {
+		return errors.New("缺少渠道 ID")
+	}
+	if len(ids) == 0 {
+		return errors.New("无权操作渠道")
+	}
+
+	count, err := gorm.G[model.PromotionChannel](s.repo.DB()).
+		Where("id IN ?", pks).Where("promoter_id IN ?", ids).Count(ctx, "id")
+	if err != nil {
+		return err
+	}
+	// 数量对不上即为目标行不存在或不在可见范围，两种情形统一按无权处理，避免借报错探测他人数据是否存在
+	if count != int64(len(pks)) {
+		return errors.New("渠道不存在或无权操作")
+	}
+	return nil
+}
+
+// visiblePromoterIDs 解析当前管理员可见的推广员 ID 集合，unrestricted 为 true 时表示不受限
+func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminID uint) (ids []uint, unrestricted bool, err error) {
+	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
+		return nil, false, err
+	} else if super {
+		return nil, true, nil
+	}
+
+	db := s.repo.DB().WithContext(ctx)
+	own, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(own) == 0 {
+		// 未绑定推广员的账号（含仅绑定公司的账号）不开放渠道数据，返回空集而非不受限
+		return []uint{}, false, nil
+	}
+
+	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+
+	roots := make([]int64, 0, len(own))
+	for _, p := range own {
+		roots = append(roots, int64(p.ID))
+	}
+	return descendantIDs(all, roots), false, nil
+}
+
+// descendantIDs 自给定的根节点向下收集自身与全部下级推广员 ID（沿 promotion_promoter.pid）
+// pid 指向自身或形成环路的节点会被跳过，避免异常数据导致死循环
+func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {
+	childrenByPid := make(map[int64][]int64, len(all))
+	for _, p := range all {
+		childrenByPid[p.PID] = append(childrenByPid[p.PID], int64(p.ID))
+	}
+
+	seen := make(map[int64]struct{}, len(all))
+	queue := append([]int64{}, roots...)
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		queue = append(queue, childrenByPid[id]...)
+	}
+
+	ids := make([]uint, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, uint(id))
+	}
+	return ids
+}
+
+// AssertLogsVisible 校验目标变动记录（T 为以 channel_id 关联渠道的日志模型）
+// 是否全部落在当前管理员可见的渠道范围内，供各日志控制器写操作前拦截使用。
+// 日志表自身不存归属字段，只能经由所属渠道判定，口径与渠道列表完全一致
+func AssertLogsVisible[T any](s *PromotionChannelService, ctx context.Context, adminID uint, pks []string) error {
+	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	if err != nil {
+		return err
+	}
+	if unrestricted {
+		return nil
+	}
+
+	pks = uniqPrimaryKey(pks)
+	if len(pks) == 0 {
+		return errors.New("缺少记录 ID")
+	}
+	if len(ids) == 0 {
+		return errors.New("无权操作该记录")
+	}
+
+	// 先取回可见渠道 ID 再比对，避免在泛型查询里拼接子查询
+	visibleChannels, err := gorm.G[model.PromotionChannel](s.repo.DB()).
+		Select("id").
+		Where("promoter_id IN ?", ids).
+		Find(ctx)
+	if err != nil {
+		return err
+	}
+	channelIDs := make([]uint, 0, len(visibleChannels))
+	for _, ch := range visibleChannels {
+		channelIDs = append(channelIDs, ch.ID)
+	}
+	if len(channelIDs) == 0 {
+		return errors.New("无权操作该记录")
+	}
+
+	count, err := gorm.G[T](s.repo.DB()).
+		Where("id IN ?", pks).
+		Where("channel_id IN ?", channelIDs).
+		Count(ctx, "id")
+	if err != nil {
+		return err
+	}
+	// 数量对不上即为目标行不存在或不在可见范围，两种情形统一按无权处理，避免借报错探测他人数据是否存在
+	if count != int64(len(pks)) {
+		return errors.New("记录不存在或无权操作")
+	}
+	return nil
+}
+
+// uniqPrimaryKey 去除空白主键与重复项，保持原有顺序
+func uniqPrimaryKey(pks []string) []string {
+	seen := make(map[string]struct{}, len(pks))
+	out := make([]string, 0, len(pks))
+	for _, pk := range pks {
+		pk = strings.TrimSpace(pk)
+		if pk == "" {
+			continue
+		}
+		if _, ok := seen[pk]; ok {
+			continue
+		}
+		seen[pk] = struct{}{}
+		out = append(out, pk)
+	}
+	return out
 }
 
 // Create 覆写通用创建方法: 校验明文密码非空并加密后入库
@@ -83,6 +337,15 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 				return errors.New("渠道不存在")
 			}
 			return err
+		}
+
+		// 数据权限: 仅能调整可见对接专员（自身及下级）名下的渠道，锁行后再判避免与并发改派错位
+		ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+		if err != nil {
+			return err
+		}
+		if !unrestricted && !slices.Contains(ids, uint(channel.PromoterID)) {
+			return errors.New("渠道不存在或无权操作")
 		}
 
 		level, err := gorm.G[model.PromotionLevel](tx).Where("id = ? AND status = ?", levelID, true).First(ctx)

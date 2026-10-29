@@ -1,5 +1,6 @@
 companyId: company_id
 promoterId: promoter_id
+promoterDisabledTip: Please select a company first
 name: name
 code: code
 username: username
@@ -13,10 +14,12 @@ totalRecharge: total_recharge
 totalCount: total_count
 userId: user_id
 remark: remark
-promotionCompanyName: promotionCompanyName
-promotionPromoterName: promotionPromoterName
+promotionCompanyName: CompanyName
+promotionPromoterName: PromoterName
 setScore: Set experience
 setScoreTip: Experience will be set to the recharge threshold of the selected level, and the level will be recalculated automatically
 setLevel: Target level
 reason: Reason
 currentScore: Current experience/Level
+balanceLog: Balance changes
+scoreLog: Score changes

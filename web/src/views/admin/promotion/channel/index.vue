@@ -10,10 +10,13 @@
         <DialogForm :manager="tableManager" v-model:form-items="tableManager.form.items!" />
 
         <SetScoreDialog :manager="tableManager" @refresh="tableManager.getData()" />
+
+        <LogDialog :manager="tableManager" />
     </div>
 </template>
 
 <script setup lang="ts">
+import type { ChannelLogType } from '@/api/admin/promotion'
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
 import { getDefaultOptButtons } from '@/components/table/index'
@@ -24,12 +27,13 @@ import { cloneDeep } from 'lodash-es'
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DialogForm from './dialogForm.vue'
+import LogDialog from './logDialog.vue'
 import SetScoreDialog from './setScoreDialog.vue'
 
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
 
-// 设置经验：独立权限节点，需单独鉴权（自定义 name 的按钮不会被自动过滤）
+// 以下按钮均对应本页的独立权限节点（set_score、balance_log、score_log），需单独鉴权（自定义 name 的按钮不会被自动过滤）
 const optButtons: OptButton[] = [
     {
         render: 'tip',
@@ -44,6 +48,32 @@ const optButtons: OptButton[] = [
             openSetScore(row)
         },
     },
+    {
+        render: 'tip',
+        name: 'balance_log',
+        title: t('promotion.channel.balanceLog'),
+        text: '',
+        type: 'success',
+        icon: 'lucide-coins',
+        class: 'table-row-balance-log',
+        display: () => auth('balance_log'),
+        click: (row: TableRow) => {
+            openLog(row, 'balance_log')
+        },
+    },
+    {
+        render: 'tip',
+        name: 'score_log',
+        title: t('promotion.channel.scoreLog'),
+        text: '',
+        type: 'info',
+        icon: 'lucide-star',
+        class: 'table-row-score-log',
+        display: () => auth('score_log'),
+        click: (row: TableRow) => {
+            openLog(row, 'score_log')
+        },
+    },
     ...getDefaultOptButtons(['sort', 'edit', 'delete']),
 ]
 
@@ -52,6 +82,13 @@ const openSetScore = (row: TableRow) => {
     if (!row) return
     tableManager.form.extend!['set_score'] = cloneDeep(row)
     tableManager.form.operate = 'set_score'
+}
+
+// 打开变动记录弹窗：记录只读，无需克隆行数据，仅需渠道标识与名称
+const openLog = (row: TableRow, operate: ChannelLogType) => {
+    if (!row) return
+    tableManager.form.extend!['log'] = { id: row.id, name: row.name }
+    tableManager.form.operate = operate
 }
 
 const tableManager = useTableManager({
@@ -112,7 +149,7 @@ const tableManager = useTableManager({
                 sortable: 'custom',
                 comSearchRender: 'datetime',
             },
-            { label: t('common.operate'), align: 'center', width: 180, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            { label: t('common.operate'), align: 'center', width: 260, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'weigh',
@@ -123,7 +160,7 @@ const tableManager = useTableManager({
     form: {
         defaultItems: {
             total_recharge: 0.0,
-            status: 1,
+            status: true,
         },
     },
 })

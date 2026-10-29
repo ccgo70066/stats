@@ -30,7 +30,7 @@
                     :rules="rules"
                     v-if="!manager.form.loading"
                 >
-                    <el-form-item :label="t('promotion.channel.companyId')" prop="company_id">
+                    <el-form-item v-if="companyFieldVisible" :label="t('promotion.channel.companyId')" prop="company_id">
                         <RemoteSelect
                             v-model="formItems.company_id"
                             pk="id"
@@ -38,10 +38,11 @@
                             remote-url="/admin/promotion/company/list"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
+                            @change="onCompanyChange"
                         />
                     </el-form-item>
 
-                    <el-form-item :label="t('promotion.channel.promoterId')" prop="promoter_id">
+                    <el-form-item v-if="promoterFieldVisible" :label="t('promotion.channel.promoterId')" prop="promoter_id">
                         <RemoteSelect
                             v-model="formItems.promoter_id"
                             pk="id"
@@ -49,6 +50,13 @@
                             remote-url="/admin/promotion/promoter/list"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
+                            :disabled="!promoterCompanyId"
+                            :remote-wheres="promoterWheres"
+                            :placeholder="
+                                promoterCompanyId
+                                    ? t('common.pleaseSelect', { field: t('promotion.channel.promoterId') })
+                                    : t('promotion.channel.promoterDisabledTip')
+                            "
                         />
                     </el-form-item>
 
@@ -160,11 +168,12 @@
 </template>
 
 <script setup lang="ts">
+import { getMyChannelIdentity } from '@/api/admin/promotion'
 import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 import { useConfig } from '@/stores/config'
 import { buildValidatorRule } from '@/utils/validate'
 import type { FormItemRule } from 'element-plus'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
@@ -178,6 +187,80 @@ const config = useConfig()
 const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
+
+// 当前用户绑定身份（仅拉取一次后长期保留，已锁定的字段全程不渲染，避免提交成功关闭抽屉的
+// 动画期间表单重渲染导致远程下拉重新挂载，触发无权限的 company/list、promoter/list 请求）
+const lockedCompanyId = ref(0)
+const lockedPromoterId = ref(0)
+const identityLoaded = ref(false)
+
+// 绑定状态确认中（确认前不渲染公司与对接专员字段，避免误发无权限的远程请求）
+const identityChecking = ref(false)
+
+// 公司已绑定 → 隐藏公司字段；对接专员已绑定 → 隐藏公司和对接专员字段（公司取专员所属公司）
+const companyLocked = computed(() => lockedCompanyId.value > 0)
+const promoterLocked = computed(() => lockedPromoterId.value > 0)
+
+// 新增态预填绑定值（编辑态保留记录原值）
+const applyLocked = (preset: boolean) => {
+    if (!preset) return
+    if (companyLocked.value) formItems.value.company_id = lockedCompanyId.value
+    if (promoterLocked.value) formItems.value.promoter_id = lockedPromoterId.value
+}
+
+// 拉取当前用户的绑定身份，失败时保持自由选择
+const applyMyIdentity = async (preset: boolean) => {
+    // 已确认过绑定身份的用户直接复用缓存，不再重复请求 /identity
+    if (identityLoaded.value) {
+        applyLocked(preset)
+        return
+    }
+    identityChecking.value = true
+    try {
+        const res = await getMyChannelIdentity()
+        lockedCompanyId.value = res.data.data.company_id ?? 0
+        lockedPromoterId.value = res.data.data.promoter_id ?? 0
+        identityLoaded.value = true
+    } catch {
+        // 未绑定公司/专员或查询失败：不锁定字段
+    } finally {
+        // 先预填再结束确认态，保证字段渲染时已携带绑定值
+        applyLocked(preset)
+        identityChecking.value = false
+    }
+}
+
+// 表单打开且绑定状态尚未确认时，两个字段都先不渲染
+const identityPending = computed(() => identityChecking.value && ['create', 'update'].includes(props.manager.form.operate ?? ''))
+const companyFieldVisible = computed(() => !companyLocked.value && !identityPending.value)
+const promoterFieldVisible = computed(() => !promoterLocked.value && !identityPending.value)
+
+// 对接专员可用的公司范围：公司字段被锁定时以绑定公司兜底（避免编辑历史 company_id 为 0 的渠道时无法选择专员）
+const promoterCompanyId = computed(() => formItems.value.company_id || (companyLocked.value ? lockedCompanyId.value : 0))
+
+// 对接专员与公司已联动：仅可选已选公司名下的专员（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
+const promoterWheres = computed<ComSearchData[]>(() => [
+    {
+        field: 'company_id',
+        value: promoterCompanyId.value,
+        operator: 'eq',
+    },
+])
+
+// 用户主动切换/清空公司时清空已选对接专员（编辑回填不走 change 事件，不影响回显）
+const onCompanyChange = () => {
+    formItems.value.promoter_id = 0
+}
+
+// 监听表单开关：新增/编辑时确认绑定状态（已确认过则走缓存），仅新增态预填绑定值，编辑态保留记录原值
+watch(
+    () => [props.manager.form.operate, props.manager.form.loading] as const,
+    ([operate, loading]) => {
+        if ((operate !== 'create' && operate !== 'update') || loading) return
+        applyMyIdentity(operate === 'create')
+    },
+    { immediate: true }
+)
 
 // 登录密码仅新增时必填（提交后由后端加密入库），编辑时留空表示不修改原密码
 const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
