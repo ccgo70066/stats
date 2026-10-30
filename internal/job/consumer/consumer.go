@@ -4,6 +4,8 @@ package consumer
 import (
 	// 空白导入触发子目录 init() 自动登记队列消费者，新增声明子包时在此加一行
 	_ "github.com/ai-go-hub/ai-go-admin/internal/job/consumer/demo"
+	_ "github.com/ai-go-hub/ai-go-admin/internal/job/consumer/promotion"
+	_ "github.com/ai-go-hub/ai-go-admin/internal/job/consumer/stats"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue/registry"
 )

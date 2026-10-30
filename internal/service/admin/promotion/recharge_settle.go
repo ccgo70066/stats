@@ -1,0 +1,171 @@
+package promotion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
+	repoStats "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/stats"
+	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// RechargeSettle 渠道充值结算：按「渠道号 + 日期」把新增充值金额累加到运营统计，
+// 并为渠道累计充值流水与经验、按等级赠送比例结算收益到余额与总收益，
+// 同时留下收益变动与积分变动两条日志
+//
+// 口径（与运营侧约定一致）：
+//   - 经验（score）即累计充值流水，与 total_recharge 同步累加本次金额；
+//   - 收益 = 本次充值金额 × 充值前等级的赠送比例 ÷ 100，比例取 promotion_level.give_rate（百分数）；
+//     本笔收益不随本次充值导致的升级而上浮；
+//   - 等级按累加后的经验对照等级门槛重算，口径与 SetScore 一致（取启用等级中门槛不超过经验的最大等级，无匹配归 0）；
+//   - 全部写库动作在同一事务内完成，任一环节失败整体回滚，重试时不会留下半笔账
+type RechargeSettle struct {
+	statsRepo   *repoStats.StatsOperationRepository
+	channelRepo *repoPromotion.PromotionChannelRepository
+}
+
+// NewRechargeSettle 创建渠道充值结算实例
+// 仓储由调用方注入以保持分层依赖方向
+func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRepo *repoPromotion.PromotionChannelRepository) *RechargeSettle {
+	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo}
+}
+
+// Settle 结算一条充值消息，渠道号未匹配到渠道、日期非法均返回错误，交由队列驱动重试
+func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessage) error {
+	code := strings.TrimSpace(msg.ChannelCode)
+	if code == "" {
+		return errors.New("渠道号为空")
+	}
+	day, err := svcStats.ParseStatDate(msg.Date)
+	if err != nil {
+		return err
+	}
+
+	return s.channelRepo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 行锁读取渠道：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位
+		var channel model.PromotionChannel
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			First(&channel, "code = ?", code).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("渠道号 %q 未匹配到推广渠道", code)
+			}
+			return fmt.Errorf("锁定渠道 %q: %w", code, err)
+		}
+
+		rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(channel.Level)))
+		if err != nil {
+			return err
+		}
+		income := roundMoney(msg.Amount * rate / 100)
+
+		scoreBefore := util.FromPtr(channel.Score)
+		scoreAfter := scoreBefore + msg.Amount
+		balanceBefore, balanceAfter := channel.Balance, channel.Balance+income
+
+		// 等级按累加后的经验重算，本笔收益仍按充值前等级比例（rate 已取）
+		newLevel, err := reachLevel(ctx, tx, scoreAfter)
+		if err != nil {
+			return err
+		}
+
+		// 金额列一律走累加表达式，与行锁读到的前后值同源；等级为覆盖赋值
+		asgs := []clause.Assigner{
+			clause.Assignment{Column: clause.Column{Name: "total_recharge"}, Value: gorm.Expr("COALESCE(total_recharge, 0) + ?", msg.Amount)},
+			clause.Assignment{Column: clause.Column{Name: "score"}, Value: gorm.Expr("COALESCE(score, 0) + ?", msg.Amount)},
+			clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", income)},
+			clause.Assignment{Column: clause.Column{Name: "total_amount"}, Value: gorm.Expr("COALESCE(total_amount, 0) + ?", income)},
+			clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
+		}
+		if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
+			return fmt.Errorf("结算渠道 %d 充值收益: %w", channel.ID, err)
+		}
+
+		// 运营统计的当日充值金额，与本结算同事务保证两张表不错账
+		acc := repoStats.OperationAccumulate{Amount: msg.Amount}
+		if err := s.statsRepo.AccumulateDailyTx(ctx, tx, day, int64(channel.ID), acc); err != nil {
+			return err
+		}
+
+		if err := createSettleLogs(ctx, tx, int64(channel.ID), msg.Amount, income,
+			scoreBefore, scoreAfter, balanceBefore, balanceAfter); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+// createSettleLogs 写入本次结算的两条变动日志：
+// 积分变动记充值金额（经验即充值流水），收益变动记本次结算的收益并以渠道余额作为变更前/变更后；
+// total_amount 为累计收益不单独记日志，与 balance 同增同一收益额
+func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount, income,
+	scoreBefore, scoreAfter, balanceBefore, balanceAfter float64) error {
+	memo := fmt.Sprintf("渠道充值%.2f", amount)
+	now := time.Now().Unix()
+
+	scoreLog := model.PromotionScoreLog{
+		ChannelID:  channelID,
+		Score:      amount,
+		Before:     scoreBefore,
+		After:      scoreAfter,
+		Memo:       &memo,
+		Createtime: &now,
+	}
+	if err := gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog); err != nil {
+		return fmt.Errorf("写入积分变动日志: %w", err)
+	}
+
+	balanceLog := model.PromotionBalancelog{
+		ChannelID:  channelID,
+		Amount:     income,
+		Before:     balanceBefore,
+		After:      balanceAfter,
+		Memo:       &memo,
+		Createtime: &now,
+	}
+	if err := gorm.G[model.PromotionBalancelog](tx).Create(ctx, &balanceLog); err != nil {
+		return fmt.Errorf("写入收益变动日志: %w", err)
+	}
+	return nil
+}
+
+// giveRateOfLevel 取指定等级的赠送比例（百分数），等级未配置或已禁用时按 0 处理
+func giveRateOfLevel(ctx context.Context, tx *gorm.DB, level int64) (float64, error) {
+	got, err := gorm.G[model.PromotionLevel](tx).
+		Where("level = ? AND status = ?", level, true).First(ctx)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("查询等级 %d 赠送比例: %w", level, err)
+	}
+	return got.GiveRate, nil
+}
+
+// reachLevel 按变更后经验取已达到的最高启用等级（门槛不超过经验），无任何门槛满足时归 0
+func reachLevel(ctx context.Context, tx *gorm.DB, score float64) (int64, error) {
+	reached, err := gorm.G[model.PromotionLevel](tx).
+		Where("status = ? AND score <= ?", true, score).
+		Order("score DESC, level DESC").First(ctx)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("重算渠道等级: %w", err)
+	}
+	return reached.Level, nil
+}
+
+// roundMoney 金额按两位小数四舍五入，与收益 / 余额列的 decimal(10,2) 精度对齐
+func roundMoney(v float64) float64 {
+	return math.Round(v*100) / 100
+}
