@@ -47,6 +47,32 @@ type channelCountRow struct {
 	Cnt         int64
 }
 
+// CountOnlineUsersByChannel 按渠道编码统计当前在线人数（is_online=1），返回「渠道编码 → 在线人数」
+// 在线标记由业务系统的登录与心跳维护，此处直接取快照值，不做超时推算；
+// 无渠道编码的散客被剔除，未出现在结果中的渠道表示当前无人在线
+func (r *UserRepository) CountOnlineUsersByChannel(ctx context.Context) (map[string]int64, error) {
+	var rows []channelCountRow
+	err := r.DB().WithContext(ctx).
+		Table(r.Quote(biz.User{}.TableName())).
+		Select("COALESCE(channel_code, '') AS channel_code, COUNT(*) AS cnt").
+		Where("is_online = ?", biz.UserOnline).
+		Group("channel_code").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	result := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		code := normalizeChannelCode(row.ChannelCode)
+		if code == "" {
+			continue
+		}
+		result[code] += row.Cnt
+	}
+	return result, nil
+}
+
 // SumRechargeByChannel 按渠道编码统计时间窗口内的充值金额合计，返回「渠道编码 → 金额」
 // 口径与充值记录列表一致：仅支付成功（status=1）的订单、按订单创建时间归入窗口；
 // 订单不直接携带渠道，归属取下单用户在用户表上的渠道编码

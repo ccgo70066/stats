@@ -82,7 +82,7 @@ type dayWindow struct {
 
 // newDayWindow 以运行时间为基准推算各统计窗口
 func newDayWindow(now time.Time) dayWindow {
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -1)
+	day := dayStart(now).AddDate(0, 0, -1)
 	month := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, day.Location())
 	return dayWindow{
 		day:       day,

@@ -21,6 +21,12 @@ const (
 	UserStatusNormal = 1 // 正常
 )
 
+// 用户在线状态常量（aa_user.is_online），由业务系统登录与心跳维护
+const (
+	UserOffline = 0 // 离线
+	UserOnline  = 1 // 在线
+)
+
 // User 业务库用户主表
 type User struct {
 	ID          uint      `gorm:"column:id;primarykey" json:"id"`
