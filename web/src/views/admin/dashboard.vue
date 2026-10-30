@@ -54,14 +54,6 @@
                     </div>
                 </div>
                 <div class="kpi-value">{{ item.value }}</div>
-                <div class="kpi-bottom">
-                    <span class="kpi-trend" :class="item.trend > 0 ? 'up' : 'down'">
-                        <Icon :size="12" :name="item.trend > 0 ? 'el-caret-top' : 'el-caret-bottom'" />
-                        {{ Math.abs(item.trend) }}%
-                    </span>
-                    <span class="kpi-sub">{{ $t('dashboard.vsLastWeek') }}</span>
-                    <div :ref="(el) => setSparkRef(el as HTMLElement, item.key)" class="kpi-spark"></div>
-                </div>
             </div>
         </div>
 
@@ -275,42 +267,32 @@ type KpiItem = {
     key: 'user' | 'order' | 'sales' | 'visit'
     title: string
     value: string
-    trend: number
     icon: string
-    spark: number[]
 }
 const kpiList = computed<KpiItem[]>(() => [
     {
         key: 'user',
         title: t('dashboard.totalUsers'),
         value: '128,436',
-        trend: 12.5,
         icon: 'el-user-filled',
-        spark: [12, 18, 22, 20, 25, 28, 32, 30, 35, 40, 38, 45],
     },
     {
         key: 'order',
         title: t('dashboard.todayOrders'),
         value: '1,286',
-        trend: 8.2,
         icon: 'el-goods',
-        spark: [8, 12, 10, 15, 14, 20, 18, 24, 22, 26, 30, 28],
     },
     {
         key: 'sales',
         title: t('dashboard.salesAmount'),
         value: '86,540',
-        trend: -3.1,
         icon: 'el-money',
-        spark: [40, 45, 38, 42, 50, 48, 55, 52, 60, 55, 62, 58],
     },
     {
         key: 'visit',
         title: t('dashboard.pageVisits'),
         value: '52,180',
-        trend: 21.8,
         icon: 'el-trend-charts',
-        spark: [20, 25, 30, 28, 35, 40, 38, 45, 50, 55, 60, 65],
     },
 ])
 
