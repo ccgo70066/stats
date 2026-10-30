@@ -14,6 +14,9 @@ Thumbs.db
 /bin/
 /vendor/
 /static/upload/
+# 前端打包产物（同步进 static/ui 后由 go:embed 内嵌，不入库，但保留目录占位）
+/static/ui/*
+!/static/ui/.gitkeep
 *.exe
 *.test
 *.out
