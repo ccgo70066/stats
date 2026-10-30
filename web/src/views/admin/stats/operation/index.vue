@@ -3,31 +3,25 @@
         <TableHeader
             :manager="tableManager"
             v-model:com-search="tableManager.comSearch"
-            :buttons="['refresh', 'add', 'edit', 'delete', 'comSearch', 'quickSearch', 'columnDisplay']"
+            :buttons="['refresh', 'comSearch', 'quickSearch', 'columnDisplay']"
         />
         <Table :manager="tableManager" />
-
-        <DialogForm :manager="tableManager" v-model:form-items="tableManager.form.items!" />
     </div>
 </template>
 
 <script setup lang="ts">
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
-import { getDefaultOptButtons } from '@/components/table/index'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
 import { useI18n } from 'vue-i18n'
-import DialogForm from './dialogForm.vue'
 
 const { t } = useI18n()
-const optButtons = getDefaultOptButtons(['edit', 'delete'])
 
 const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/operation/'),
     table: {
         column: [
-            { type: 'selection', align: 'center', operator: false },
             { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
             {
                 label: t('stats.operation.channelId'),
@@ -55,16 +49,10 @@ const tableManager = useTableManager({
             { label: t('stats.operation.share'), prop: 'share', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('stats.operation.active'), prop: 'active', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('stats.operation.amount'), prop: 'amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('common.operate'), align: 'center', width: 100, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'id',
             order: 'desc',
-        },
-    },
-    form: {
-        defaultItems: {
-            amount: 0.0,
         },
     },
 })

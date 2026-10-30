@@ -1,8 +1,6 @@
 package stats
 
 import (
-	"context"
-
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
@@ -33,22 +31,16 @@ func NewStatsPromotionHandler(svc *svcStats.StatsPromotionService, channelSvc *s
 		handler.WithPreloads([]repository.Preload{
 			{Association: "PromotionChannel"},
 		}),
-		handler.WithOmitFields(handler.ActionFields{
-			Update: []string{"id", "promotion_channel"},
-		}),
-		// 读路径经关联字段下发子查询过滤，写路径只按主键定位，需额外校验目标行归属渠道
+		// 后台只读（数据由队列 / 定时任务写入），读路径经关联字段下发子查询过滤
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
 			Field:        "promotion_channel.promoter_id",
 			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
-			WriteChecker: func(ctx context.Context, adminID uint, pks []string) error {
-				return svcPromotion.AssertChannelLinkedVisible[model.StatsPromotion](channelSvc, ctx, adminID, pks)
-			},
 		}))
 	return h
 }
 
-// RegisterRoutes 注册路由
+// RegisterRoutes 注册路由（仅列表，不提供添加 / 编辑 / 删除）
 func (h *StatsPromotionHandler) RegisterRoutes(group *gin.RouterGroup) {
-	handler.RegisterBaseRoutes(h, group)
+	handler.RegisterListRoute(h, group)
 }

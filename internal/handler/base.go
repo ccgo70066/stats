@@ -24,6 +24,12 @@ func RegisterBaseRoutes(h IHandler, group *gin.RouterGroup) {
 	group.POST("/update/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Update)
 }
 
+// RegisterListRoute 注册列表路由
+// 供统计、日志等由系统写入、后台不提供增删改的模块使用，对应控制器无需注册 get / create / update / delete / sort
+func RegisterListRoute(h IHandler, group *gin.RouterGroup) {
+	group.POST("/list", middleware.AdminAuth(), middleware.AdminPermission(), h.List)
+}
+
 // IHandler 通用控制器接口
 type IHandler interface {
 	Get(c *gin.Context)
