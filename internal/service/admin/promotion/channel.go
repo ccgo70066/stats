@@ -5,21 +5,32 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/bindx"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
 	repoScore "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion/score"
+	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
+	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	"github.com/ai-go-hub/ai-go-admin/pkg/random"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+)
+
+// 渠道推广链接前缀存于 configs 表的推广分组，变量名为 prefix_url
+const (
+	promotionConfigGroup      = "promotion"
+	configKeyChannelPrefixURL = "prefix_url"
 )
 
 // PromotionChannelService 推广渠道服务
@@ -29,6 +40,10 @@ type PromotionChannelService struct {
 	// 两类变动记录服务：渠道页需要按渠道展示自身的收益 / 积分变动，仅用于只读查询
 	balanceLogSvc service.IService[model.PromotionBalancelog]
 	scoreLogSvc   service.IService[model.PromotionScoreLog]
+	// 业务库用户仓储：删除渠道前用于校验渠道名下是否仍有用户
+	userRepo *repoUser.UserRepository
+	// 配置仓储：读取推广分组的 prefix_url 以拼接渠道推广链接
+	configRepo *repoCommon.ConfigRepository
 }
 
 // NewPromotionChannelService 创建推广渠道服务实例
@@ -39,6 +54,8 @@ func NewPromotionChannelService(repo *repoPromotion.PromotionChannelRepository) 
 		// 变动记录仓储无状态（统一基于全局 db），在构造内自行装配，避免调用点为只读查询多份依赖
 		balanceLogSvc: service.NewService[model.PromotionBalancelog](repoPromotion.NewPromotionBalancelogRepository()),
 		scoreLogSvc:   service.NewService[model.PromotionScoreLog](repoScore.NewPromotionScoreLogRepository()),
+		userRepo:      repoUser.NewUserRepository(),
+		configRepo:    repoCommon.NewConfigRepository(),
 	}
 }
 
@@ -328,6 +345,81 @@ func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[mod
 	}
 
 	return s.IService.Update(ctx, tri, opts)
+}
+
+// Delete 覆写通用删除: 渠道名下仍存有正常状态用户时拒绝删除
+// 无法确认口径（业务库未连接 / 查询失败）同样拒绝，避免误删仍有用户的渠道
+func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Options) error {
+	occupied, err := s.occupiedChannels(ctx, opts.PrimaryKeyValues)
+	if err != nil {
+		return err
+	}
+	if len(occupied) > 0 {
+		return fmt.Errorf("渠道 %s 名下仍有用户，不允许删除", strings.Join(occupied, "、"))
+	}
+	return s.IService.Delete(ctx, opts)
+}
+
+// occupiedChannels 返回目标渠道中仍存有正常状态用户的描述列表（形如「渠道名(编码) 有 N 个用户」），
+// 无占用时返回空列表；编码为空的渠道在业务库不会有对应用户，直接跳过校验
+func (s *PromotionChannelService) occupiedChannels(ctx context.Context, pks []string) ([]string, error) {
+	pks = uniqPrimaryKey(pks)
+	if len(pks) == 0 {
+		return nil, nil
+	}
+
+	channels, err := gorm.G[model.PromotionChannel](s.repo.DB()).
+		Select("id", "code", "name").
+		Where("id IN ?", pks).
+		Find(ctx)
+	if err != nil || len(channels) == 0 {
+		return nil, err
+	}
+
+	byCode := make(map[string]model.PromotionChannel, len(channels))
+	codes := make([]string, 0, len(channels))
+	for _, ch := range channels {
+		code := strings.TrimSpace(util.FromPtr(ch.Code))
+		if code == "" {
+			continue
+		}
+		byCode[code] = ch
+		codes = append(codes, code)
+	}
+	if len(codes) == 0 {
+		return nil, nil
+	}
+
+	// 仓储实例的业务库未配置时会回落至主库，此处先拦截，避免把用户表查错库
+	if database.ExtraDB(repoUser.ExtraDBName) == nil {
+		return nil, fmt.Errorf("业务库 %s 未配置，无法校验渠道下用户，本次不执行删除", repoUser.ExtraDBName)
+	}
+
+	counts, err := s.userRepo.CountNormalUsersByCodes(ctx, codes)
+	if err != nil {
+		return nil, fmt.Errorf("校验渠道用户失败: %w", err)
+	}
+
+	occupied := make([]string, 0, len(counts))
+	for code, cnt := range counts {
+		if cnt <= 0 {
+			continue
+		}
+		ch := byCode[code]
+		occupied = append(occupied, fmt.Sprintf("%s(%s) 有 %d 个用户", ch.Name, code, cnt))
+	}
+	// 报错文案排序后输出，避免 map 遍历顺序随机导致同一操作两次提示文案不一致
+	sort.Strings(occupied)
+	return occupied, nil
+}
+
+// ChannelLinkPrefix 读取渠道推广链接前缀（推广分组的 prefix_url 配置），未配置时返回空串
+func (s *PromotionChannelService) ChannelLinkPrefix(ctx context.Context) (string, error) {
+	cfg, err := s.configRepo.GetConfigsByGroup(ctx, promotionConfigGroup)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(cfg[configKeyChannelPrefixURL]), nil
 }
 
 // SetScore 按所选等级设置渠道经验: 以该等级的充值门槛覆盖渠道积分，并按等级表门槛重算渠道等级，

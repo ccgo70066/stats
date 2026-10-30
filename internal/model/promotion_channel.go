@@ -33,6 +33,9 @@ type PromotionChannel struct {
 	Remark        string     `gorm:"comment:备注;type:text;not null" json:"remark"`
 	Status        bool       `gorm:"comment:状态;type:tinyint(1);not null;default:1" json:"status"`
 	CreatedAt     *time.Time `gorm:"comment:创建时间;type:datetime(3)" json:"created_at"`
+	// LinkURL 渠道推广链接：由配置项 prefix_url 与渠道编码拼接而成，
+	// 非数据库字段不入库，仅随列表输出供后台展示与复制
+	LinkURL string `gorm:"-" json:"link_url,omitempty"`
 }
 
 // TableName 指定 PromotionChannel 模型表名

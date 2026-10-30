@@ -13,6 +13,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
+	"github.com/ai-go-hub/ai-go-admin/pkg/tree"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -34,10 +35,20 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService) *Pr
 				if !ok {
 					return data, nil
 				}
-				// 选择器下拉保持扁平列表，保证各层级均可被选；表格列表组装为树
+				// 选择器下拉输出带树状分支前缀的平铺列表，以缩进表达上下级层级
+				// id / p_id 归一为 uint，与 tree.Render 的根节点判定类型对齐
 				if opts.Selector {
-					return promoters, nil
+					data := make([]map[string]any, len(promoters))
+					for i := range promoters {
+						data[i] = map[string]any{
+							"id":   promoters[i].ID,
+							"p_id": uint(promoters[i].PID),
+							"name": promoters[i].Name,
+						}
+					}
+					return tree.Render(data, "id", "p_id", "name"), nil
 				}
+				// 表格列表组装为树
 				return model.BuildPromoterTree(promoters), nil
 			},
 		}),

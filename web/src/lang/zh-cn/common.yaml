@@ -50,6 +50,9 @@ expand: 展开
 all: 所有
 submenu: 子菜单
 url: 链接地址
+copy: 复制
+copySuccess: 复制成功
+copyFailed: 复制失败
 save: 保存
 confirm: 确定
 saveAndContinue: 保存并编辑下一项

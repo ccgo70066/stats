@@ -74,7 +74,7 @@ const optButtons: OptButton[] = [
             openLog(row, 'score_log')
         },
     },
-    ...getDefaultOptButtons(['sort', 'edit', 'delete']),
+    ...getDefaultOptButtons(['edit', 'delete']),
 ]
 
 // 打开设置经验弹窗：深克隆行数据，避免弹窗内的改动影响表格
@@ -127,6 +127,16 @@ const tableManager = useTableManager({
                 operator: 'ILIKE',
                 sortable: false,
                 quickSearch: true,
+                showOverflowTooltip: true,
+            },
+            // 推广链接由后端按 prefix_url 配置与渠道编码拼接下发，仅展示不可搜索、不参与表单提交
+            {
+                label: t('promotion.channel.linkUrl'),
+                prop: 'link_url',
+                align: 'center',
+                operator: false,
+                render: 'copy',
+                width: 290,
                 showOverflowTooltip: true,
             },
             { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: 'BETWEEN', sortable: 'custom' },

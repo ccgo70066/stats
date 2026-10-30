@@ -1,7 +1,9 @@
 package promotion
 
 import (
+	"context"
 	"net/http"
+	"strings"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
@@ -11,6 +13,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,12 +28,38 @@ type PromotionChannelHandler struct {
 func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *PromotionChannelHandler {
 	h := &PromotionChannelHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
+		handler.WithAdapter(handler.Adapter{
+			// 控制器层数据适配器：按 prefix_url 配置拼接渠道推广链接，供列表展示与复制
+			List: func(ctx context.Context, data any, opts service.Options) (any, error) {
+				channels, ok := data.([]model.PromotionChannel)
+				if !ok {
+					return data, nil
+				}
+
+				prefix, err := svc.ChannelLinkPrefix(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if prefix == "" {
+					return channels, nil
+				}
+				for i := range channels {
+					code := strings.TrimSpace(util.FromPtr(channels[i].Code))
+					if code == "" {
+						continue
+					}
+					// 直接与配置前缀拼接，分隔符（如结尾的 / 或 ?code=）由配置自行携带
+					channels[i].LinkURL = prefix + code
+				}
+				return channels, nil
+			},
+		}),
 		handler.WithPreloads([]repository.Preload{
 			{Association: "PromotionCompany"},
 			{Association: "PromotionPromoter"},
 		}),
 		handler.WithOmitFields(handler.ActionFields{
-			Update: []string{"id", "promotion_company", "promotion_promoter"},
+			Update: []string{"id", "link_url", "promotion_company", "promotion_promoter"},
 		}),
 		// 数据权限（口径对齐用户列表）：超管看全部，推广员沿 promotion_promoter.pid 树看自身与下级，
 		// 仅绑定公司或未绑定推广体系的账号无可见数据；写操作额外校验目标行归属

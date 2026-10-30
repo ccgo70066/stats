@@ -41,6 +41,36 @@ func (r *UserRepository) CountUsersByChannel(ctx context.Context, period *Period
 	return result, nil
 }
 
+// CountNormalUsersByCodes 按渠道编码统计正常状态（status=1）的用户数，返回「渠道编码 → 人数」
+// 仅统计入参编码命中的渠道，未出现在结果中的编码表示其名下无正常状态用户，供渠道删除前的占用校验使用
+func (r *UserRepository) CountNormalUsersByCodes(ctx context.Context, codes []string) (map[string]int64, error) {
+	if len(codes) == 0 {
+		return map[string]int64{}, nil
+	}
+
+	var rows []channelCountRow
+	err := r.DB().WithContext(ctx).
+		Table(r.Quote(biz.User{}.TableName())).
+		Select("COALESCE(channel_code, '') AS channel_code, COUNT(*) AS cnt").
+		Where("status = ?", biz.UserStatusNormal).
+		Where("channel_code IN ?", codes).
+		Group("channel_code").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	result := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		code := normalizeChannelCode(row.ChannelCode)
+		if code == "" {
+			continue
+		}
+		result[code] += row.Cnt
+	}
+	return result, nil
+}
+
 // channelCountRow 渠道编码维度的计数行
 type channelCountRow struct {
 	ChannelCode string

@@ -50,6 +50,9 @@ expand: Expand
 all: All
 submenu: Submenu
 url: URL
+copy: Copy
+copySuccess: Copied successfully
+copyFailed: Copy failed
 save: Save
 confirm: Confirm
 saveAndContinue: Save and edit the next item
