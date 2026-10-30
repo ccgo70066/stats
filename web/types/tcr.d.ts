@@ -4,6 +4,7 @@
 type TableCellRenderer =
     | 'buttons'
     | 'color'
+    | 'copy'
     | 'customRender'
     | 'customTemplate'
     | 'datetime'
