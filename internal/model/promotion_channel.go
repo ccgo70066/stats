@@ -14,11 +14,9 @@ type PromotionChannel struct {
 	PromoterID        int64              `gorm:"comment:对接专员;type:bigint;not null;default:0" json:"promoter_id" binding:"required"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PromoterID;references:ID" json:"promotion_promoter,omitempty"`
 	Name              string             `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
-	// Code 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
-	Code     *string `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code"`
-	Username string  `gorm:"comment:登录账号;type:varchar(255);not null;default:''" json:"username" binding:"required"`
-	// Password 为加密后的登录密码密文，仅入库使用，不随查询结果输出
-	Password string `gorm:"comment:登录密码;type:varchar(255);not null;default:''" json:"-"`
+	Code              *string            `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code"`                                 // 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
+	Username          string             `gorm:"comment:登录账号;type:varchar(255);not null;default:''" json:"username" binding:"required"` // Username 渠道登录账号：全表唯一（库内已建唯一索引），新增/编辑时由服务层判重后给出可读提示
+	Password          string             `gorm:"comment:登录密码;type:varchar(255);not null;default:''" json:"-"`                           // Password 为加密后的登录密码密文，仅入库使用，不随查询结果输出
 	// PlainPassword 仅用于新增/修改时接收前端提交的明文密码，非数据库字段不参与入库，
 	// 且 omitempty 保证它不随查询结果回流至编辑表单（编辑时留空即不修改密码）
 	PlainPassword string     `gorm:"-" json:"password,omitempty"`

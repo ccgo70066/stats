@@ -306,13 +306,19 @@ func uniqPrimaryKey(pks []string) []string {
 // channelCodeLength 渠道编码长度：6 位大写字母 + 数字
 const channelCodeLength = 6
 
-// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；校验明文密码非空并加密后入库
+// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录账号判重；校验明文密码非空并加密后入库
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
 	if err != nil {
 		return err
 	}
 	tri.Model.Code = code
+
+	username, err := s.ensureUniqueUsername(ctx, tri.Model.Username, "")
+	if err != nil {
+		return err
+	}
+	tri.Model.Username = username
 
 	if tri.Model.PlainPassword == "" {
 		return errors.New("登录密码不能为空")
@@ -328,10 +334,19 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 	return s.IService.Create(ctx, tri, opts)
 }
 
-// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；密码留空则移除字段不更新（保留旧密码），非空则加密后写入
+// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录账号判重（排除自身）；密码留空则移除字段不更新（保留旧密码），非空则加密后写入
 func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	// 编码在新增时生成后固定不变，编辑时无论提交什么都直接丢弃，维持库内原值
 	delete(tri.Map, "code")
+
+	// 登录账号仅在提交时判重（未提交则不校，遵循 map 更新的所见即所得），排除自身避免原账号回显时误判重复
+	if submitted, ok := tri.Map["username"].(string); ok {
+		username, err := s.ensureUniqueUsername(ctx, submitted, opts.PrimaryKeyValue)
+		if err != nil {
+			return err
+		}
+		tri.Map["username"] = username
+	}
 
 	// tri.Map["password"] 来自 transient 的 PlainPassword（json:"password"），而非密文字段 Password（json:"-"）
 	if password, _ := tri.Map["password"].(string); password != "" {
@@ -556,4 +571,28 @@ func (s *PromotionChannelService) codeTaken(ctx context.Context, code string) (b
 		return false, err
 	}
 	return count > 0, nil
+}
+
+// ensureUniqueUsername 归一化并校验登录账号唯一：trim 后为空则报错，与库内已有渠道重复则报错，
+// 返回归一后的账号供入库。excludePK 非空时排除该行自身，供编辑时保留原账号回显；
+// username 列已建唯一索引，此处预查只是为了把 1062 数据库报错换成可读提示，并发极端碰撞仍由索引兜底
+func (s *PromotionChannelService) ensureUniqueUsername(ctx context.Context, submitted, excludePK string) (string, error) {
+	username := strings.TrimSpace(submitted)
+	if username == "" {
+		return "", errors.New("登录账号不能为空")
+	}
+
+	query := gorm.G[model.PromotionChannel](s.repo.DB()).Where("username = ?", username)
+	if excludePK != "" {
+		query = query.Where("id <> ?", excludePK)
+	}
+
+	count, err := query.Count(ctx, "id")
+	if err != nil {
+		return "", err
+	}
+	if count > 0 {
+		return "", fmt.Errorf("登录账号已存在: %s", username)
+	}
+	return username, nil
 }
