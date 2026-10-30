@@ -58,7 +58,7 @@
         </div>
 
         <!-- ==================== 图表行 ==================== -->
-        <div class="chart-row">
+        <div class="chart-row" v-if="false">
             <div class="chart-card chart-card-span-2">
                 <div class="card-header">
                     <div class="card-title">{{ $t('dashboard.accessTrend') }}</div>
@@ -88,7 +88,7 @@
         </div>
 
         <!-- ==================== 图表行 ==================== -->
-        <div class="chart-row">
+        <div class="chart-row" v-if="false">
             <div class="chart-card">
                 <div class="card-header">
                     <div class="card-title">{{ $t('dashboard.categorySales') }}</div>
