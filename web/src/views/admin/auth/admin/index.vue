@@ -108,6 +108,7 @@ const tableManager = useTableManager({
                 render: 'buttons',
                 buttons: optButtons,
                 operator: false,
+                fixed: 'right'
             },
         ],
         filter: {
