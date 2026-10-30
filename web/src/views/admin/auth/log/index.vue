@@ -73,6 +73,7 @@ const tableManager = useTableManager({
                 label: t('common.operate'),
                 align: 'center',
                 width: '100',
+                fixed: 'right',
                 render: 'buttons',
                 buttons: optButtons,
                 operator: false,

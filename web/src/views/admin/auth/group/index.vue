@@ -86,6 +86,7 @@ const tableManager = useTableManager({
                 label: t('common.operate'),
                 align: 'center',
                 width: 120,
+                fixed: 'right',
                 render: 'buttons',
                 buttons: getDefaultOptButtons(['edit', 'delete']),
                 operator: false,
