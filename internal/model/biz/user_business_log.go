@@ -11,8 +11,9 @@ const (
 // 资金明细变动来源（aa_user_business_log_v2.from）
 // 10=充值,11=邀请,12=分解,14=官方奖励,18=促销码赠送,20=开箱,22=参与对战,23=ROLL房,31=对战退回
 const (
-	LogFromRecharge      = 10 // 充值
-	LogFromOfficialBonus = 14 // 官方奖励（后台奖惩均归此来源，靠 cate 区分增减）
+	LogFromRecharge           = 10 // 充值
+	LogFromOfficialBonus      = 14 // 官方奖励（后台奖惩均归此来源，靠 cate 区分增减）
+	LogFromOfficialPunishment = 25 // 官方奖励（后台奖惩均归此来源，靠 cate 区分增减）
 )
 
 // UserBusinessLog 业务库用户资金明细

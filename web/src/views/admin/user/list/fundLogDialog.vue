@@ -61,6 +61,7 @@ const fromDict: Record<string, string> = {
     20: t('user.list.fromBox'),
     22: t('user.list.fromBattle'),
     23: t('user.list.fromRoll'),
+    25: t('user.list.fromOfficialPunishment'),
     31: t('user.list.fromBattleBack'),
 }
 

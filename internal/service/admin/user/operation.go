@@ -92,9 +92,11 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 		before := business.Amount
 		after := before
 		cate := biz.LogCateIncrease
+		from := biz.LogFromOfficialBonus
 		if reward {
 			after = roundAmount(before + amount)
 		} else {
+			from = biz.LogFromOfficialPunishment
 			cate = biz.LogCateDecrease
 			if before < amount {
 				return errors.New("余额不足，无法完成惩罚")
@@ -117,7 +119,7 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 		log := biz.UserBusinessLog{
 			UserID:       id,
 			Cate:         cate,
-			From:         biz.LogFromOfficialBonus,
+			From:         from,
 			OriginAmount: before,
 			ChangeAmount: amount,
 			Amount:       after,

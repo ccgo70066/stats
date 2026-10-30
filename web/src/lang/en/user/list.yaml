@@ -68,6 +68,7 @@ fromRecharge: Recharge
 fromInvite: Invite
 fromDecompose: Decompose
 fromOfficial: Official bonus
+fromOfficialPunishment: Official punishment
 fromPromoCode: Promo code
 fromBox: Box opening
 fromBattle: Battle
