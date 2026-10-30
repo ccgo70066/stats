@@ -31,7 +31,7 @@
         </el-popover>
 
         <!-- 站点主页 -->
-        <router-link class="h100" target="_blank" :title="t('common.home')" to="/">
+        <router-link class="h100" target="_blank" :title="t('common.home')" to="/home">
             <div class="nav-menu-item">
                 <Icon :color="configStore.getColorValue('headerBarTabColor')" class="nav-menu-icon" name="el-monitor" :size="18" />
             </div>

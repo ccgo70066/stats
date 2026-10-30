@@ -9,8 +9,13 @@ import type { RouteRecordRaw } from 'vue-router'
  */
 const staticRoutes: Array<RouteRecordRaw> = [
     {
-        // 首页
+        // 根路径自动进入后台（后台基础路由会收敛到 loading，未登录则由拦截器引导至登录页）
         path: '/',
+        redirect: adminBaseRoutePath,
+    },
+    {
+        // 首页
+        path: '/home',
         name: 'home',
         component: () => import('@/views/index.vue'),
         meta: {

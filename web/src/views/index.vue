@@ -5,7 +5,7 @@
             <div class="navbar-inner">
                 <span class="logo">{{ config.site.name }}</span>
                 <nav class="nav-links">
-                    <a href="/" target="_blank" class="nav-link">home</a>
+                    <a href="#/home" target="_blank" class="nav-link">home</a>
                 </nav>
             </div>
         </header>
