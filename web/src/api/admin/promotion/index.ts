@@ -33,6 +33,17 @@ export function getMyChannelIdentity() {
 }
 
 /**
+ * 生成一个唯一渠道编码
+ * 点击新增渠道时自动展示；提交时后端仍会再次判重兜底
+ */
+export function generateChannelCode() {
+    return request<{ code: string }>({
+        url: '/admin/promotion/channel/generate_code',
+        method: 'GET',
+    })
+}
+
+/**
  * 设置推广渠道经验
  * 经验将被设为所选等级的充值门槛，渠道等级由后端按等级表门槛自动重算，变更原因记入积分变动日志
  * @param pk 渠道 ID

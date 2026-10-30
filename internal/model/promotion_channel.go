@@ -14,8 +14,9 @@ type PromotionChannel struct {
 	PromoterID        int64              `gorm:"comment:对接专员;type:bigint;not null;default:0" json:"promoter_id" binding:"required"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PromoterID;references:ID" json:"promotion_promoter,omitempty"`
 	Name              string             `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
-	Code              *string            `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code" binding:"required"`
-	Username          string             `gorm:"comment:登录账号;type:varchar(255);not null;default:''" json:"username" binding:"required"`
+	// Code 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
+	Code     *string `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code"`
+	Username string  `gorm:"comment:登录账号;type:varchar(255);not null;default:''" json:"username" binding:"required"`
 	// Password 为加密后的登录密码密文，仅入库使用，不随查询结果输出
 	Password string `gorm:"comment:登录密码;type:varchar(255);not null;default:''" json:"-"`
 	// PlainPassword 仅用于新增/修改时接收前端提交的明文密码，非数据库字段不参与入库，

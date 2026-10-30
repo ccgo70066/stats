@@ -15,6 +15,7 @@ import (
 	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
 	repoScore "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion/score"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
+	"github.com/ai-go-hub/ai-go-admin/pkg/random"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -285,8 +286,17 @@ func uniqPrimaryKey(pks []string) []string {
 	return out
 }
 
-// Create 覆写通用创建方法: 校验明文密码非空并加密后入库
+// channelCodeLength 渠道编码长度：6 位大写字母 + 数字
+const channelCodeLength = 6
+
+// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；校验明文密码非空并加密后入库
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
+	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
+	if err != nil {
+		return err
+	}
+	tri.Model.Code = code
+
 	if tri.Model.PlainPassword == "" {
 		return errors.New("登录密码不能为空")
 	}
@@ -301,8 +311,11 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 	return s.IService.Create(ctx, tri, opts)
 }
 
-// Update 覆写通用更新方法: 密码留空则移除字段不更新（保留旧密码），非空则加密后写入
+// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；密码留空则移除字段不更新（保留旧密码），非空则加密后写入
 func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
+	// 编码在新增时生成后固定不变，编辑时无论提交什么都直接丢弃，维持库内原值
+	delete(tri.Map, "code")
+
 	// tri.Map["password"] 来自 transient 的 PlainPassword（json:"password"），而非密文字段 Password（json:"-"）
 	if password, _ := tri.Map["password"].(string); password != "" {
 		hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -393,4 +406,62 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 		}
 		return gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog)
 	})
+}
+
+// ensureUniqueCode 校验并归一化新增提交的渠道编码：留空时自动生成 6 位大写字母+数字编码直至全表唯一；
+// 指定时查重，与库内已有记录重复则报错
+func (s *PromotionChannelService) ensureUniqueCode(ctx context.Context, submitted *string) (*string, error) {
+	var code string
+	if submitted != nil {
+		code = strings.TrimSpace(*submitted)
+	}
+
+	if code == "" {
+		// 自动生成：碰撞重试设上限，避免异常数据下死循环
+		generated, err := s.generateUniqueCode(ctx)
+		if err != nil {
+			return nil, err
+		}
+		code = generated
+		return &code, nil
+	}
+
+	exists, err := s.codeTaken(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, errors.New("渠道编码已存在，请重新打开表单自动生成")
+	}
+	return &code, nil
+}
+
+// GenerateCode 生成一个当前全表唯一的渠道编码，供前端点击新增时预览展示
+// 提交时仍会走 Create 的判重兜底，避免预览生成后到他处落库之间的并发碰撞
+func (s *PromotionChannelService) GenerateCode(ctx context.Context) (string, error) {
+	return s.generateUniqueCode(ctx)
+}
+
+// generateUniqueCode 循环生成候选编码直至未被库内已有记录占用，碰撞重试设上限避免死循环
+func (s *PromotionChannelService) generateUniqueCode(ctx context.Context) (string, error) {
+	for i := 0; i < 20; i++ {
+		candidate := random.ChannelCode(channelCodeLength)
+		exists, err := s.codeTaken(ctx, candidate)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return candidate, nil
+		}
+	}
+	return "", errors.New("渠道编码生成失败，请重试")
+}
+
+// codeTaken 检查编码是否已被库内已有渠道占用（trim 后精确匹配）
+func (s *PromotionChannelService) codeTaken(ctx context.Context, code string) (bool, error) {
+	count, err := gorm.G[model.PromotionChannel](s.repo.DB()).Where("code = ?", code).Count(ctx, "id")
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
