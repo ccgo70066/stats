@@ -4,8 +4,51 @@ import { auth as authentication, getArrayKey } from '@/utils/common'
 import { dayjs, ElNotification, FormInstance } from 'element-plus'
 import { assign, cloneDeep, defaults, isArray, isEmpty } from 'lodash-es'
 import Sortable from 'sortablejs'
-import { reactive } from 'vue'
+import { isRef, reactive, toRaw } from 'vue'
 import { useRoute } from 'vue-router'
+
+/**
+ * 在消息树中查找值对应的 i18n 键路径（仅遍历普通对象，找到即返回）
+ */
+function findMessageKey(obj: any, target: string, prefix = ''): string | undefined {
+    if (!obj || typeof obj !== 'object' || isRef(obj)) return
+    for (const key in obj) {
+        const val = obj[key]
+        const path = prefix ? `${prefix}.${key}` : key
+        if (typeof val === 'string' && val === target) return path
+        if (typeof val === 'object') {
+            const found = findMessageKey(val, target, path)
+            if (found) return found
+        }
+    }
+}
+
+/**
+ * 翻译表格列标签
+ * 页面列配置中的 label 多为 t('xxx.xxx') 的一次性求值结果，切换语言后不会自动更新；
+ * 此处按当前语言的消息树反查译文对应的 i18n 键，将 label 重建为依赖 locale 的 getter，
+ * 并把原始键保留到 labelKey，以实现语言切换时表头、公共搜索标签、列显示等处的动态切换
+ */
+function translateColumns(column: TableColumn[]) {
+    const locale = i18n.global.locale.value
+    const messages = i18n.global.getLocaleMessage(locale)
+    for (const idx in column) {
+        // 在原始对象上重建 getter，避免响应式代理干扰属性描述符
+        const col = toRaw(column[idx])
+        const label = col.label
+        if (typeof label !== 'string' || !label) continue
+        // 已经是 getter（如外部自定义的动态 label）不处理
+        if (Object.getOwnPropertyDescriptor(col, 'label')?.get) continue
+        const key = label.includes('.') ? label : findMessageKey(messages, label)
+        if (!key || key === label || !i18n.global.te(key)) continue
+        Object.defineProperty(col, 'label', {
+            configurable: true,
+            enumerable: true,
+            get: () => (i18n.global.te(key) ? i18n.global.t(key) : label),
+        })
+        col.labelKey = key
+    }
+}
 
 /**
  * 表格管家工厂函数
@@ -61,6 +104,9 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
     // 合并 opts
     assign(table, opts.table)
     assign(form, opts.form)
+
+    // 列 label 重建为 locale 响应式 getter，以支持语言动态切换
+    translateColumns(table.column)
 
     /**
      * 表格内部鉴权方法

@@ -30,6 +30,8 @@ declare global {
     interface TableColumn extends Partial<TableColumnCtx<TableRow>> {
         // 是否于表格显示此列
         show?: boolean
+        // 列标签对应的 i18n 键（由系统根据译文自动反查保留，语言切换时 label 通过此键动态翻译）
+        labelKey?: string
         // 渲染器组件名，即 \src\components\table\cellRenderer\ 中的组件之一，也可以查看 TableCellRenderer 类型定义获取渲染器列表
         render?: TableCellRenderer
         // 字典数据（值替换数据），同时用于单元格渲染和公共搜索下拉框数据，格式如: { open: '开', close: '关', disable: '已禁用' }
