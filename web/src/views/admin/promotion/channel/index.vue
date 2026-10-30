@@ -128,6 +128,8 @@ const tableManager = useTableManager({
                 sortable: false,
                 quickSearch: true,
                 showOverflowTooltip: true,
+                // 仅作为搜索条件（公共搜索 / 快速搜索）参与查询，不在表格中展示该列
+                show: false,
             },
             // 推广链接由后端按 prefix_url 配置与渠道编码拼接下发，仅展示不可搜索、不参与表单提交
             {
