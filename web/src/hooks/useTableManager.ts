@@ -1,6 +1,8 @@
 import { autoSizeColumn, findIndexRow } from '@/components/table/index'
 import i18n from '@/lang/index'
+import { TABLE_PAGE_SIZE } from '@/stores/constant/cacheKey'
 import { auth as authentication, getArrayKey } from '@/utils/common'
+import { Local } from '@/utils/storage'
 import { dayjs, ElNotification, FormInstance } from 'element-plus'
 import { assign, cloneDeep, defaults, isArray, isEmpty } from 'lodash-es'
 import Sortable from 'sortablejs'
@@ -104,6 +106,12 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
     // 合并 opts
     assign(table, opts.table)
     assign(form, opts.form)
+
+    // 每页条数默认值：页面未显式配置时，优先读取浏览器缓存的全局选择，否则默认 10
+    if (!table.filter?.limit) {
+        const cached = Number(Local.get(TABLE_PAGE_SIZE))
+        table.filter!.limit = cached > 0 ? cached : 10
+    }
 
     // 列 label 重建为 locale 响应式 getter，以支持语言动态切换
     translateColumns(table.column)
@@ -287,6 +295,8 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
                 'page-size-change',
                 () => {
                     table.filter!.limit = data.size
+                    // 缓存用户选择的每页条数，供其它表格页面初始化时优先读取
+                    Local.set(TABLE_PAGE_SIZE, data.size)
                     refresh({ event: 'page-size-change', ...data })
                 },
             ],
