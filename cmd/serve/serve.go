@@ -64,7 +64,10 @@ func Run(cmd *cobra.Command, args []string) error {
 	// 注册路由
 	router.Setup(engine)
 
-	// 启动定时任务调度器
+	// 注册业务定时任务并启动定时任务调度器
+	if err := registerCrontabs(); err != nil {
+		return fmt.Errorf("注册定时任务: %w", err)
+	}
 	crontab.Manager().Start()
 	defer crontab.Manager().Stop()
 

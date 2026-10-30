@@ -1,0 +1,227 @@
+package stats
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
+	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	repoStats "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/stats"
+	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
+
+	"gorm.io/gorm"
+)
+
+// DailyPromotion 每日推广统计：把各渠道的分成与团队数据汇总成一行写入推广统计表
+// 渠道与等级位于主库，用户与充值订单位于外部业务库，跨库无法直接 JOIN，
+// 故业务库按渠道编码先聚合，再在内存中与渠道记录对齐（对账口径与用户 / 充值列表一致）
+type DailyPromotion struct {
+	repo         *repoStats.StatsPromotionRepository
+	userRepo     *repoUser.UserRepository
+	rechargeRepo *repoUser.RechargeRepository
+}
+
+// NewDailyPromotion 创建每日推广统计实例
+// 业务库仓储按 database.extra 中的实例装配，由调用方注入以保持分层依赖方向
+func NewDailyPromotion(repo *repoStats.StatsPromotionRepository, userRepo *repoUser.UserRepository, rechargeRepo *repoUser.RechargeRepository) *DailyPromotion {
+	return &DailyPromotion{repo: repo, userRepo: userRepo, rechargeRepo: rechargeRepo}
+}
+
+// Run 以当前时间为基准执行一次统计，供定时任务直接挂载
+func (d *DailyPromotion) Run(ctx context.Context) error {
+	return d.Collect(ctx, time.Now())
+}
+
+// Collect 统计 now 前一日（统计日）各渠道的分成与团队数据并落库
+// 任务在统计日的次日 0 点 0 分 1 秒运行，模型中「今日 / 昨日」的相对口径整体前移一日：
+// 今日 = 统计日当天，昨日 = 统计日前一天；本月 = 统计日所在月份截至统计日结束，
+// 上月 = 统计日所在月份的上一个自然月整月；人数为截至统计日结束的全量在册用户；
+// 总分成与剩余分成直接取渠道累计（总收益 / 余额），分成比例取渠道等级配置的赠送比例
+func (d *DailyPromotion) Collect(ctx context.Context, now time.Time) error {
+	w := newDayWindow(now)
+
+	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
+	if err != nil {
+		return fmt.Errorf("查询推广渠道: %w", err)
+	}
+	if len(channels) == 0 {
+		return nil
+	}
+
+	rates, err := giveRateByLevel(ctx)
+	if err != nil {
+		return err
+	}
+	team, err := d.loadChannelData(ctx, w)
+	if err != nil {
+		return err
+	}
+
+	rows := make([]model.StatsPromotion, 0, len(channels))
+	channelIDs := make([]int64, 0, len(channels))
+	for _, ch := range channels {
+		channelIDs = append(channelIDs, int64(ch.ID))
+		rows = append(rows, buildDailyRow(ch, w, rates, team))
+	}
+
+	// 先清理统计日已有的行再整批写入，保证任务重跑结果一致
+	return d.repo.ReplaceDaily(ctx, w.day, channelIDs, rows)
+}
+
+// dayWindow 一次统计用到的各时间窗口，均为左闭右开
+type dayWindow struct {
+	day       time.Time // 统计日零点，即运行日的前一天
+	next      time.Time // 统计日次日零点，各「当日」窗口的右开边界
+	prev      time.Time // 统计日前一天零点
+	month     time.Time // 统计日所在月份一号零点
+	lastMonth time.Time // 统计日前一个月份一号零点
+}
+
+// newDayWindow 以运行时间为基准推算各统计窗口
+func newDayWindow(now time.Time) dayWindow {
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).AddDate(0, 0, -1)
+	month := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, day.Location())
+	return dayWindow{
+		day:       day,
+		next:      day.AddDate(0, 0, 1),
+		prev:      day.AddDate(0, 0, -1),
+		month:     month,
+		lastMonth: month.AddDate(0, -1, 0),
+	}
+}
+
+// userPeriods 新增人数依次对应的窗口：统计日、统计日前一天、本月、上月
+func (w dayWindow) userPeriods() []repoUser.Period {
+	return []repoUser.Period{
+		{From: w.day, To: w.next},
+		{From: w.prev, To: w.day},
+		{From: w.month, To: w.next},
+		{From: w.lastMonth, To: w.month},
+	}
+}
+
+// rechargePeriods 团队充值依次对应的窗口：统计日、统计日前一天
+func (w dayWindow) rechargePeriods() []repoUser.Period {
+	return []repoUser.Period{
+		{From: w.day, To: w.next},
+		{From: w.prev, To: w.day},
+	}
+}
+
+// 新增人数与团队充值结果数组的下标，与 dayWindow 的窗口顺序一致
+const (
+	idxToday = iota
+	idxYesterday
+	idxMonth
+	idxLastMonth
+)
+
+// channelData 单个渠道在业务库侧的聚合结果
+type channelData struct {
+	total             int64   // 在册用户数
+	today             int64   // 统计日新增
+	yesterday         int64   // 统计日前一天新增
+	month             int64   // 本月新增
+	lastMonth         int64   // 上月新增
+	rechargeToday     float64 // 统计日团队充值
+	rechargeYesterday float64 // 统计日前一天团队充值
+}
+
+// loadChannelData 按渠道编码聚合业务库的用户与充值数据
+// 仓储已剔除未挂渠道（编码为空）的散客，避免无编码的渠道误取其数据
+func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[string]channelData, error) {
+	totals, err := d.userRepo.CountUsersByChannel(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("统计渠道在册用户: %w", err)
+	}
+
+	userPeriods := w.userPeriods()
+	newUsers := make([]map[string]int64, 0, len(userPeriods))
+	for i := range userPeriods {
+		counts, err := d.userRepo.CountUsersByChannel(ctx, &userPeriods[i])
+		if err != nil {
+			return nil, fmt.Errorf("统计渠道新增用户: %w", err)
+		}
+		newUsers = append(newUsers, counts)
+	}
+
+	rechargePeriods := w.rechargePeriods()
+	recharges := make([]map[string]float64, 0, len(rechargePeriods))
+	for i := range rechargePeriods {
+		amounts, err := d.rechargeRepo.SumRechargeByChannel(ctx, rechargePeriods[i])
+		if err != nil {
+			return nil, fmt.Errorf("统计渠道团队充值: %w", err)
+		}
+		recharges = append(recharges, amounts)
+	}
+
+	// 渠道编码取各窗口聚合结果的并集，某渠道在某个窗口内无数据时按零值补齐
+	codes := make(map[string]struct{}, len(totals))
+	for code := range totals {
+		codes[code] = struct{}{}
+	}
+	for _, counts := range newUsers {
+		for code := range counts {
+			codes[code] = struct{}{}
+		}
+	}
+	for _, amounts := range recharges {
+		for code := range amounts {
+			codes[code] = struct{}{}
+		}
+	}
+
+	result := make(map[string]channelData, len(codes))
+	for code := range codes {
+		result[code] = channelData{
+			total:             totals[code],
+			today:             newUsers[idxToday][code],
+			yesterday:         newUsers[idxYesterday][code],
+			month:             newUsers[idxMonth][code],
+			lastMonth:         newUsers[idxLastMonth][code],
+			rechargeToday:     recharges[idxToday][code],
+			rechargeYesterday: recharges[idxYesterday][code],
+		}
+	}
+	return result, nil
+}
+
+// buildDailyRow 汇总单个渠道的统计行
+// 团队数据按渠道编码匹配，编码为空或业务库无对应数据时各项取零值
+func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float64, team map[string]channelData) model.StatsPromotion {
+	code := strings.TrimSpace(util.FromPtr(ch.Code))
+	data := team[code]
+
+	return model.StatsPromotion{
+		ChannelID:         util.Ptr(int64(ch.ID)),
+		Date:              util.Ptr(w.day),
+		ShareRate:         util.Ptr(rates[int64(util.FromPtr(ch.Level))]),
+		TotalAmount:       util.Ptr(ch.TotalAmount),
+		Amount:            util.Ptr(ch.Balance),
+		TodayRecharge:     util.Ptr(data.rechargeToday),
+		YesterdayRecharge: util.Ptr(data.rechargeYesterday),
+		Count:             util.Ptr(data.total),
+		TodayCount:        util.Ptr(int(data.today)),
+		YesterdayCount:    util.Ptr(int(data.yesterday)),
+		MonthCount:        util.Ptr(int(data.month)),
+		LastMonthCount:    util.Ptr(int(data.lastMonth)),
+	}
+}
+
+// giveRateByLevel 渠道等级 → 分成比例，取自等级配置的赠送比例
+// 等级未在配置表内（含未定级）时取不到比例，由调用方按零值处理
+func giveRateByLevel(ctx context.Context) (map[int64]float64, error) {
+	levels, err := gorm.G[model.PromotionLevel](database.DB().WithContext(ctx)).Find(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("查询渠道等级: %w", err)
+	}
+
+	rates := make(map[int64]float64, len(levels))
+	for _, lv := range levels {
+		rates[lv.Level] = lv.GiveRate
+	}
+	return rates, nil
+}
