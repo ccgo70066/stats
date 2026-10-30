@@ -71,7 +71,10 @@ func Run(cmd *cobra.Command, args []string) error {
 	crontab.Manager().Start()
 	defer crontab.Manager().Stop()
 
-	// 启动队列消费（queue.enabled 关闭时为空操作）
+	// 注册业务队列消费者并启动消费（queue.enabled 关闭时不启动消费）
+	if err := registerQueueConsumers(); err != nil {
+		return fmt.Errorf("注册队列消费者: %w", err)
+	}
 	queue.Manager().Start()
 	defer queue.Manager().Stop()
 

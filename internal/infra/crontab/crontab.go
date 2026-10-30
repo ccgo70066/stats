@@ -1,5 +1,5 @@
 // Package crontab 提供基于 github.com/robfig/cron/v3 的轻量级代码定时任务调度器。
-// 调度器本身只提供登记与启停能力：业务任务由 internal/job 清单经 crontab/registry 登记，
+// 调度器本身只提供登记与启停能力：业务任务由 internal/job/schedule 清单经 crontab/registry 登记，
 // 在启动入口装配进来；任务在代码中静态注册，随服务启动而运行，不依赖数据库配置。
 package crontab
 

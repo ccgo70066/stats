@@ -12,10 +12,12 @@ import (
 
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue/driver"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue/registry"
 )
 
 // Handler 消息处理函数，返回 error 时由具体驱动决定重试策略（如 AMQP 会重新入队）
-type Handler func(ctx context.Context, body []byte) error
+// 指向登记表包的类型别名：两者是同一类型，使 *Service 直接满足 registry.Registrar，装配无需适配层
+type Handler = registry.Handler
 
 // Driver 队列驱动接口
 type Driver interface {
@@ -29,7 +31,8 @@ type Driver interface {
 	Close() error
 }
 
-// Register 向全局队列服务注册消费处理器，供业务代码静态注册消费者（同 crontab 模式）
+// Register 向全局队列服务注册消费处理器
+// 业务消费者应在声明层 internal/job/consumer/<域> 登记（经 internal/infra/queue/registry），由启动入口统一装配，勿在业务代码里直接调用
 func Register(name string, h Handler) error {
 	return Manager().Register(name, h)
 }
@@ -93,11 +96,10 @@ func (s *Service) PublishDelay(ctx context.Context, name string, body []byte, de
 	return d.PublishDelay(ctx, name, body, delay)
 }
 
-// Start 装载静态注册的消费者并启动全部队列消费协程；配置 queue.enabled 关闭时不启动消费
+// Start 启动全部已注册队列的消费协程；配置 queue.enabled 关闭时不启动消费
+// 消费者由启动入口经 registry 装配（同 crontab），须先装配再调用本方法
 // 内部自派生消费上下文，错误仅记录日志，与 crontab.Start 同样无需调用方处理
 func (s *Service) Start() {
-	// 与 crontab.Start 先 register 同理：启动前装载代码静态注册的消费者
-	registerConsumers()
 	if !config.Get().Queue.Enabled {
 		return
 	}

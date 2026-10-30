@@ -3,7 +3,7 @@
 // 统一装配到调度器，从而避免基础设施包反向依赖业务包。
 //
 // 与路由登记表 internal/router/registry 同构：任务声明子包只 import 本包，
-// 不 import 清单包 internal/job，否则会与清单的空白导入成环。
+// 不 import 清单包 internal/job/schedule，否则会与清单的空白导入成环。
 package registry
 
 import (
