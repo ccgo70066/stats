@@ -14,9 +14,9 @@ greetingEvening: 晚上好
 
 # KPI 指标
 totalUsers: 总用户数
-todayOrders: 今日订单
-salesAmount: 销售额（元）
-pageVisits: 页面访问
+todayNewUsers: 今日新增用户数
+totalRecharge: 总充值金额
+todayRecharge: 今日充值金额
 vsLastWeek: 较上周
 
 # 图表

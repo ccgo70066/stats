@@ -39,6 +39,15 @@ type UserBalanceRequest struct {
 	Comment string  `json:"comment" binding:"required,max=200"`
 }
 
+// DashboardSummary 控制台 KPI 汇总，口径与用户 / 充值记录列表一致：
+// 充值仅计支付成功（status=1）的订单，「今日新增」按注册时间归入当日，「今日充值」按订单创建时间归入当日
+type DashboardSummary struct {
+	TotalUsers    int64   `json:"total_users"`
+	TodayNewUsers int64   `json:"today_new_users"`
+	TotalRecharge float64 `json:"total_recharge"`
+	TodayRecharge float64 `json:"today_recharge"`
+}
+
 // UserBanRequest 封禁 / 解封请求
 type UserBanRequest struct {
 	Banned bool `json:"banned"`

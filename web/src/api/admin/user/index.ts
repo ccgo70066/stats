@@ -124,3 +124,23 @@ export class UserFundLogAPI extends TableManagerAPI {
         })
     }
 }
+
+/**
+ * 控制台 KPI 汇总，口径与用户 / 充值记录列表一致（后端按数据权限限定可见渠道）
+ */
+export interface DashboardSummary {
+    total_users: number
+    today_new_users: number
+    total_recharge: number
+    today_recharge: number
+}
+
+/**
+ * 控制台 KPI 汇总：总用户数 / 今日新增用户数 / 总充值金额 / 今日充值金额
+ */
+export function fetchDashboardSummary() {
+    return request<DashboardSummary>({
+        url: controllerURL + 'dashboard/summary',
+        method: 'POST',
+    })
+}

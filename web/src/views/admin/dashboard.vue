@@ -118,6 +118,7 @@
 
 <script setup lang="ts">
 import DashboardHeaderIllustration from '@/assets/svg/dashboard-illustration.svg'
+import { fetchDashboardSummary } from '@/api/admin/user'
 import { useAdminInfo } from '@/stores/adminInfo'
 import { useConfig } from '@/stores/config'
 import { Local } from '@/utils/storage'
@@ -264,35 +265,57 @@ const tick = () => {
 // ==================== KPI 卡片数据 ====================
 
 type KpiItem = {
-    key: 'user' | 'order' | 'sales' | 'visit'
+    key: 'user' | 'today_user' | 'recharge' | 'today_recharge'
     title: string
     value: string
     icon: string
 }
+
+// 后端按数据权限（可见渠道白名单）聚合，口径与用户 / 充值记录列表一致
+const kpiStats = reactive({
+    total_users: 0,
+    today_new_users: 0,
+    total_recharge: 0,
+    today_recharge: 0,
+})
+
+const loadKpi = async () => {
+    try {
+        const res = await fetchDashboardSummary()
+        Object.assign(kpiStats, res.data.data)
+    } catch {
+        // 请求拦截器已提示错误，接口失败时保持默认 0
+    }
+}
+
+// 千分位格式化，金额保留两位小数
+const formatCount = (n: number) => n.toLocaleString()
+const formatAmount = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2 })
+
 const kpiList = computed<KpiItem[]>(() => [
     {
         key: 'user',
         title: t('dashboard.totalUsers'),
-        value: '128,436',
+        value: formatCount(kpiStats.total_users),
         icon: 'el-user-filled',
     },
     {
-        key: 'order',
-        title: t('dashboard.todayOrders'),
-        value: '1,286',
-        icon: 'el-goods',
+        key: 'today_user',
+        title: t('dashboard.todayNewUsers'),
+        value: formatCount(kpiStats.today_new_users),
+        icon: 'el-user-filled',
     },
     {
-        key: 'sales',
-        title: t('dashboard.salesAmount'),
-        value: '86,540',
+        key: 'recharge',
+        title: t('dashboard.totalRecharge'),
+        value: formatAmount(kpiStats.total_recharge),
         icon: 'el-money',
     },
     {
-        key: 'visit',
-        title: t('dashboard.pageVisits'),
-        value: '52,180',
-        icon: 'el-trend-charts',
+        key: 'today_recharge',
+        title: t('dashboard.todayRecharge'),
+        value: formatAmount(kpiStats.today_recharge),
+        icon: 'el-money',
     },
 ])
 
@@ -322,39 +345,6 @@ const ensureChart = (key: ChartKey): ECharts | null => {
     if (!el) return null
     charts[key] = echarts.init(el)
     return charts[key]!
-}
-
-// ==================== Spark（KPI 内嵌迷你图） ====================
-
-const sparkEls: Partial<Record<KpiItem['key'], HTMLElement | null>> = {}
-const sparkCharts: Partial<Record<KpiItem['key'], ECharts>> = {}
-const setSparkRef = (el: HTMLElement | null, key: KpiItem['key']) => {
-    sparkEls[key] = el
-}
-
-const renderSpark = (item: KpiItem) => {
-    const el = sparkEls[item.key]
-    if (!el) return
-    sparkCharts[item.key]?.dispose()
-    const chart = echarts.init(el)
-    chart.setOption({
-        grid: { top: 4, right: 4, bottom: 4, left: 4 },
-        xAxis: { type: 'category', show: false, data: item.spark.map((_, i) => i) },
-        yAxis: { type: 'value', show: false },
-        tooltip: { show: false },
-        series: [
-            {
-                type: 'line',
-                data: item.spark,
-                smooth: true,
-                showSymbol: false,
-                // 线条细一点、面积渐变淡一点，避免整排 4 个 spark 视觉过重
-                lineStyle: { color: '#409eff', width: 1.5 },
-                areaStyle: { color: makeAreaGradient('#409eff', 0.25, 0) },
-            },
-        ],
-    })
-    sparkCharts[item.key] = chart
 }
 
 // ==================== 主题（暗/亮） ====================
@@ -671,19 +661,16 @@ const renderAll = () => {
     renderSales()
     renderGauge()
     renderRadar()
-    kpiList.value.forEach(renderSpark)
 }
 
 const resizeAll = () => {
     Object.values(charts).forEach((c) => c?.resize())
-    Object.values(sparkCharts).forEach((c) => c?.resize())
 }
 // 窗口拖拽期间会连续触发 resize，防抖 100ms 减少全量重排
 const debouncedResize = debounce(resizeAll, 100)
 
 const disposeAll = () => {
     Object.values(charts).forEach((c) => c?.dispose())
-    Object.values(sparkCharts).forEach((c) => c?.dispose())
 }
 
 // 窗口 resize 与页面卸载时自动清理
@@ -693,6 +680,7 @@ useEventListener(window, 'beforeunload', saveWorkState)
 onMounted(() => {
     tick()
     clockTimer = setInterval(tick, 1000)
+    loadKpi()
 
     nextTick(() => {
         renderAll()

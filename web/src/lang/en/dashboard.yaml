@@ -14,9 +14,9 @@ greetingEvening: Good evening
 
 # KPI cards
 totalUsers: Total Users
-todayOrders: Today's Orders
-salesAmount: Sales
-pageVisits: Page Views
+todayNewUsers: New Users Today
+totalRecharge: Total Recharge
+todayRecharge: Recharge Today
 vsLastWeek: vs last week
 
 # Charts
