@@ -10,6 +10,7 @@ type StatsPromotion struct {
 	ChannelID         *int64            `gorm:"comment:渠道;type:bigint;default:0" json:"channel_id"`
 	PromotionChannel  *PromotionChannel `gorm:"foreignKey:ChannelID;references:ID" json:"promotion_channel,omitempty"`
 	Date              *time.Time        `gorm:"comment:日期;type:date" json:"date"`
+	ShareRate         *float64          `gorm:"comment:分成比例%;type:decimal(10,2);default:0.00" json:"share_rate"`
 	TotalAmount       *float64          `gorm:"comment:总分成;type:decimal(22,2);default:0.00" json:"total_amount"`
 	Amount            *float64          `gorm:"comment:剩余分成;type:decimal(22,2);default:0.00" json:"amount"`
 	TodayRecharge     *float64          `gorm:"comment:今日团队充值;type:decimal(22,2);default:0.00" json:"today_recharge"`

@@ -51,6 +51,15 @@
                         />
                     </el-form-item>
 
+                    <el-form-item :label="t('stats.promotion.shareRate')" prop="share_rate">
+                        <el-input-number
+                            class="w100"
+                            controls-position="right"
+                            v-model="formItems.share_rate"
+                            :placeholder="t('common.pleaseEnter', { field: t('stats.promotion.shareRate') })"
+                        />
+                    </el-form-item>
+
                     <el-form-item :label="t('stats.promotion.totalAmount')" prop="total_amount">
                         <el-input-number
                             class="w100"
@@ -167,6 +176,7 @@ const { t } = useI18n()
 
 const rules: Partial<Record<string, FormItemRule[]>> = {
     date: [buildValidatorRule({ name: 'date', title: t('stats.promotion.date') })],
+    share_rate: [buildValidatorRule({ name: 'number', title: t('stats.promotion.shareRate') })],
     total_amount: [buildValidatorRule({ name: 'number', title: t('stats.promotion.totalAmount') })],
     amount: [buildValidatorRule({ name: 'number', title: t('stats.promotion.amount') })],
     today_recharge: [buildValidatorRule({ name: 'number', title: t('stats.promotion.todayRecharge') })],

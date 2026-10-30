@@ -1,5 +1,6 @@
 channelId: channel_id
 date: date
+shareRate: share_rate
 totalAmount: total_amount
 amount: amount
 todayRecharge: today_recharge

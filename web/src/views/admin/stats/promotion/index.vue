@@ -50,6 +50,7 @@ const tableManager = useTableManager({
                 comSearchRender: 'date',
                 custom: { format: 'YYYY-MM-DD' },
             },
+            { label: t('stats.promotion.shareRate'), prop: 'share_rate', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('stats.promotion.totalAmount'), prop: 'total_amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('stats.promotion.amount'), prop: 'amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('stats.promotion.todayRecharge'), prop: 'today_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
@@ -68,6 +69,7 @@ const tableManager = useTableManager({
     },
     form: {
         defaultItems: {
+            share_rate: 0.0,
             total_amount: 0.0,
             amount: 0.0,
             today_recharge: 0.0,
