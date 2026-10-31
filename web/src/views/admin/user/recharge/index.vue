@@ -76,9 +76,13 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/company/list',
+                    remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
+                    // 绑定公司/业务员的账号锁定公司为本司：禁用不可改，锁定值由级联 hook 自动回填并在清空时还原
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
                 },
             },
             {
@@ -88,7 +92,7 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/promoter/list',
+                    remoteURL: '/admin/promotion/promoter/options',
                     pk: 'id',
                     field: 'name',
                     // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
@@ -107,7 +111,7 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/channel/list',
+                    remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
                     field: 'name',
                     get remoteWheres() {

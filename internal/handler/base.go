@@ -30,6 +30,14 @@ func RegisterListRoute(h IHandler, group *gin.RouterGroup) {
 	group.POST("/list", middleware.AdminAuth(), middleware.AdminPermission(), h.List)
 }
 
+// RegisterDropdownRoute 注册下拉选择器数据源路由（POST /options，复用列表实现）
+// 只校验登录、不校验权限节点：下拉选项属于「取候选值」而非「看业务数据」，
+// 权限受限的账号（如推广公司 / 推广员）通常没有对应模块的 list / read 节点，若走 /list 会在挂载时直接 403。
+// 返回内容仍受控制器数据权限（WithDataLimit）约束，不会因此越权暴露他人数据
+func RegisterDropdownRoute(h IHandler, group *gin.RouterGroup) {
+	group.POST("/options", middleware.AdminAuth(), h.List)
+}
+
 // IHandler 通用控制器接口
 type IHandler interface {
 	Get(c *gin.Context)

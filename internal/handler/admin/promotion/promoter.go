@@ -77,6 +77,9 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, cha
 func (h *PromotionPromoterHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
+	// 业务员下拉数据源：仅登录验权，供权限受限账号（公司 / 业务员）在筛选项与表单下拉中取业务员选项，可见范围仍由推广员数据权限收敛
+	handler.RegisterDropdownRoute(h, group)
+
 	// 当前登录管理员绑定的推广公司：供前端新增推广员时锁定公司字段
 	group.GET("/company", middleware.AdminAuth(), h.GetMyCompany)
 }

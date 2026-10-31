@@ -41,8 +41,11 @@ func AdminLog() gin.HandlerFunc {
 
 		// 仅记录管理后台请求
 		// 仅记录 POST 请求
-		// 额外排除 list 请求
-		if !strings.HasPrefix(fullPath, adminPath+"/") || c.Request.Method != http.MethodPost || strings.HasSuffix(checkPath, "/list") {
+		// 额外排除 list 请求，以及下拉选项数据源 options 请求（组件挂载即发起，记录会刷屏）
+		if !strings.HasPrefix(fullPath, adminPath+"/") ||
+			c.Request.Method != http.MethodPost ||
+			strings.HasSuffix(checkPath, "/list") ||
+			strings.HasSuffix(checkPath, "/options") {
 			c.Next()
 			return
 		}

@@ -130,6 +130,9 @@ func (h *PromotionChannelHandler) List(c *gin.Context) {
 func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
+	// 渠道下拉数据源：仅登录验权，供权限受限账号在筛选项与表单下拉中取渠道选项（同样经数据权限收窄，并沿用业务员下钻展开）
+	handler.RegisterDropdownRoute(h, group)
+
 	// 设置渠道经验（独立权限节点 promotion/channel/set_score）
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
 

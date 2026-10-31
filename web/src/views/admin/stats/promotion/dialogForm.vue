@@ -35,7 +35,7 @@
                             v-model="formItems.channel_id"
                             pk="id"
                             field="name"
-                            remote-url="/admin/promotion/channel/list"
+                            remote-url="/admin/promotion/channel/options"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
                         />

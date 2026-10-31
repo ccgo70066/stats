@@ -35,7 +35,7 @@
                             v-model="formItems.company_id"
                             pk="id"
                             field="name"
-                            remote-url="/admin/promotion/company/list"
+                            remote-url="/admin/promotion/company/options"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
                             @change="onCompanyChange"
@@ -47,7 +47,7 @@
                             v-model="formItems.promoter_id"
                             pk="id"
                             field="name"
-                            remote-url="/admin/promotion/promoter/list"
+                            remote-url="/admin/promotion/promoter/options"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
                             :disabled="!promoterCompanyId"
@@ -199,12 +199,12 @@ const formRef = useTemplateRef('formRef')
 const { t } = useI18n()
 
 // 当前用户绑定身份（仅拉取一次后长期保留，已锁定的字段全程不渲染，避免提交成功关闭抽屉的
-// 动画期间表单重渲染导致远程下拉重新挂载，触发无权限的 company/list、promoter/list 请求）
+// 动画期间表单重渲染导致远程下拉重新挂载而发起多余请求）
 const lockedCompanyId = ref(0)
 const lockedPromoterId = ref(0)
 const identityLoaded = ref(false)
 
-// 绑定状态确认中（确认前不渲染公司与对接专员字段，避免误发无权限的远程请求）
+// 绑定状态确认中（确认前不渲染公司与对接专员字段，避免锁定账号闪现可编辑字段后又收起）
 const identityChecking = ref(false)
 
 // 新增态渠道编码由后端生成并回显（编码全程不可修改：新增自动生成、编辑时后端丢弃提交值）

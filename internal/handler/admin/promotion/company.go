@@ -38,4 +38,7 @@ func NewPromotionCompanyHandler(svc *svcPromotion.PromotionCompanyService, chann
 // RegisterRoutes 注册路由
 func (h *PromotionCompanyHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
+
+	// 推广公司下拉数据源：仅登录验权，供权限受限账号（公司 / 业务员）在筛选项与表单下拉中取公司选项，可见范围仍由公司数据权限收敛
+	handler.RegisterDropdownRoute(h, group)
 }

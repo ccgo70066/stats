@@ -35,7 +35,7 @@
                             v-model="formItems.company_id"
                             pk="id"
                             field="name"
-                            remote-url="/admin/promotion/company/list"
+                            remote-url="/admin/promotion/company/options"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
                             @change="onCompanyChange"
@@ -46,7 +46,7 @@
                             v-model="formItems.p_id"
                             pk="id"
                             field="name"
-                            remote-url="/admin/promotion/promoter/list"
+                            remote-url="/admin/promotion/promoter/options"
                             :empty-values="[null, 0]"
                             :value-on-clear="0"
                             :disabled="!formItems.company_id"
@@ -158,13 +158,13 @@ const onCompanyChange = () => {
 }
 
 // 当前用户绑定公司的缓存（拉取一次后长期保留，已绑定时公司字段全程不渲染，
-// 避免提交成功关闭抽屉的动画期间表单重渲染导致公司下拉重新挂载触发无权限的 company/list 请求）
+// 避免提交成功关闭抽屉的动画期间表单重渲染导致公司下拉重新挂载而发起多余请求）
 const companyLocked = ref(false)
 
 // 绑定公司 ID（锁定后回填新增默认值用）
 const lockedCompanyId = ref(0)
 
-// 绑定状态确认中（确认前不渲染公司字段，避免误发无权限的 company/list 请求）
+// 绑定状态确认中（确认前不渲染公司字段，避免锁定账号闪现可编辑公司下拉后又收起）
 const companyChecking = ref(false)
 
 // 拉取当前用户绑定的公司：绑定则锁定公司字段；preset 为 true（新增）时同时将公司值预填为绑定公司

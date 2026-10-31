@@ -33,9 +33,13 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/company/list',
+                    remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
+                    // 绑定公司/业务员的账号锁定公司为本司：禁用不可改，锁定值由级联 hook 自动回填并在清空时还原
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
                 },
             },
             {
@@ -45,7 +49,7 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/promoter/list',
+                    remoteURL: '/admin/promotion/promoter/options',
                     pk: 'id',
                     field: 'name',
                     // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
@@ -64,7 +68,7 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/channel/list',
+                    remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
                     field: 'name',
                     get remoteWheres() {
@@ -75,7 +79,7 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
             { label: t('stats.promotion.channelId'), prop: 'channel_id', align: 'center', operator: false, render: 'tags', width: 100 },
             { label: t('stats.promotion.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: false, render: 'tags' },
             {
@@ -89,16 +93,17 @@ const tableManager = useTableManager({
                 comSearchRender: 'date',
                 custom: { format: 'YYYY-MM-DD' },
             },
+            // 以下指标列仅作展示与排序，不提供查询条件（operator: false 从公共搜索中剔除）
             { label: t('stats.promotion.shareRate'), prop: 'share_rate', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.totalAmount'), prop: 'total_amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.amount'), prop: 'amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.todayRecharge'), prop: 'today_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.yesterdayRecharge'), prop: 'yesterday_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.count'), prop: 'count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.todayCount'), prop: 'today_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.yesterdayCount'), prop: 'yesterday_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.monthCount'), prop: 'month_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('stats.promotion.lastMonthCount'), prop: 'last_month_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('stats.promotion.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.amount'), prop: 'amount', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.todayRecharge'), prop: 'today_recharge', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.yesterdayRecharge'), prop: 'yesterday_recharge', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.count'), prop: 'count', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.todayCount'), prop: 'today_count', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.yesterdayCount'), prop: 'yesterday_count', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.monthCount'), prop: 'month_count', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.promotion.lastMonthCount'), prop: 'last_month_count', align: 'center', operator: false, sortable: 'custom' },
         ],
         filter: {
             sort: 'id',
