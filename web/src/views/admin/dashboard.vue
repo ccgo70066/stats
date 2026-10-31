@@ -1,7 +1,7 @@
 <template>
     <div class="default-main dashboard">
         <!-- ==================== 欢迎条 ==================== -->
-        <div class="welcome-row">
+        <div class="welcome-row" >
             <div class="welcome-bar welcome-bar-left">
                 <img :src="DashboardHeaderIllustration" class="welcome-illustration" alt="" />
                 <div class="welcome-content">
