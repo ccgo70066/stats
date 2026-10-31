@@ -131,7 +131,7 @@ const tableManager = useTableManager({
                 label: 'ID',
                 prop: 'id',
                 align: 'center',
-                operator: 'BETWEEN',
+                operator: 'eq',
                 width: 100,
                 sortable: 'custom',
                 quickSearch: true,
