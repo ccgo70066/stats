@@ -1,9 +1,12 @@
 package stats
 
 import (
+	"context"
+
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 
@@ -22,6 +25,13 @@ type StatsOperationHandler struct {
 func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *svcPromotion.PromotionChannelService) *StatsOperationHandler {
 	h := &StatsOperationHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
+		handler.WithAdapter(handler.Adapter{
+			// 筛选条件预处理：业务员条件展开为「自身与全部下级」（沿 pid 树），
+			// 选中部门节点（如官方推广业务部）时才能命中其下级业务员的明细，与渠道下拉口径一致
+			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+				return svcPromotion.ExpandPromoterWheres(ctx, "promotion_channel.promoter_id", groups)
+			},
+		}),
 		// 后台只读（数据由队列 / 定时任务写入），读路径经关联字段下发子查询过滤
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
@@ -32,6 +42,9 @@ func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *s
 }
 
 // List 运营统计列表：不区分渠道，覆写通用实现，按日对命中明细做各项指标合计
+// 因聚合不走泛型的 svc.List / svc.Count，本方法无法直接复用泛型 List，
+// 但仍通过 ApplyFilterWheres 执行同一份筛选条件预处理钩子，保证展开仍早于数据权限条件追加
+// （权限集合按账号绑定直取，公司账号非子树闭包，不可再下钻扩大可见范围）
 // 查询条件（业务员 / 渠道 / 日期等）与数据权限过滤均以 WHERE 下发在分组前，
 // 选定业务员时合计其名下全部渠道，选定渠道时仅合计该渠道，其余口径依此类推
 func (h *StatsOperationHandler) List(c *gin.Context) {
@@ -44,13 +57,12 @@ func (h *StatsOperationHandler) List(c *gin.Context) {
 	ctx := c.Request.Context()
 	opts := h.BuildSerOpts(c, "List", req.Request)
 
-	// 业务员条件展开为「自身与全部下级」：选中部门节点（如官方推广业务部）时命中其下级业务员的明细，与渠道下拉口径一致
-	// 展开须在权限条件追加之前：权限集合按账号绑定直取（公司账号非子树闭包），不可再下钻扩大可见范围
-	var err error
-	if opts.Wheres, err = svcPromotion.ExpandPromoterWheres(ctx, "promotion_channel.promoter_id", opts.Wheres); err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+	wheres, err := h.ApplyFilterWheres(ctx, opts.Wheres)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询条件处理失败: "+err.Error()))
 		return
 	}
+	opts.Wheres = wheres
 
 	if err := h.ApplyDataLimitFilter(c, &opts); err != nil {
 		httpx.Fail(c, httpx.WithMessage("数据权限校验失败: "+err.Error()))

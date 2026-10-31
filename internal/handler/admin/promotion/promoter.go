@@ -32,6 +32,12 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, cha
 	h := &PromotionPromoterHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithAdapter(handler.Adapter{
+			// 筛选条件预处理：本页推广员的下拉绑定自身主键 id，选中部门节点（如推广1组）时沿 pid 树
+			// 展开为「自身与全部下级」，以保证列出该组及其名下业务员的明细
+			// 泛型 List 会在数据权限条件追加之前调用本钩子，权限集合（同样落在 id 字段）不会被重复下钻
+			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+				return svcPromotion.ExpandPromoterWheres(ctx, "id", groups)
+			},
 			// 控制器层数据适配器：将扁平列表按 PID 组装为 children 嵌套树（无需覆写 List 方法）
 			List: func(ctx context.Context, data any, opts service.Options) (any, error) {
 				promoters, ok := data.([]model.PromotionPromoter)

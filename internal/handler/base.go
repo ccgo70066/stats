@@ -61,6 +61,11 @@ type Adapter struct {
 	List func(context.Context, any, service.Options) (any, error)
 	// Summary 全量汇总数据，与列表共用同一套查询条件（含数据权限过滤），返回值追加到列表响应的 summary 键
 	Summary func(context.Context, service.Options) (any, error)
+	// FilterWheres 列表筛选条件预处理，在数据权限条件追加之前调用，返回改写后的条件组
+	// 用于「筛选条件需要展开为更大范围」的场景，如按推广员树筛选时把选中的部门节点展开为自身与全部下级
+	// 时序约束：必须先于数据权限条件追加执行，以免权限集合（与业务筛选同字段时）被再次展开而意外扩大可见范围
+	// 泛型 List 自动执行本钩子；覆写 List 的自定义列表（如按日聚合的运营统计）需自行调用 ApplyFilterWheres
+	FilterWheres func(context.Context, []service.WhereGroup) ([]service.WhereGroup, error)
 }
 
 // ActionFields 声明对应方法的 Omit / Select 字段列表
@@ -193,6 +198,15 @@ func (h *Handler[T]) Config() HandlerConfig {
 	return h.cfg
 }
 
+// ApplyFilterWheres 执行 Adapter.FilterWheres 钩子，未配置时原样返回条件组
+// 供泛型 List 与必须覆写 List 的自定义列表（如按日聚合的统计）共用同一入口，保证展开始终早于数据权限条件追加
+func (h *Handler[T]) ApplyFilterWheres(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+	if h.cfg.Adapter.FilterWheres == nil {
+		return groups, nil
+	}
+	return h.cfg.Adapter.FilterWheres(ctx, groups)
+}
+
 // Create 新增记录
 func (h *Handler[T]) Create(c *gin.Context) {
 	body, err := c.GetRawData()
@@ -268,6 +282,15 @@ func (h *Handler[T]) List(c *gin.Context) {
 	}
 
 	opts := h.BuildSerOpts(c, "List", req.Request)
+
+	// 筛选条件预处理（如树形筛选的子树展开），须在数据权限条件追加之前完成
+	wheres, err := h.ApplyFilterWheres(c.Request.Context(), opts.Wheres)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询条件处理失败: "+err.Error()))
+		return
+	}
+	opts.Wheres = wheres
+
 	if err := h.applyDataLimitFilter(c, &opts); err != nil {
 		h.failDataLimit(c, err)
 		return
