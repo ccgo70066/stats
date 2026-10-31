@@ -135,7 +135,7 @@ func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) 
 
 // VisiblePromoterIDs 渠道数据权限的可见对接专员范围，供控制器以 promoter_id IN 过滤（口径对齐用户列表）:
 // 超管返回 nil 表示不受限、可见全部渠道；绑定推广员时返回其沿 pid 树的自身与全部下级（部门 → 业务员）；
-// 其余账号（仅绑定公司、未绑定推广体系）返回空切片，表示无任何可见数据而非不受限
+// 仅绑定公司时返回该公司名下全部推广员（即公司推广员对接的所有渠道）；其余账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) VisiblePromoterIDs(ctx context.Context, adminID uint) ([]uint, error) {
 	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 	if err != nil {
@@ -192,8 +192,8 @@ func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminI
 		return nil, false, err
 	}
 	if len(own) == 0 {
-		// 未绑定推广员的账号（含仅绑定公司的账号）不开放渠道数据，返回空集而非不受限
-		return []uint{}, false, nil
+		// 未绑定推广员的账号：绑定公司时开放公司名下全部推广员对接的渠道，其余不开放渠道数据
+		return s.companyPromoterIDs(ctx, db, adminID)
 	}
 
 	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
@@ -206,6 +206,34 @@ func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminI
 		roots = append(roots, int64(p.ID))
 	}
 	return descendantIDs(all, roots), false, nil
+}
+
+// companyPromoterIDs 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
+// 返回这些公司名下全部推广员 ID（渠道按 promoter_id IN 过滤，即公司推广员对接的全部渠道）；
+// 未绑定公司的账号返回空切片，表示无任何可见数据而非不受限
+func (s *PromotionChannelService) companyPromoterIDs(ctx context.Context, db *gorm.DB, adminID uint) (ids []uint, unrestricted bool, err error) {
+	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(companies) == 0 {
+		return []uint{}, false, nil
+	}
+
+	companyIDs := make([]int64, 0, len(companies))
+	for _, c := range companies {
+		companyIDs = append(companyIDs, int64(c.ID))
+	}
+	promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", companyIDs).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+
+	ids = make([]uint, 0, len(promoters))
+	for _, p := range promoters {
+		ids = append(ids, p.ID)
+	}
+	return ids, false, nil
 }
 
 // descendantIDs 自给定的根节点向下收集自身与全部下级推广员 ID（沿 promotion_promoter.pid）

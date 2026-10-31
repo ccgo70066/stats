@@ -316,10 +316,11 @@ func (s *Service) VisibleChannelCodes(ctx context.Context, adminID uint) (codes 
 	return s.visibleChannelCodes(ctx, adminID)
 }
 
-// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己」：
+// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己、公司看名下推广员」：
 // 超管返回 unrestricted=true 不受限；其余管理员以绑定的推广员记录（promotion_promoter.admin_id）为根，
-// 沿 pid 树向下收集自身与全部下级（部门 → 业务员）所拥有渠道的编码
-// 未绑定推广员的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
+// 沿 pid 树向下收集自身与全部下级（部门 → 业务员）所拥有渠道的编码；
+// 未绑定推广员但绑定了公司（promotion_company.admin_id）的账号，开放公司名下全部推广员对接渠道的用户；
+// 两类绑定都没有的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
 func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
 	super, err := permission.New().IsSuperAdmin(ctx, adminID)
 	if err != nil {
@@ -335,7 +336,8 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 		return nil, false, err
 	}
 	if len(own) == 0 {
-		return []string{}, false, nil
+		// 未绑定推广员的账号：绑定公司时开放公司推广员对接渠道下的用户，否则无可见数据
+		return s.companyChannelCodes(ctx, db, adminID)
 	}
 
 	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
@@ -352,14 +354,53 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 	if err != nil {
 		return nil, false, err
 	}
+	return channelCodes(channels), false, nil
+}
 
-	codes = make([]string, 0, len(channels))
+// companyChannelCodes 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
+// 收集这些公司名下全部推广员（部门与业务员整棵树）对接渠道的编码，与渠道列表口径一致；
+// 未绑定公司的账号返回空切片而非 nil，表示无任何可见数据而非不受限
+func (s *Service) companyChannelCodes(ctx context.Context, db *gorm.DB, adminID uint) (codes []string, unrestricted bool, err error) {
+	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(companies) == 0 {
+		return []string{}, false, nil
+	}
+
+	companyIDs := make([]int64, 0, len(companies))
+	for _, c := range companies {
+		companyIDs = append(companyIDs, int64(c.ID))
+	}
+	promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", companyIDs).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	promoterIDs := make([]int64, 0, len(promoters))
+	for _, p := range promoters {
+		promoterIDs = append(promoterIDs, int64(p.ID))
+	}
+	if len(promoterIDs) == 0 {
+		return []string{}, false, nil
+	}
+
+	channels, err := gorm.G[model.PromotionChannel](db).Where("promoter_id IN ?", promoterIDs).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	return channelCodes(channels), false, nil
+}
+
+// channelCodes 提取渠道记录上非空的编码集合
+func channelCodes(channels []model.PromotionChannel) []string {
+	codes := make([]string, 0, len(channels))
 	for _, ch := range channels {
 		if ch.Code != nil && *ch.Code != "" {
 			codes = append(codes, *ch.Code)
 		}
 	}
-	return codes, false, nil
+	return codes
 }
 
 // assertUserVisible 校验目标用户是否在当前管理员的数据权限范围内，返回用户记录
