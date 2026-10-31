@@ -70,7 +70,7 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
         selections: [],
         total: 0,
         acceptQuery: true,
-        showComSearch: false,
+        showComSearch: true,
         expandAll: false,
         routePath: '',
         dragSortLimitField: 'pid',

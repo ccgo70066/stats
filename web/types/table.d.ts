@@ -283,7 +283,7 @@ declare global {
         total?: number
         // 接受 url 的 query 参数并自动触发公共搜索
         acceptQuery?: boolean
-        // 显示公共搜索
+        // 显示公共搜索，默认 true（页面可在 table 配置中显式传 false 关闭）
         showComSearch?: boolean
         // 是否展开所有子项，树状表格专用属性
         expandAll?: boolean
