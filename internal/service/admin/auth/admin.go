@@ -12,6 +12,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	repoAdmin "github.com/ai-go-hub/ai-go-admin/internal/repository/admin"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
+	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -114,6 +115,11 @@ func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admi
 	}
 
 	if err := s.IService.Update(ctx, tri, opts); err != nil {
+		return err
+	}
+
+	// 账号绑定了推广公司/业务员时（个人中心或管理员管理改昵称），昵称回写到对应记录的名称
+	if err := svcPromotion.SyncNicknameToPromotionRecords(ctx, s.repo.DB(), uint(pk), tri.Model.Nickname); err != nil {
 		return err
 	}
 
