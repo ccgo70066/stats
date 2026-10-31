@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
-	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	repoStats "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/stats"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // OperationAccumulate 运营统计累加：消费外部投递的渠道指标增量，累加写入运营统计表
@@ -26,14 +26,16 @@ func NewOperationAccumulate(repo *repoStats.StatsOperationRepository) *Operation
 	return &OperationAccumulate{repo: repo}
 }
 
-// Handle 处理一条累加消息：解析渠道与日期后按列累加，当日无行则新建
+// Handle 处理一条累加消息：解析渠道与日期后按列累加，当日无行则新建；
+// 消息含新增人数时同步累加渠道表的累计人数（total_count），
+// 两处写库在同一事务内完成，避免两张表错账
 // 渠道编码未匹配到渠道、日期非法均返回错误，交由队列驱动重试（redis 重新入队 / amqp nack requeue）
 func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccumulateMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
 		return fmt.Errorf("渠道号为空")
 	}
-	channel, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).
+	channel, err := gorm.G[model.PromotionChannel](a.repo.DB().WithContext(ctx)).
 		Where("code = ?", code).First(ctx)
 	if err != nil {
 		return fmt.Errorf("按渠道号 %q 查询推广渠道: %w", code, err)
@@ -44,12 +46,31 @@ func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccum
 		return err
 	}
 
-	return a.repo.AccumulateDaily(ctx, day, int64(channel.ID), repoStats.OperationAccumulate{
+	acc := repoStats.OperationAccumulate{
 		Count:  msg.Count,
 		Paid:   msg.Paid,
 		Share:  msg.Share,
 		Active: msg.Active,
 		Amount: msg.Amount,
+	}
+	return a.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := a.repo.AccumulateDailyTx(ctx, tx, day, int64(channel.ID), acc); err != nil {
+			return err
+		}
+		// total_count 为纯累加表达式，不依赖先读后写，天然免疫并发读改写错位；
+		// COALESCE 兼容存量 NULL 行，写法在 MySQL / PostgreSQL 均成立
+		if msg.Count != 0 {
+			asgs := []clause.Assigner{
+				clause.Assignment{
+					Column: clause.Column{Name: "total_count"},
+					Value:  gorm.Expr("COALESCE(total_count, 0) + ?", msg.Count),
+				},
+			}
+			if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
+				return fmt.Errorf("累加渠道 %d 累计人数: %w", channel.ID, err)
+			}
+		}
+		return nil
 	})
 }
 
