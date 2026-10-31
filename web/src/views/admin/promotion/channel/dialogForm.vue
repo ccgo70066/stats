@@ -82,19 +82,6 @@
                         <el-input v-model="formItems.username" :placeholder="t('common.pleaseEnter', { field: t('promotion.channel.username') })" />
                     </el-form-item>
 
-                    <el-form-item :label="t('promotion.channel.password')" prop="password">
-                        <el-input
-                            v-model="formItems.password"
-                            type="password"
-                            show-password
-                            :placeholder="
-                                manager.form.operate === 'create'
-                                    ? t('common.pleaseEnter', { field: t('promotion.channel.password') })
-                                    : t('promotion.channel.passwordHint')
-                            "
-                        />
-                    </el-form-item>
-
 <!--                     <el-form-item :label="t('promotion.channel.score')" prop="score"> -->
 <!--                         <el-input-number -->
 <!--                             class="w100" -->
@@ -290,26 +277,20 @@ watch(
     { immediate: true }
 )
 
-// 登录密码仅新增时必填（提交后由后端加密入库），编辑时留空表示不修改原密码
-const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
-    const result: Partial<Record<string, FormItemRule[]>> = {
-        company_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.companyId') })],
-        promoter_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.promoterId') })],
-        name: [buildValidatorRule({ name: 'required', title: t('promotion.channel.name') })],
-        username: [buildValidatorRule({ name: 'required', title: t('promotion.channel.username') })],
-        score: [buildValidatorRule({ name: 'number', title: t('promotion.channel.score') })],
-        level: [buildValidatorRule({ name: 'number', title: t('promotion.channel.level') })],
-        total_recharge: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalRecharge') })],
-        total_count: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalCount') })],
-        user_id: [buildValidatorRule({ name: 'number', title: t('promotion.channel.userId') })],
-    }
-
-    if (props.manager.form.operate === 'create') {
-        result.password = [buildValidatorRule({ name: 'required', title: t('promotion.channel.password') })]
-    }
-
-    return result
-})
+const rules: Partial<Record<string, FormItemRule[]>> = {
+    company_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.companyId') })],
+    promoter_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.promoterId') })],
+    name: [buildValidatorRule({ name: 'required', title: t('promotion.channel.name') })],
+    username: [
+        buildValidatorRule({ name: 'required', title: t('promotion.channel.username') }),
+        buildValidatorRule({ name: 'email', title: t('promotion.channel.username') }),
+    ],
+    score: [buildValidatorRule({ name: 'number', title: t('promotion.channel.score') })],
+    level: [buildValidatorRule({ name: 'number', title: t('promotion.channel.level') })],
+    total_recharge: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalRecharge') })],
+    total_count: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalCount') })],
+    user_id: [buildValidatorRule({ name: 'number', title: t('promotion.channel.userId') })],
+}
 </script>
 
 <style scoped lang="scss"></style>
