@@ -368,9 +368,10 @@ declare global {
         initCtx: () => void
         getData: () => Promise<void> | undefined
         submitForm: (formEl?: FormInstance | null) => void
-        runAfter: (funName: string, args: any = {}) => boolean
-        runBefore: (funName: string, args: any = {}) => boolean
-        toggleForm: (operate = '', operatePKs: string[] = []) => void
+        // 类型声明中不允许写参数默认值（TS2371，仅被 skipLibCheck 掩盖），默认值由 useTableManager 的实现签名承载
+        runAfter: (funName: string, args?: any) => boolean
+        runBefore: (funName: string, args?: any) => boolean
+        toggleForm: (operate?: string, operatePKs?: string[]) => void
         handleEvent: (event: TableEventName, data: AnyObj) => boolean | undefined
         getEditData: (pk: string) => Promise<void> | undefined
         initDragSort: () => void
