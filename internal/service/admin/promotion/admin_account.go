@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
+
+// minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、推广员创建账号及改密均需满足
+const minAdminAccountFieldLen = 6
 
 // createAdminAccount 在事务 tx 内创建一个管理员登录账号，并回填指定角色组 groupID（0 表示不分配）
 // username 为前端输入的登录账号名，nickname 为展示昵称（取公司名/推广员名），
@@ -21,6 +25,12 @@ func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, pa
 	}
 	if password == "" {
 		return 0, errors.New("登录账号密码不能为空")
+	}
+	if utf8.RuneCountInString(username) < minAdminAccountFieldLen {
+		return 0, fmt.Errorf("登录账号名长度不能少于 %d 位", minAdminAccountFieldLen)
+	}
+	if utf8.RuneCountInString(password) < minAdminAccountFieldLen {
+		return 0, fmt.Errorf("登录账号密码长度不能少于 %d 位", minAdminAccountFieldLen)
 	}
 
 	// 用户名唯一校验，避免撞上唯一索引给出晦涩的数据库错误
@@ -90,12 +100,27 @@ func setAdminPassword(ctx context.Context, db *gorm.DB, adminID uint, password s
 	if adminID == 0 || password == "" {
 		return nil
 	}
+	if utf8.RuneCountInString(password) < minAdminAccountFieldLen {
+		return fmt.Errorf("登录账号密码长度不能少于 %d 位", minAdminAccountFieldLen)
+	}
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return fmt.Errorf("密码加密失败: %w", err)
 	}
 	if err := db.WithContext(ctx).Model(new(model.Admin)).Where("id = ?", adminID).Update("password", string(hashed)).Error; err != nil {
 		return fmt.Errorf("更新登录账号密码失败: %w", err)
+	}
+	return nil
+}
+
+// setAdminNickname 更新指定 admin 账号的昵称（用于推广公司/推广员改名时同步绑定账号的展示昵称）
+// adminID 为 0 或 nickname 为空时不执行任何操作（未改名或未绑定账号时保持原状）
+func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname string) error {
+	if adminID == 0 || nickname == "" {
+		return nil
+	}
+	if err := db.WithContext(ctx).Model(new(model.Admin)).Where("id = ?", adminID).Update("nickname", nickname).Error; err != nil {
+		return fmt.Errorf("更新登录账号昵称失败: %w", err)
 	}
 	return nil
 }

@@ -207,6 +207,12 @@ watch(
 )
 
 // 公司为必填（远程下拉空值为 0，需自定义校验）；登录账号名与密码仅新增时必填，编辑时账号名为只读展示、密码留空则不修改
+// 登录账号名与密码长度均需 >= 6 位（编辑态密码留空不校验，填了才校验长度）
+const minLenRule = (field: string): FormItemRule => ({
+    min: 6,
+    message: t('common.minLength', { field, min: 6 }),
+    trigger: 'blur',
+})
 const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
     const result: Partial<Record<string, FormItemRule[]>> = {
         company_id: [
@@ -221,11 +227,19 @@ const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
                 },
             },
         ],
+        // 密码长度校验新增/编辑都适用（编辑态非必填，留空时 async-validator 自动跳过）
+        admin_password: [minLenRule(t('promotion.promoter.adminPassword'))],
     }
 
     if (props.manager.form.operate === 'create') {
-        result.admin_username = [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminUsername') })]
-        result.admin_password = [buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminPassword') })]
+        result.admin_username = [
+            buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminUsername') }),
+            minLenRule(t('promotion.promoter.adminUsername')),
+        ]
+        result.admin_password = [
+            buildValidatorRule({ name: 'required', title: t('promotion.promoter.adminPassword') }),
+            minLenRule(t('promotion.promoter.adminPassword')),
+        ]
     }
 
     return result

@@ -62,6 +62,7 @@ enable: 启用
 pleaseEnter: 请输入{field}
 pleaseSelect: 请选择{field}
 invalidEntry: 请输入有效的{field}
+minLength: '{field}长度不能少于{min}位'
 accountFormatError: 长度须为 3-16 个字符，以字母开头，且只能包含字母、数字和下划线
 passwordFormatError: 密码要求6到32位，不能包含 & < > " '
 varNameFormatError: 仅支持汉字、字母、数字、下划线，且不能以数字开头

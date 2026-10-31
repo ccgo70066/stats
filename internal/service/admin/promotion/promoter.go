@@ -70,20 +70,27 @@ func (s *PromotionPromoterService) Delete(ctx context.Context, opts service.Opti
 	})
 }
 
-// Update 覆写通用更新方法: 剔除 transient 登录账号字段后更新记录，密码非空时同步修改绑定 admin 账号的密码
+// Update 覆写通用更新方法: 剔除 transient 登录账号字段后更新记录，
+// 改名时同步更新绑定 admin 账号的昵称，密码非空时同步修改绑定 admin 账号的密码
 func (s *PromotionPromoterService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionPromoter], opts service.Options) error {
 	password, _ := tri.Map["admin_password"].(string)
+	name, _ := tri.Map["name"].(string)
 	delete(tri.Map, "admin_password")
 	delete(tri.Map, "admin_username")
 
 	if err := s.IService.Update(ctx, tri, opts); err != nil {
 		return err
 	}
-	if password == "" {
+
+	// 昵称与密码均只在有变更时同步，两者皆未变更则无需定位绑定账号
+	if name == "" && password == "" {
 		return nil
 	}
 	rec, err := gorm.G[model.PromotionPromoter](s.repo.DB()).Where("id = ?", opts.PrimaryKeyValue).First(ctx)
 	if err != nil {
+		return err
+	}
+	if err := setAdminNickname(ctx, s.repo.DB(), uint(rec.AdminID), name); err != nil {
 		return err
 	}
 	return setAdminPassword(ctx, s.repo.DB(), uint(rec.AdminID), password)

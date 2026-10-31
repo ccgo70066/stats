@@ -121,15 +121,28 @@ const formRef = useTemplateRef('formRef')
 const { t } = useI18n()
 
 // 登录账号名与密码仅新增时必填；编辑时账号名为只读展示、密码留空则不修改
+// 两者长度均需 >= 6 位（编辑态密码留空不校验，填了才校验长度）
+const minLenRule = (field: string): FormItemRule => ({
+    min: 6,
+    message: t('common.minLength', { field, min: 6 }),
+    trigger: 'blur',
+})
 const rules = computed<Partial<Record<string, FormItemRule[]>>>(() =>
     props.manager.form.operate === 'create'
         ? {
               name: [buildValidatorRule({ name: 'required', title: t('promotion.company.name') })],
-              admin_username: [buildValidatorRule({ name: 'required', title: t('promotion.company.adminUsername') })],
-              admin_password: [buildValidatorRule({ name: 'required', title: t('promotion.company.adminPassword') })],
+              admin_username: [
+                  buildValidatorRule({ name: 'required', title: t('promotion.company.adminUsername') }),
+                  minLenRule(t('promotion.company.adminUsername')),
+              ],
+              admin_password: [
+                  buildValidatorRule({ name: 'required', title: t('promotion.company.adminPassword') }),
+                  minLenRule(t('promotion.company.adminPassword')),
+              ],
           }
         : {
               name: [buildValidatorRule({ name: 'required', title: t('promotion.company.name') })],
+              admin_password: [minLenRule(t('promotion.company.adminPassword'))],
           }
 )
 </script>
