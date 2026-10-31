@@ -35,14 +35,22 @@ func (d *DailyPromotion) Run(ctx context.Context) error {
 	return d.Collect(ctx, time.Now())
 }
 
-// Collect 统计 now 前一日（统计日）各渠道的分成与团队数据并落库
-// 任务在统计日的次日 0 点 0 分 1 秒运行，模型中「今日 / 昨日」的相对口径整体前移一日：
-// 今日 = 统计日当天，昨日 = 统计日前一天；本月 = 统计日所在月份截至统计日结束，
-// 上月 = 统计日所在月份的上一个自然月整月；人数为截至统计日结束的全量在册用户；
-// 总分成与剩余分成直接取渠道累计（总收益 / 余额），分成比例取渠道等级配置的赠送比例
+// Collect 以运行时间为基准统计前一日（统计日）并落库，供定时任务直接挂载
 func (d *DailyPromotion) Collect(ctx context.Context, now time.Time) error {
-	w := newDayWindow(now)
+	return d.collectWindow(ctx, newDayWindow(now))
+}
 
+// CollectDate 重跑指定统计日的推广统计，供补算历史天调用
+// day 为统计日（自动归一到当日零点）；落库幂等，先清理该日给定渠道旧行再整批写入
+func (d *DailyPromotion) CollectDate(ctx context.Context, day time.Time) error {
+	return d.collectWindow(ctx, newDayWindowFromDay(dayStart(day)))
+}
+
+// collectWindow 按给定统计窗口汇总各渠道的分成与团队数据并落库
+// 模型中「今日 / 昨日」的相对口径以统计日为基准：今日 = 统计日当天，昨日 = 统计日前一天；
+// 本月 = 统计日所在月份截至统计日结束，上月 = 上一个自然月整月；人数为截至统计日结束的全量在册用户；
+// 总分成与剩余分成直接取渠道累计（总收益 / 余额），分成比例取渠道启用等级配置的赠送比例
+func (d *DailyPromotion) collectWindow(ctx context.Context, w dayWindow) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
 		return fmt.Errorf("查询推广渠道: %w", err)
@@ -80,9 +88,13 @@ type dayWindow struct {
 	lastMonth time.Time // 统计日前一个月份一号零点
 }
 
-// newDayWindow 以运行时间为基准推算各统计窗口
+// newDayWindow 以运行时间为基准推算各统计窗口（统计日取运行日前一天）
 func newDayWindow(now time.Time) dayWindow {
-	day := dayStart(now).AddDate(0, 0, -1)
+	return newDayWindowFromDay(dayStart(now).AddDate(0, 0, -1))
+}
+
+// newDayWindowFromDay 以给定统计日零点为基准推算各统计窗口
+func newDayWindowFromDay(day time.Time) dayWindow {
 	month := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, day.Location())
 	return dayWindow{
 		day:       day,
@@ -212,9 +224,11 @@ func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float
 }
 
 // giveRateByLevel 渠道等级 → 分成比例，取自等级配置的赠送比例
-// 等级未在配置表内（含未定级）时取不到比例，由调用方按零值处理
+// 仅取启用（status=true）的等级，与充值结算 giveRateOfLevel 口径保持一致；
+// 等级未在配置表内或已禁用（含未定级）时取不到比例，由调用方按零值处理
 func giveRateByLevel(ctx context.Context) (map[int64]float64, error) {
-	levels, err := gorm.G[model.PromotionLevel](database.DB().WithContext(ctx)).Find(ctx)
+	levels, err := gorm.G[model.PromotionLevel](database.DB().WithContext(ctx)).
+		Where("status = ?", true).Find(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("查询渠道等级: %w", err)
 	}
