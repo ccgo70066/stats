@@ -1,5 +1,6 @@
 companyId: company_id
 promoterId: promoter_id
+channel: Channel
 promoterDisabledTip: Please select a company first
 name: name
 code: code

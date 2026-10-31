@@ -237,8 +237,9 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            { label: t('user.list.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('user.list.balance'), prop: 'balance', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // 历史总充值、余额仅展示，不再参与查询
+            { label: t('user.list.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('user.list.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
             {
                 label: t('common.status'),
                 prop: 'status',

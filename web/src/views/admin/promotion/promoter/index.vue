@@ -27,6 +27,7 @@ import TableHeader from '@/components/table/header/index.vue'
 import { getDefaultOptButtons } from '@/components/table/index'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useConfig } from '@/stores/config'
 import { adminLayoutHeaderBarHeight } from '@/utils/layout'
 import { cloneDeep, debounce } from 'lodash-es'
@@ -50,30 +51,67 @@ const tableManager = useTableManager({
                 prop: 'name',
                 align: 'left',
                 width: 280,
-                operator: 'ILIKE',
+                operator: false,
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70 },
+            // ID 不再单设输入框，推广员的下拉即一个精确（eq）查询，故本列只展示不参与搜索
+            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70 },
+            // 公司 / 推广员 筛选专用隐藏列，严格级联：先选公司才能选推广员（绑定公司、推广员的账号由 hook 锁定）
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.promoter.companyId'),
+                prop: 'company_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/options',
+                    pk: 'id',
+                    field: 'name',
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.promoter.promoterName'),
+                prop: 'id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/options',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
             {
                 label: t('promotion.promoter.promotionCompanyName'),
                 prop: 'promotion_company.name',
                 align: 'center',
-                operator: 'ILIKE',
+                operator: false,
                 render: 'tags',
             },
-            { label: t('promotion.promoter.adminUsername'), prop: 'admin.username', align: 'center', operator: 'ILIKE', render: 'tags' },
-            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: 'BETWEEN', width: 80 },
+            { label: t('promotion.promoter.adminUsername'), prop: 'admin.username', align: 'center', operator: false, render: 'tags' },
+            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: false, width: 80 },
             { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80 },
             {
                 label: t('common.createdAt'),
                 prop: 'created_at',
                 align: 'center',
-                operator: 'BETWEEN',
+                operator: false,
                 render: 'datetime',
                 width: 160,
                 sortable: 'custom',
-                comSearchRender: 'datetime',
             },
             { label: t('common.operate'), align: 'center', width: 140, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
@@ -97,6 +135,10 @@ onMounted(() => {
     tableManager.initCtx()
     tableManager.getData()
 })
+
+// 公司 → 推广员 下拉级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 本页推广员的筛选字段即自身主键 id，故将 promoter 指向 id，绑定业务员的账号可直接锁定为自身
+const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'id' })
 
 // ========================== 以下为表格状态内存缓存功能 ==========================
 

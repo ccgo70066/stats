@@ -9,3 +9,4 @@ adminPassword: Login password
 adminPasswordHint: Leave blank to keep unchanged
 promotionCompanyName: promotionCompanyName
 promotionPromoterName: promotionPromoterName
+promoterName: Promoter

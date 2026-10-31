@@ -22,6 +22,7 @@ import TableHeader from '@/components/table/header/index.vue'
 import { getDefaultOptButtons } from '@/components/table/index'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { auth } from '@/utils/common'
 import { cloneDeep } from 'lodash-es'
 import { onMounted, useTemplateRef } from 'vue'
@@ -96,19 +97,77 @@ const tableManager = useTableManager({
     table: {
         column: [
             { type: 'selection', align: 'center', operator: false },
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
+            // 公司 → 业务员 → 渠道 筛选专用隐藏列，严格级联：未选上级时下级禁用，上级变化自动清空下级
+            // 渠道下拉绑定主键 id（eq），即一个精确查询，因此上方可见的 ID 列不再参与搜索
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.channel.companyId'),
+                prop: 'company_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/options',
+                    pk: 'id',
+                    field: 'name',
+                    // 绑定公司/业务员的账号锁定公司为本司：禁用不可改，锁定值由级联 hook 自动回填并在清空时还原
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.channel.promoterId'),
+                prop: 'promoter_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/options',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.channel.channel'),
+                prop: 'id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/options',
+                    pk: 'id',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
+                },
+            },
             {
                 label: t('promotion.channel.promotionCompanyName'),
                 prop: 'promotion_company.name',
                 align: 'center',
-                operator: 'ILIKE',
+                operator: false,
                 render: 'tags',
             },
             {
                 label: t('promotion.channel.promotionPromoterName'),
                 prop: 'promotion_promoter.name',
                 align: 'center',
-                operator: 'ILIKE',
+                operator: false,
                 render: 'tags',
             },
             {
@@ -141,25 +200,25 @@ const tableManager = useTableManager({
                 width: 290,
                 showOverflowTooltip: true,
             },
-            { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // 积分、余额、总收益、累计充值、累计人数、权重、创建时间仅展示，不再参与查询
+            { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.channel.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
 
-            { label: t('promotion.channel.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.channel.totalCount'), prop: 'total_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.channel.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.channel.totalCount'), prop: 'total_count', align: 'center', operator: false, sortable: 'custom' },
             // { label: t('promotion.channel.userId'), prop: 'user_id', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: 'BETWEEN', width: 80, sortable: 'custom' },
+            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: false, width: 80, sortable: 'custom' },
             { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
             {
                 label: t('common.createdAt'),
                 prop: 'created_at',
                 align: 'center',
-                operator: 'BETWEEN',
+                operator: false,
                 render: 'datetime',
                 width: 160,
                 sortable: 'custom',
-                comSearchRender: 'datetime',
             },
             { label: t('common.operate'), align: 'center', width: 260, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
@@ -184,6 +243,10 @@ onMounted(() => {
         tableManager.initDragSort()
     })
 })
+
+// 公司 → 业务员 → 渠道 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 本页渠道的筛选字段即自身主键 id，故将 channel 指向 id
+const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'promoter_id', channel: 'id' })
 </script>
 
 <style scoped lang="scss"></style>
