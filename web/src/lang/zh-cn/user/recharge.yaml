@@ -1,6 +1,6 @@
 userId: 用户ID
 amount: 充值金额
-parentNick: 上级用户
+parentUserId: 上级裂变用户
 promoterName: 业务员
 companyName: 公司
 channelName: 渠道

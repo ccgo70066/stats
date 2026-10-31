@@ -96,6 +96,9 @@ declare global {
         comSearchColAttr?: Partial<ColProps>
         // 公共搜索是否显示字段的 label
         comSearchShowLabel?: boolean
+        // 是否在公共搜索表单中隐藏此字段（true=隐藏），属性可 getter 定义以支持动态隐藏
+        // 隐藏仅移除 UI，字段已选值仍保留在查询条件中（如级联场景需保持下级收窄与后端口径一致）
+        comSearchHidden?: boolean
         // 公共搜索输入组件的扩展属性
         comSearchInputAttr?: AnyObj
         // 公共搜索渲染为远程下拉时，远程下拉组件的必要属性

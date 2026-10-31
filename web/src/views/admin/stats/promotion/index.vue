@@ -31,12 +31,16 @@ const tableManager = useTableManager({
                 label: t('stats.promotion.companyName'),
                 prop: 'promotion_channel.company_id',
                 operator: 'eq',
+                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.companyHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务员的账号锁定公司为本司：禁用不可改，锁定值由级联 hook 自动回填并在清空时还原
+                    // 绑定公司/业务员的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
                     get disabled() {
                         return cascade.companyDisabled.value
                     },
@@ -47,6 +51,10 @@ const tableManager = useTableManager({
                 label: t('stats.promotion.promoterName'),
                 prop: 'promotion_channel.promoter_id',
                 operator: 'eq',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.promoterHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/promoter/options',

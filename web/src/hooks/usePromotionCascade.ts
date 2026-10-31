@@ -11,9 +11,10 @@ import { computed, ref, watch } from 'vue'
  * - 上级选中项变化时，自动清空全部下级已选值，强制按新范围重新选择
  *
  * 绑定身份锁定（取 /admin/promotion/channel/identity，超管与未绑定账号返回 0 即不锁）：
- * - 绑定公司的账号：公司固定为所属公司，禁用且不可更改（清空后自动还原）
- * - 绑定业务员的账号：公司固定为所属公司，业务员同时固定为自身
+ * - 绑定公司的账号：公司固定为所属公司，隐藏公司筛选字段（值仍保留在查询条件中）
+ * - 绑定业务员的账号：公司固定为所属公司且隐藏，业务员同样固定为自身且隐藏
  *   （业务员固定为自身后，渠道仍随 pid 树覆盖其全部下级的渠道，与后端展开口径一致）
+ * - 隐藏通过列配置 comSearchHidden 移除表单项 UI，锁定值仍回填至 comSearch.form 以保持下级级联收窄与后端口径一致
  *
  * 下拉数据源为推广公司 / 业务员 / 渠道三个下拉选项接口（POST /options，只验登录不验权限节点，以免权限
  * 受限的公司 / 业务员账号一打开查询就 403），各自的可见范围已由后端数据权限收口，
@@ -112,6 +113,11 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     const promoterDisabled = computed(() => promoterLocked.value || companyId.value === '')
     const channelDisabled = computed(() => promoterId.value === '')
 
+    // 绑定身份时隐藏对应筛选字段（仅隐藏 UI，锁定值仍由上方 watch 保留在查询条件中）
+    // 公司账号隐藏公司；业务员账号隐藏公司和业务员
+    const companyHidden = companyLocked
+    const promoterHidden = promoterLocked
+
     // 上级选中项变化即清空下级已选值（单选未选中态为空串；仅在非空时赋值，避免无谓触发下级组件的重新拉取；
     // 被锁定的下级字段不参与清空，其值由还原 watch 保持恒定）
     watch(companyId, () => {
@@ -128,5 +134,7 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
         companyDisabled,
         promoterDisabled,
         channelDisabled,
+        companyHidden,
+        promoterHidden,
     }
 }

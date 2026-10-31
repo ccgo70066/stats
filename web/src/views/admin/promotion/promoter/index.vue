@@ -64,6 +64,10 @@ const tableManager = useTableManager({
                 label: t('promotion.promoter.companyId'),
                 prop: 'company_id',
                 operator: 'eq',
+                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.companyHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/company/options',
@@ -80,6 +84,10 @@ const tableManager = useTableManager({
                 label: t('promotion.promoter.promoterName'),
                 prop: 'id',
                 operator: 'eq',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.promoterHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/promoter/options',

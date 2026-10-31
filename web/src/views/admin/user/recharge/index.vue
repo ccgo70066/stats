@@ -34,7 +34,7 @@ const statusDict: Record<string, string> = {
 
 // 参与快速搜索的列：user_id、order_no（均为业务库 aa_payx_order 的真实列）
 // 其中 user_id 为整型列，后端仅在关键词为纯数字时按用户 ID 等值匹配
-// 渠道名 / 业务员名 / 上级昵称是服务层跨库补出的字段，SQL 无法下推，不参与快速搜索
+// 渠道名 / 业务员名是服务层跨库补出的字段，上级裂变用户 ID 由 JOIN aa_user 取 id，均 SQL 无法下推，不参与快速搜索
 const quickSearchPlaceholder = t('user.recharge.quickSearchTip')
 
 const tableManager = useTableManager({
@@ -74,12 +74,16 @@ const tableManager = useTableManager({
                 label: t('user.recharge.companyName'),
                 prop: 'company_id',
                 operator: 'eq',
+                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.companyHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务员的账号锁定公司为本司：禁用不可改，锁定值由级联 hook 自动回填并在清空时还原
+                    // 绑定公司/业务员的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
                     get disabled() {
                         return cascade.companyDisabled.value
                     },
@@ -90,6 +94,10 @@ const tableManager = useTableManager({
                 label: t('user.recharge.promoterName'),
                 prop: 'promoter_id',
                 operator: 'eq',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.promoterHidden.value
+                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/promoter/options',
@@ -130,12 +138,14 @@ const tableManager = useTableManager({
                 sortable: 'custom',
             },
             {
-                label: t('user.recharge.parentNick'),
-                prop: 'parent_nick',
+                label: t('user.recharge.parentUserId'),
+                prop: 'parent_user_id',
                 align: 'center',
                 operator: false,
                 sortable: false,
-                showOverflowTooltip: true,
+                width: 110,
+                // 无上级时后端返回 0，展示为空
+                formatter: (_row, _column, cellValue) => (cellValue ? cellValue : ''),
             },
             {
                 label: t('user.recharge.status'),

@@ -9,7 +9,7 @@
             >
                 <el-row>
                     <template v-for="(item, idx) in props.manager.table.column" :key="idx">
-                        <template v-if="item.operator !== false">
+                        <template v-if="item.operator !== false && !item.comSearchHidden">
                             <!-- 自定义渲染 component、slot -->
                             <el-col
                                 v-if="item.comSearchRender == 'customRender' || item.comSearchRender == 'slot'"

@@ -1,6 +1,6 @@
 userId: User ID
 amount: Amount
-parentNick: Parent user
+parentUserId: Parent fission user
 promoterName: Promoter
 companyName: Company
 channelName: Channel
