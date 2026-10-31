@@ -11,8 +11,8 @@ password: 登录密码
 passwordHint: 留空则不修改
 score: 积分
 level: 等级
-balance: 余额
-totalAmount: 总收益
+balance: 分成余额
+totalAmount: 总分成
 totalRecharge: 累计充值
 totalCount: 累计人数
 userId: 绑定用户
