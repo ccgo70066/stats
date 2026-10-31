@@ -382,7 +382,7 @@ func uniqPrimaryKey(pks []string) []string {
 // channelCodeLength 渠道编码长度：6 位大写字母 + 数字
 const channelCodeLength = 6
 
-// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录邮箱校验格式并判重
+// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录邮箱校验格式并判重；等级未提交时默认 1 级
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
 	if err != nil {
@@ -395,6 +395,12 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 		return err
 	}
 	tri.Model.Username = email
+
+	// 新增表单不携带等级，未提交时默认置 1 级（后续由充值结算、设置经验按门槛重算）
+	if tri.Model.Level == nil {
+		level := 1
+		tri.Model.Level = &level
+	}
 
 	return s.IService.Create(ctx, tri, opts)
 }
