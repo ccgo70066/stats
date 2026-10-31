@@ -19,20 +19,20 @@ import (
 	"gorm.io/gorm"
 )
 
-// PromotionPromoterHandler 推广员控制器
+// PromotionPromoterHandler 业务员控制器
 type PromotionPromoterHandler struct {
 	*handler.Handler[model.PromotionPromoter]
 	svc *svcPromotion.PromotionPromoterService
 }
 
-// NewPromotionPromoterHandler 创建推广员控制器实例
-// channelSvc 提供推广员数据权限口径：与渠道 / 用户列表同一集合（超管不受限，业务员沿 pid 树看自身与下级，
-// 公司账号看名下全部推广员，其余账号无可见数据）
+// NewPromotionPromoterHandler 创建业务员控制器实例
+// channelSvc 提供业务员数据权限口径：与渠道 / 用户列表同一集合（超管不受限，业务员沿 pid 树看自身与下级，
+// 公司账号看名下全部业务员，其余账号无可见数据）
 func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, channelSvc *svcPromotion.PromotionChannelService) *PromotionPromoterHandler {
 	h := &PromotionPromoterHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithAdapter(handler.Adapter{
-			// 筛选条件预处理：本页推广员的下拉绑定自身主键 id，选中部门节点（如推广1组）时沿 pid 树
+			// 筛选条件预处理：本页业务员的下拉绑定自身主键 id，选中部门节点（如推广1组）时沿 pid 树
 			// 展开为「自身与全部下级」，以保证列出该组及其名下业务员的明细
 			// 泛型 List 会在数据权限条件追加之前调用本钩子，权限集合（同样落在 id 字段）不会被重复下钻
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
@@ -69,7 +69,7 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, cha
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id", "children", "promotion_promoter", "promotion_company", "admin"},
 		}),
-		// 数据权限：按可见推广员集合（id）过滤，口径与渠道列表完全一致，
+		// 数据权限：按可见业务员集合（id）过滤，口径与渠道列表完全一致，
 		// 保证公司 / 用户等页面的业务员下拉只暴露当前账号权限范围内的选项
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
@@ -83,10 +83,10 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, cha
 func (h *PromotionPromoterHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
-	// 业务员下拉数据源：仅登录验权，供权限受限账号（公司 / 业务员）在筛选项与表单下拉中取业务员选项，可见范围仍由推广员数据权限收敛
+	// 业务员下拉数据源：仅登录验权，供权限受限账号（公司 / 业务员）在筛选项与表单下拉中取业务员选项，可见范围仍由业务员数据权限收敛
 	handler.RegisterDropdownRoute(h, group)
 
-	// 当前登录管理员绑定的推广公司：供前端新增推广员时锁定公司字段
+	// 当前登录管理员绑定的推广公司：供前端新增业务员时锁定公司字段
 	group.GET("/company", middleware.AdminAuth(), h.GetMyCompany)
 }
 
@@ -111,7 +111,7 @@ func (h *PromotionPromoterHandler) GetMyCompany(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"company_ids": ids}))
 }
 
-// GetDataLimitAdminIDs 解析当前登录管理员直接绑定的推广公司 ID 集合（仅用于新增推广员时锁定公司字段）：
+// GetDataLimitAdminIDs 解析当前登录管理员直接绑定的推广公司 ID 集合（仅用于新增业务员时锁定公司字段）：
 // 超管或未绑定公司的管理员返回 nil（前端不锁定）；查不到绑定记录时同样按不锁定处理而非报错。
 // 注：列表读路径的数据权限已改由渠道服务的 VisiblePromoterIDs 统一口径，不再经由本方法
 func (h *PromotionPromoterHandler) GetDataLimitAdminIDs(ctx context.Context, adminID uint) ([]uint, error) {

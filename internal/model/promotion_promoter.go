@@ -6,7 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// PromotionPromoter 推广专员
+// PromotionPromoter 业务员
 type PromotionPromoter struct {
 	ID                uint               `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
 	PID               int64              `gorm:"comment:上传;type:bigint;not null;default:0" json:"p_id"`
@@ -33,7 +33,7 @@ func (PromotionPromoter) TableName() string {
 	return "promotion_promoter"
 }
 
-// BuildPromoterTree 将扁平推广员数据按 PID 关系组装为 children 嵌套的树状结构，返回根节点列表
+// BuildPromoterTree 将扁平业务员数据按 PID 关系组装为 children 嵌套的树状结构，返回根节点列表
 // pid 为 0、父节点不存在或自引用的节点均视为根节点
 func BuildPromoterTree(list []PromotionPromoter) []*PromotionPromoter {
 	nodeMap := make(map[uint]*PromotionPromoter, len(list))

@@ -326,10 +326,10 @@ func (s *Service) VisibleChannelCodes(ctx context.Context, adminID uint) (codes 
 	return s.visibleChannelCodes(ctx, adminID)
 }
 
-// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己、公司看名下推广员」：
-// 超管返回 unrestricted=true 不受限；其余管理员以绑定的推广员记录（promotion_promoter.admin_id）为根，
+// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己、公司看名下业务员」：
+// 超管返回 unrestricted=true 不受限；其余管理员以绑定的业务员记录（promotion_promoter.admin_id）为根，
 // 沿 pid 树向下收集自身与全部下级（部门 → 业务员）所拥有渠道的编码；
-// 未绑定推广员但绑定了公司（promotion_company.admin_id）的账号，开放公司名下全部推广员对接渠道的用户；
+// 未绑定业务员但绑定了公司（promotion_company.admin_id）的账号，开放公司名下全部业务员对接渠道的用户；
 // 两类绑定都没有的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
 func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
 	super, err := permission.New().IsSuperAdmin(ctx, adminID)
@@ -346,7 +346,7 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 		return nil, false, err
 	}
 	if len(own) == 0 {
-		// 未绑定推广员的账号：绑定公司时开放公司推广员对接渠道下的用户，否则无可见数据
+		// 未绑定业务员的账号：绑定公司时开放公司业务员对接渠道下的用户，否则无可见数据
 		return s.companyChannelCodes(ctx, db, adminID)
 	}
 
@@ -368,7 +368,7 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 }
 
 // companyChannelCodes 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
-// 收集这些公司名下全部推广员（部门与业务员整棵树）对接渠道的编码，与渠道列表口径一致；
+// 收集这些公司名下全部业务员（部门与业务员整棵树）对接渠道的编码，与渠道列表口径一致；
 // 未绑定公司的账号返回空切片而非 nil，表示无任何可见数据而非不受限
 func (s *Service) companyChannelCodes(ctx context.Context, db *gorm.DB, adminID uint) (codes []string, unrestricted bool, err error) {
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
@@ -433,7 +433,7 @@ func (s *Service) assertUserVisible(ctx context.Context, adminID uint, userID ui
 	return &user, nil
 }
 
-// descendantIDs 从推广员全量列表中，自给定的根节点向下收集自身与全部下级节点 ID
+// descendantIDs 从业务员全量列表中，自给定的根节点向下收集自身与全部下级节点 ID
 // pid 指向自身或形成环路的节点将被跳过，避免异常数据导致死循环
 func descendantIDs(all []model.PromotionPromoter, roots []int64) []int64 {
 	childrenByPid := make(map[int64][]int64, len(all))

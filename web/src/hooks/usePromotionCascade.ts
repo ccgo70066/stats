@@ -15,7 +15,7 @@ import { computed, ref, watch } from 'vue'
  * - 绑定业务员的账号：公司固定为所属公司，业务员同时固定为自身
  *   （业务员固定为自身后，渠道仍随 pid 树覆盖其全部下级的渠道，与后端展开口径一致）
  *
- * 下拉数据源为推广公司 / 推广员 / 渠道三个下拉选项接口（POST /options，只验登录不验权限节点，以免权限
+ * 下拉数据源为推广公司 / 业务员 / 渠道三个下拉选项接口（POST /options，只验登录不验权限节点，以免权限
  * 受限的公司 / 业务员账号一打开查询就 403），各自的可见范围已由后端数据权限收口，
  * 级联条件（company_id / promoter_id）通过选项接口的通用 wheres 下发过滤（单选提交 eq 等值条件）。
  */
@@ -101,7 +101,7 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
         companyId.value !== '' ? [{ field: 'company_id', value: companyId.value, operator: 'eq' }] : []
     )
 
-    // 渠道下拉的附加过滤：按已选业务员收窄（严格联动下业务员必选，渠道归属其对接专员，公司范围天然成立；
+    // 渠道下拉的附加过滤：按已选业务员收窄（严格联动下业务员必选，渠道归属其业务员，公司范围天然成立；
     // 选中部门节点时后端沿 pid 树展开为自身与全部下级，eq 单值即可表达）
     const channelWheres = computed<ComSearchData[]>(() =>
         promoterId.value !== '' ? [{ field: 'promoter_id', value: promoterId.value, operator: 'eq' }] : []

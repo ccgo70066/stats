@@ -32,7 +32,7 @@ func (h *Handler[T]) applyDataLimitFilter(c *gin.Context, opts *service.Options)
 			Wheres: []service.Where{{Field: cfg.Field, Operator: "eq", Value: admin.ID}},
 		})
 	case DataLimitAuth:
-		// 优先使用自定义解析器（如推广员按公司 ID 限定），否则回退默认分组树推导
+		// 优先使用自定义解析器（如业务员按公司 ID 限定），否则回退默认分组树推导
 		resolve := cfg.AdminIDsFunc
 		if resolve == nil {
 			resolve = permission.New().GetDataLimitAdminIDs

@@ -55,9 +55,9 @@ const tableManager = useTableManager({
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            // ID 不再单设输入框，推广员的下拉即一个精确（eq）查询，故本列只展示不参与搜索
+            // ID 不再单设输入框，业务员的下拉即一个精确（eq）查询，故本列只展示不参与搜索
             { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70 },
-            // 公司 / 推广员 筛选专用隐藏列，严格级联：先选公司才能选推广员（绑定公司、推广员的账号由 hook 锁定）
+            // 公司 / 业务员 筛选专用隐藏列，严格级联：先选公司才能选业务员（绑定公司、业务员的账号由 hook 锁定）
             {
                 show: false,
                 columnDisplayControl: false,
@@ -136,8 +136,8 @@ onMounted(() => {
     tableManager.getData()
 })
 
-// 公司 → 推广员 下拉级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
-// 本页推广员的筛选字段即自身主键 id，故将 promoter 指向 id，绑定业务员的账号可直接锁定为自身
+// 公司 → 业务员 下拉级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 本页业务员的筛选字段即自身主键 id，故将 promoter 指向 id，绑定业务员的账号可直接锁定为自身
 const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'id' })
 
 // ========================== 以下为表格状态内存缓存功能 ==========================

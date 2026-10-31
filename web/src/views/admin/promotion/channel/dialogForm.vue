@@ -204,7 +204,7 @@ const lockedCompanyId = ref(0)
 const lockedPromoterId = ref(0)
 const identityLoaded = ref(false)
 
-// 绑定状态确认中（确认前不渲染公司与对接专员字段，避免锁定账号闪现可编辑字段后又收起）
+// 绑定状态确认中（确认前不渲染公司与业务员字段，避免锁定账号闪现可编辑字段后又收起）
 const identityChecking = ref(false)
 
 // 新增态渠道编码由后端生成并回显（编码全程不可修改：新增自动生成、编辑时后端丢弃提交值）
@@ -224,7 +224,7 @@ const fillGeneratedCode = async () => {
     }
 }
 
-// 公司已绑定 → 隐藏公司字段；对接专员已绑定 → 隐藏公司和对接专员字段（公司取专员所属公司）
+// 公司已绑定 → 隐藏公司字段；业务员已绑定 → 隐藏公司和业务员字段（公司取业务员所属公司）
 const companyLocked = computed(() => lockedCompanyId.value > 0)
 const promoterLocked = computed(() => lockedPromoterId.value > 0)
 
@@ -249,7 +249,7 @@ const applyMyIdentity = async (preset: boolean) => {
         lockedPromoterId.value = res.data.data.promoter_id ?? 0
         identityLoaded.value = true
     } catch {
-        // 未绑定公司/专员或查询失败：不锁定字段
+        // 未绑定公司/业务员或查询失败：不锁定字段
     } finally {
         // 先预填再结束确认态，保证字段渲染时已携带绑定值
         applyLocked(preset)
@@ -262,10 +262,10 @@ const identityPending = computed(() => identityChecking.value && ['create', 'upd
 const companyFieldVisible = computed(() => !companyLocked.value && !identityPending.value)
 const promoterFieldVisible = computed(() => !promoterLocked.value && !identityPending.value)
 
-// 对接专员可用的公司范围：公司字段被锁定时以绑定公司兜底（避免编辑历史 company_id 为 0 的渠道时无法选择专员）
+// 业务员可用的公司范围：公司字段被锁定时以绑定公司兜底（避免编辑历史 company_id 为 0 的渠道时无法选择业务员）
 const promoterCompanyId = computed(() => formItems.value.company_id || (companyLocked.value ? lockedCompanyId.value : 0))
 
-// 对接专员与公司已联动：仅可选已选公司名下的专员（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
+// 业务员与公司已联动：仅可选已选公司名下的业务员（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
 const promoterWheres = computed<ComSearchData[]>(() => [
     {
         field: 'company_id',
@@ -274,7 +274,7 @@ const promoterWheres = computed<ComSearchData[]>(() => [
     },
 ])
 
-// 用户主动切换/清空公司时清空已选对接专员（编辑回填不走 change 事件，不影响回显）
+// 用户主动切换/清空公司时清空已选业务员（编辑回填不走 change 事件，不影响回显）
 const onCompanyChange = () => {
     formItems.value.promoter_id = 0
 }

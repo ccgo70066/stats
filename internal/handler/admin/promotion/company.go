@@ -16,7 +16,7 @@ type PromotionCompanyHandler struct {
 }
 
 // NewPromotionCompanyHandler 创建推广公司控制器实例
-// channelSvc 提供公司数据权限口径：可见范围沿绑定公司与可见推广员推导，与渠道 / 用户列表保持一致
+// channelSvc 提供公司数据权限口径：可见范围沿绑定公司与可见业务员推导，与渠道 / 用户列表保持一致
 func NewPromotionCompanyHandler(svc *svcPromotion.PromotionCompanyService, channelSvc *svcPromotion.PromotionChannelService) *PromotionCompanyHandler {
 	h := &PromotionCompanyHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,

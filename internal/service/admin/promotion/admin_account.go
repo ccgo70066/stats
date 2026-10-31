@@ -12,11 +12,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、推广员创建账号及改密均需满足
+// minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、业务员创建账号及改密均需满足
 const minAdminAccountFieldLen = 6
 
 // createAdminAccount 在事务 tx 内创建一个管理员登录账号，并回填指定角色组 groupID（0 表示不分配）
-// username 为前端输入的登录账号名，nickname 为展示昵称（取公司名/推广员名），
+// username 为前端输入的登录账号名，nickname 为展示昵称（取公司名/业务员名），
 // password 为明文（内部 bcrypt 加密），返回新账号主键 ID
 // 与推广记录共用同一事务，保证账号与记录的创建原子一致
 func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, password string, groupID uint) (uint, error) {
@@ -113,7 +113,7 @@ func setAdminPassword(ctx context.Context, db *gorm.DB, adminID uint, password s
 	return nil
 }
 
-// setAdminNickname 更新指定 admin 账号的昵称（用于推广公司/推广员改名时同步绑定账号的展示昵称）
+// setAdminNickname 更新指定 admin 账号的昵称（用于推广公司/业务员改名时同步绑定账号的展示昵称）
 // adminID 为 0 或 nickname 为空时不执行任何操作（未改名或未绑定账号时保持原状）
 func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname string) error {
 	if adminID == 0 || nickname == "" {

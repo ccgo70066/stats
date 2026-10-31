@@ -11,7 +11,7 @@ type PromotionChannel struct {
 	ID                uint               `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
 	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0" json:"company_id" binding:"required"`
 	PromotionCompany  *PromotionCompany  `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
-	PromoterID        int64              `gorm:"comment:对接专员;type:bigint;not null;default:0" json:"promoter_id" binding:"required"`
+	PromoterID        int64              `gorm:"comment:业务员;type:bigint;not null;default:0" json:"promoter_id" binding:"required"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PromoterID;references:ID" json:"promotion_promoter,omitempty"`
 	Name              string             `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
 	Code              *string            `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code"`                                 // 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改

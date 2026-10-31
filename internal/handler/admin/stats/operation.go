@@ -20,8 +20,8 @@ type StatsOperationHandler struct {
 }
 
 // NewStatsOperationHandler 创建运营统计控制器实例
-// channelSvc 提供渠道数据权限口径：统计表只存 channel_id，可见范围需沿所属渠道的对接专员判定，
-// 与渠道列表保持完全一致（超管不受限，推广员看自身与下级，其余账号零可见）
+// channelSvc 提供渠道数据权限口径：统计表只存 channel_id，可见范围需沿所属渠道的业务员判定，
+// 与渠道列表保持完全一致（超管不受限，业务员看自身与下级，其余账号零可见）
 func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *svcPromotion.PromotionChannelService) *StatsOperationHandler {
 	h := &StatsOperationHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,

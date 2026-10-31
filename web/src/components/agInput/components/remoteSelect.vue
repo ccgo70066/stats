@@ -75,7 +75,7 @@ interface Props extends /* @vue-ignore */ ElSelectProps {
     remoteUrl: string
     remoteParams?: AnyObj
     remoteSearchFields?: string[]
-    // 外部附加的过滤条件，与关键词搜索条件 AND 叠加，用于级联场景（如仅显示指定公司名下的专员）
+    // 外部附加的过滤条件，与关键词搜索条件 AND 叠加，用于级联场景（如仅显示指定公司名下的业务员）
     remoteWheres?: ComSearchData[]
     modelValue: ValueTypes | null
     pagination?: boolean | PaginationProps

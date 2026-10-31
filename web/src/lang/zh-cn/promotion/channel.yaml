@@ -1,5 +1,5 @@
 companyId: 公司
-promoterId: 对接专员
+promoterId: 业务员
 channel: 渠道
 promoterDisabledTip: 请先选择公司
 name: 渠道名称
@@ -19,7 +19,7 @@ totalCount: 累计人数
 userId: 绑定用户
 remark: 备注
 promotionCompanyName: 公司名称
-promotionPromoterName: 专员名称
+promotionPromoterName: 业务员名称
 setScore: 设置积分
 setScoreTip: 经验将被设为所选等级的充值门槛，等级也会按门槛自动重算
 setLevel: 目标等级

@@ -11,7 +11,7 @@ export type ChannelLogType = 'balance_log' | 'score_log'
 
 /**
  * 获取当前登录管理员绑定的推广公司 ID 列表
- * 新增推广员时用于将公司字段锁定为绑定公司（超管或未绑定时为空列表）
+ * 新增业务员时用于将公司字段锁定为绑定公司（超管或未绑定时为空列表）
  */
 export function getMyPromoterCompany() {
     return request<{ company_ids: number[] }>({
@@ -21,9 +21,9 @@ export function getMyPromoterCompany() {
 }
 
 /**
- * 获取当前登录管理员绑定的推广公司与对接专员 ID
- * 新增/编辑渠道时用于锁定对应字段：公司用户隐藏公司字段，推广员用户隐藏公司和对接专员字段
- * @returns company_id=绑定公司 ID，promoter_id=绑定对接专员 ID；超管或未绑定推广体系时均为 0
+ * 获取当前登录管理员绑定的推广公司与业务员 ID
+ * 新增/编辑渠道时用于锁定对应字段：公司用户隐藏公司字段，业务员用户隐藏公司和业务员字段
+ * @returns company_id=绑定公司 ID，promoter_id=绑定业务员 ID；超管或未绑定推广体系时均为 0
  */
 export function getMyChannelIdentity() {
     return request<{ company_id: number; promoter_id: number }>({

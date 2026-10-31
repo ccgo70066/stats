@@ -14,7 +14,7 @@ import (
 )
 
 // 本文件提供「业务员筛选展开为自身与全部下级」的共用口径：
-// 推广员树以 promotion_promoter.pid 表达上下级（部门 → 业务员），
+// 业务员树以 promotion_promoter.pid 表达上下级（部门 → 业务员），
 // 渠道挂在叶子业务员名下，因此按业务员（含部门节点）筛选时须先沿树下钻展开 ID 集合，
 // 选中部门才能命中其名下全部业务员的渠道 / 明细，口径与数据权限（visiblePromoterIDs）完全一致
 
@@ -51,7 +51,7 @@ func ExpandPromoterWheres(ctx context.Context, field string, groups []service.Wh
 	return out, nil
 }
 
-// promoterExpander 单次请求内的业务员子树展开器：多条业务员筛选条件共用一份推广员全量列表
+// promoterExpander 单次请求内的业务员子树展开器：多条业务员筛选条件共用一份业务员全量列表
 type promoterExpander struct {
 	all    []model.PromotionPromoter
 	loaded bool

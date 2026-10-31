@@ -67,8 +67,8 @@ func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *Prom
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id", "link_url", "promotion_company", "promotion_promoter"},
 		}),
-		// 数据权限（口径对齐用户列表）：超管看全部，推广员沿 promotion_promoter.pid 树看自身与下级，
-		// 公司账号看公司名下全部推广员对接的渠道，未绑定推广体系的账号无可见数据；写操作额外校验目标行归属
+		// 数据权限（口径对齐用户列表）：超管看全部，业务员沿 promotion_promoter.pid 树看自身与下级，
+		// 公司账号看公司名下全部业务员对接的渠道，未绑定推广体系的账号无可见数据；写操作额外校验目标行归属
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
 			Field:        "promoter_id",
@@ -93,7 +93,7 @@ func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 	group.POST("/balance_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.BalanceLogs)
 	group.POST("/score_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.ScoreLogs)
 
-	// 当前登录管理员绑定的推广公司与对接专员：供前端新增/编辑渠道时锁定对应字段
+	// 当前登录管理员绑定的推广公司与业务员：供前端新增/编辑渠道时锁定对应字段
 	group.GET("/identity", middleware.AdminAuth(), h.GetMyIdentity)
 
 	// 生成一个唯一渠道编码：供前端点击新增时自动展示（提交时后端仍会判重兜底）
@@ -158,8 +158,8 @@ func respondChannelLogs(c *gin.Context, list any, total int64) {
 	}))
 }
 
-// GetMyIdentity 返回当前登录管理员绑定的公司与对接专员 ID
-// 超管或未绑定推广体系的管理员返回全 0，前端据此不锁定公司、对接专员字段
+// GetMyIdentity 返回当前登录管理员绑定的公司与业务员 ID
+// 超管或未绑定推广体系的管理员返回全 0，前端据此不锁定公司、业务员字段
 func (h *PromotionChannelHandler) GetMyIdentity(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {

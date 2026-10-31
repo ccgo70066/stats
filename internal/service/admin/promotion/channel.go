@@ -105,8 +105,8 @@ type ChannelIdentity struct {
 	PromoterID int64 `json:"promoter_id"`
 }
 
-// MyIdentity 解析当前登录管理员绑定的推广公司与对接专员:
-// 超管不受绑定限制；绑定推广员时对接专员为自身、公司取该推广员所属公司；
+// MyIdentity 解析当前登录管理员绑定的推广公司与业务员:
+// 超管不受绑定限制；绑定业务员账号时，业务员为自身、公司取该业务员所属公司；
 // 仅绑定公司时只锁定公司。查不到绑定记录（ErrRecordNotFound）视为未绑定而非错误
 func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) (*ChannelIdentity, error) {
 	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
@@ -133,9 +133,9 @@ func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) 
 	return &ChannelIdentity{CompanyID: int64(company.ID)}, nil
 }
 
-// VisiblePromoterIDs 渠道数据权限的可见对接专员范围，供控制器以 promoter_id IN 过滤（口径对齐用户列表）:
-// 超管返回 nil 表示不受限、可见全部渠道；绑定推广员时返回其沿 pid 树的自身与全部下级（部门 → 业务员）；
-// 仅绑定公司时返回该公司名下全部推广员（即公司推广员对接的所有渠道）；其余账号返回空切片，表示无任何可见数据而非不受限
+// VisiblePromoterIDs 渠道数据权限的可见业务员范围，供控制器以 promoter_id IN 过滤（口径对齐用户列表）:
+// 超管返回 nil 表示不受限、可见全部渠道；绑定业务员时返回其沿 pid 树的自身与全部下级（部门 → 业务员）；
+// 仅绑定公司时返回该公司名下全部业务员（即公司业务员对接的所有渠道）；其余账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) VisiblePromoterIDs(ctx context.Context, adminID uint) ([]uint, error) {
 	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 	if err != nil {
@@ -178,7 +178,7 @@ func (s *PromotionChannelService) AssertChannelsVisible(ctx context.Context, adm
 	return nil
 }
 
-// visiblePromoterIDs 解析当前管理员可见的推广员 ID 集合，unrestricted 为 true 时表示不受限
+// visiblePromoterIDs 解析当前管理员可见的业务员 ID 集合，unrestricted 为 true 时表示不受限
 func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminID uint) (ids []uint, unrestricted bool, err error) {
 	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
 		return nil, false, err
@@ -192,7 +192,7 @@ func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminI
 		return nil, false, err
 	}
 	if len(own) == 0 {
-		// 未绑定推广员的账号：绑定公司时开放公司名下全部推广员对接的渠道，其余不开放渠道数据
+		// 未绑定业务员的账号：绑定公司时开放公司名下全部业务员对接的渠道，其余不开放渠道数据
 		return s.companyPromoterIDs(ctx, db, adminID)
 	}
 
@@ -209,7 +209,7 @@ func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminI
 }
 
 // companyPromoterIDs 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
-// 返回这些公司名下全部推广员 ID（渠道按 promoter_id IN 过滤，即公司推广员对接的全部渠道）；
+// 返回这些公司名下全部业务员 ID（渠道按 promoter_id IN 过滤，即公司业务员对接的全部渠道）；
 // 未绑定公司的账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) companyPromoterIDs(ctx context.Context, db *gorm.DB, adminID uint) (ids []uint, unrestricted bool, err error) {
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
@@ -237,8 +237,8 @@ func (s *PromotionChannelService) companyPromoterIDs(ctx context.Context, db *go
 }
 
 // VisibleCompanyIDs 公司数据权限的可见推广公司 ID 集合，供控制器以 id IN 过滤（口径对齐渠道列表）:
-// 超管返回 nil 表示不受限；公司账号返回其绑定的公司（即使名下暂无推广员也可见本公司）；
-// 业务员账号返回可见推广员（自身沿 pid 树的自身与下级）所属的公司（去重）；
+// 超管返回 nil 表示不受限；公司账号返回其绑定的公司（即使名下暂无业务员也可见本公司）；
+// 业务员账号返回可见业务员（自身沿 pid 树的自身与下级）所属的公司（去重）；
 // 两类绑定都没有的账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID uint) ([]uint, error) {
 	db := s.repo.DB().WithContext(ctx)
@@ -253,7 +253,7 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 		ids = append(ids, id)
 	}
 
-	// 直接绑定的公司：与是否名下有推广员无关，保证公司账号始终可见自身公司
+	// 直接绑定的公司：与是否名下有业务员无关，保证公司账号始终可见自身公司
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
 		return nil, err
@@ -262,7 +262,7 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 		add(c.ID)
 	}
 
-	// 沿推广员身份推导的公司：复用渠道口径的可见推广员集合（超管在此直接短路）
+	// 沿业务员身份推导的公司：复用渠道口径的可见业务员集合（超管在此直接短路）
 	promoterIDs, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 	if err != nil {
 		return nil, err
@@ -284,7 +284,7 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 	return ids, nil
 }
 
-// descendantIDs 自给定的根节点向下收集自身与全部下级推广员 ID（沿 promotion_promoter.pid）
+// descendantIDs 自给定的根节点向下收集自身与全部下级业务员 ID（沿 promotion_promoter.pid）
 // pid 指向自身或形成环路的节点会被跳过，避免异常数据导致死循环
 func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {
 	childrenByPid := make(map[int64][]int64, len(all))
@@ -535,7 +535,7 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 			return err
 		}
 
-		// 数据权限: 仅能调整可见对接专员（自身及下级）名下的渠道，锁行后再判避免与并发改派错位
+		// 数据权限: 仅能调整可见业务员（自身及下级）名下的渠道，锁行后再判避免与并发改派错位
 		ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 		if err != nil {
 			return err
