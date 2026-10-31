@@ -168,7 +168,8 @@ func adaptIDFilter(field, op string, value any) (repoUser.Filter, bool) {
 }
 
 // CodesByPromotionFilter 解析渠道类筛选值为渠道编码集合
-// channel_id 取所选渠道自身；promoter_id 取该业务员自有渠道；company_id 取该公司名下全部业务员的渠道
+// channel_id 取所选渠道自身；promoter_id 取该业务员及其全部下级（沿 pid 树，选中部门即命中下级业务员）的渠道；
+// company_id 取该公司名下全部业务员的渠道
 func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, value any) ([]string, error) {
 	ids := toIDs(value)
 	if len(ids) == 0 {
@@ -177,7 +178,8 @@ func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, valu
 
 	db := database.DB().WithContext(ctx)
 	promoterIDs := ids
-	if field == FieldCompanyID {
+	switch field {
+	case FieldCompanyID:
 		promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", ids).Find(ctx)
 		if err != nil {
 			return nil, err
@@ -186,6 +188,14 @@ func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, valu
 		for _, p := range promoters {
 			promoterIDs = append(promoterIDs, int64(p.ID))
 		}
+	case FieldPromoterID:
+		// 业务员条件展开为「自身与全部下级」：渠道挂在叶子业务员名下，选中部门节点才能命中其下级业务员的渠道，
+		// 与渠道下拉及数据权限（沿 pid 树）口径一致
+		all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
+		if err != nil {
+			return nil, err
+		}
+		promoterIDs = descendantIDs(all, ids)
 	}
 
 	q := gorm.G[model.PromotionChannel](db)

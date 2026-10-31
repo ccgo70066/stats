@@ -11,4 +11,6 @@ yesterdayCount: yesterday_count
 monthCount: month_count
 lastMonthCount: last_month_count
 promotionChannelName: promotionChannelName
+promoterName: promoter
+companyName: company
 summary: Total

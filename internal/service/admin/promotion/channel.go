@@ -236,6 +236,54 @@ func (s *PromotionChannelService) companyPromoterIDs(ctx context.Context, db *go
 	return ids, false, nil
 }
 
+// VisibleCompanyIDs 公司数据权限的可见推广公司 ID 集合，供控制器以 id IN 过滤（口径对齐渠道列表）:
+// 超管返回 nil 表示不受限；公司账号返回其绑定的公司（即使名下暂无推广员也可见本公司）；
+// 业务员账号返回可见推广员（自身沿 pid 树的自身与下级）所属的公司（去重）；
+// 两类绑定都没有的账号返回空切片，表示无任何可见数据而非不受限
+func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID uint) ([]uint, error) {
+	db := s.repo.DB().WithContext(ctx)
+
+	ids := make([]uint, 0)
+	seen := make(map[uint]struct{})
+	add := func(id uint) {
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+
+	// 直接绑定的公司：与是否名下有推广员无关，保证公司账号始终可见自身公司
+	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range companies {
+		add(c.ID)
+	}
+
+	// 沿推广员身份推导的公司：复用渠道口径的可见推广员集合（超管在此直接短路）
+	promoterIDs, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	if unrestricted {
+		return nil, nil
+	}
+	if len(promoterIDs) > 0 {
+		promoters, err := gorm.G[model.PromotionPromoter](db).Where("id IN ?", promoterIDs).Find(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range promoters {
+			if p.CompanyID > 0 {
+				add(uint(p.CompanyID))
+			}
+		}
+	}
+	return ids, nil
+}
+
 // descendantIDs 自给定的根节点向下收集自身与全部下级推广员 ID（沿 promotion_promoter.pid）
 // pid 指向自身或形成环路的节点会被跳过，避免异常数据导致死循环
 func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {

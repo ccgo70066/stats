@@ -2,6 +2,7 @@ package promotion
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
@@ -25,7 +26,9 @@ type PromotionPromoterHandler struct {
 }
 
 // NewPromotionPromoterHandler 创建推广员控制器实例
-func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService) *PromotionPromoterHandler {
+// channelSvc 提供推广员数据权限口径：与渠道 / 用户列表同一集合（超管不受限，业务员沿 pid 树看自身与下级，
+// 公司账号看名下全部推广员，其余账号无可见数据）
+func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService, channelSvc *svcPromotion.PromotionChannelService) *PromotionPromoterHandler {
 	h := &PromotionPromoterHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithAdapter(handler.Adapter{
@@ -60,11 +63,12 @@ func NewPromotionPromoterHandler(svc *svcPromotion.PromotionPromoterService) *Pr
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id", "children", "promotion_promoter", "promotion_company", "admin"},
 		}),
-		// 数据权限：自定义 auth 范围，仅可见当前登录用户所属公司（company_id）下的推广员
+		// 数据权限：按可见推广员集合（id）过滤，口径与渠道列表完全一致，
+		// 保证公司 / 用户等页面的业务员下拉只暴露当前账号权限范围内的选项
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
-			Field:        "company_id",
-			AdminIDsFunc: h.GetDataLimitAdminIDs,
+			Field:        "id",
+			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
 		}))
 	return h
 }
@@ -98,10 +102,9 @@ func (h *PromotionPromoterHandler) GetMyCompany(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"company_ids": ids}))
 }
 
-// GetDataLimitAdminIDs 自定义数据权限可见范围：
-// 超管返回 nil（不受限，可见全部）；否则通过当前登录管理员找到其对应推广员记录，
-// 返回这些记录所属的公司 ID 集合，供 auth 模式按 company_id 过滤（即只能看到本公司数据）。
-// 未匹配到任何公司时返回空切片（而非 nil），表示无任何可见数据而非不限制。
+// GetDataLimitAdminIDs 解析当前登录管理员直接绑定的推广公司 ID 集合（仅用于新增推广员时锁定公司字段）：
+// 超管或未绑定公司的管理员返回 nil（前端不锁定）；查不到绑定记录时同样按不锁定处理而非报错。
+// 注：列表读路径的数据权限已改由渠道服务的 VisiblePromoterIDs 统一口径，不再经由本方法
 func (h *PromotionPromoterHandler) GetDataLimitAdminIDs(ctx context.Context, adminID uint) ([]uint, error) {
 	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
 		return nil, err
@@ -110,6 +113,9 @@ func (h *PromotionPromoterHandler) GetDataLimitAdminIDs(ctx context.Context, adm
 	}
 	company, err := gorm.G[model.PromotionCompany](database.DB()).Where("admin_id = ?", adminID).First(ctx)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return []uint{}, nil
+		}
 		return nil, err
 	}
 	return []uint{company.ID}, nil

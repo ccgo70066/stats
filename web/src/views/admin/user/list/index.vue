@@ -19,6 +19,7 @@ import { banUser } from '@/api/admin/user'
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
 import { auth } from '@/utils/common'
 import { cloneDeep } from 'lodash-es'
@@ -181,46 +182,55 @@ const tableManager = useTableManager({
                 sortable: false,
                 showOverflowTooltip: true,
             },
-            // 渠道字段 - 筛选专用
-            {
-                show: false,
-                label: t('user.list.channelName'),
-                prop: 'channel_id',
-                operator: 'IN',
-                comSearchRender: 'remoteSelect',
-                comSearchRemote: {
-                    remoteURL: '/admin/promotion/channel/list',
-                    pk: 'id',
-                    field: 'name',
-                    multiple: true,
-                },
-            },
-            // 业务员字段 - 筛选专用
-            {
-                show: false,
-                label: t('user.list.promoterName'),
-                prop: 'promoter_id',
-                operator: 'IN',
-                comSearchRender: 'remoteSelect',
-                comSearchRemote: {
-                    remoteURL: '/admin/promotion/promoter/list',
-                    pk: 'id',
-                    field: 'name',
-                    multiple: true,
-                },
-            },
-            // 公司字段 - 筛选专用（后端解析为该公司名下全部业务员的渠道）
+            // 公司 / 业务员 / 渠道字段 - 筛选专用（严格级联：先选公司才能选业务员，选了业务员才能选渠道）
+            // 后端将这三个伪字段解析为渠道编码集合，并与数据权限白名单取交集（公司解析为名下全部业务员的渠道）
             {
                 show: false,
                 label: t('user.list.companyName'),
                 prop: 'company_id',
-                operator: 'IN',
+                operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/company/list',
                     pk: 'id',
                     field: 'name',
-                    multiple: true,
+                },
+            },
+            {
+                show: false,
+                label: t('user.list.promoterName'),
+                prop: 'promoter_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/list',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                label: t('user.list.channelName'),
+                prop: 'channel_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/list',
+                    pk: 'id',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
                 },
             },
             { label: t('user.list.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
@@ -264,6 +274,9 @@ const tableManager = useTableManager({
         dblClickNotEditColumn: ['all'],
     },
 })
+
+// 公司 → 业务员 → 渠道 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+const cascade = usePromotionCascade(tableManager)
 
 onMounted(() => {
     tableManager.table.ref = tableRef.value

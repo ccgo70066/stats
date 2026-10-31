@@ -2,6 +2,7 @@ userId: User ID
 amount: Amount
 parentNick: Parent user
 promoterName: Promoter
+companyName: Company
 channelName: Channel
 status: Status
 createdTime: Recharge time

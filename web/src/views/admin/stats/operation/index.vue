@@ -13,6 +13,7 @@
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
 import { useI18n } from 'vue-i18n'
 
@@ -24,32 +25,55 @@ const tableManager = useTableManager({
         // 合计行无单一主键，日期分组键行行唯一，用日期作为行键
         pk: 'date',
         column: [
-            // 渠道 / 业务员仅作公共搜索条件（筛选专用隐藏列，远程下拉选择）：
-            // 后端按条件过滤明细后再按日合计，选定渠道时仅合计该渠道，选定业务员时合计其名下全部渠道
+            // 公司 / 业务员 / 渠道仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务员再选渠道）：
+            // 后端按条件过滤明细后再按日合计，经关联字段 promotion_channel.* 下发子查询，与数据权限口径天然取交集
             {
                 show: false,
-                label: t('stats.operation.promotionChannelName'),
-                prop: 'promotion_channel.id',
-                operator: 'IN',
+                label: t('stats.operation.companyName'),
+                prop: 'promotion_channel.company_id',
+                operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/channel/list',
+                    remoteURL: '/admin/promotion/company/list',
                     pk: 'id',
                     field: 'name',
-                    multiple: true,
                 },
             },
             {
                 show: false,
                 label: t('stats.operation.promoterName'),
                 prop: 'promotion_channel.promoter_id',
-                operator: 'IN',
+                operator: 'eq',
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/promoter/list',
                     pk: 'id',
                     field: 'name',
-                    multiple: true,
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                label: t('stats.operation.promotionChannelName'),
+                prop: 'promotion_channel.id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/list',
+                    pk: 'id',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
                 },
             },
             {
@@ -76,6 +100,13 @@ const tableManager = useTableManager({
         // 只读合计数据，不提供增删改，禁用双击编辑
         dblClickNotEditColumn: ['all'],
     },
+})
+
+// 公司 → 业务员 → 渠道 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+const cascade = usePromotionCascade(tableManager, {
+    company: 'promotion_channel.company_id',
+    promoter: 'promotion_channel.promoter_id',
+    channel: 'promotion_channel.id',
 })
 
 tableManager.initCtx()

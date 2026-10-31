@@ -99,6 +99,7 @@ declare global {
         // 公共搜索输入组件的扩展属性
         comSearchInputAttr?: AnyObj
         // 公共搜索渲染为远程下拉时，远程下拉组件的必要属性
+        // 属性可以 getter 形式定义以在每次渲染时取动态值（如配合 usePromotionCascade 实现级联过滤与禁用）
         comSearchRemote?: {
             pk?: string
             field?: string
@@ -108,6 +109,10 @@ declare global {
             remoteURL: string
             remoteParams?: AnyObj
             remoteSearchFields?: string[]
+            // 附加过滤条件（级联场景按上级选中值收窄选项）
+            remoteWheres?: ComSearchData[]
+            // 禁用下拉（级联场景未选上级时禁用下级）
+            disabled?: boolean
         }
     }
 

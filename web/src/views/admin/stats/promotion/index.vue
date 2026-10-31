@@ -13,6 +13,7 @@
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
 import { useI18n } from 'vue-i18n'
 
@@ -22,17 +23,61 @@ const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/promotion/'),
     table: {
         column: [
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            // 公司 / 业务员 / 渠道仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务员再选渠道）：
+            // 经关联字段 promotion_channel.* 下发子查询，与数据权限口径天然取交集；
+            // 原先的渠道 ID 文本框与渠道名模糊框由下拉取代，两列仅保留展示
             {
-                label: t('stats.promotion.channelId'),
-                prop: 'channel_id',
-                align: 'center',
-                operator: 'ILIKE',
-                render: 'tags',
-                width: 100,
-                comSearchRender: 'string',
+                show: false,
+                label: t('stats.promotion.companyName'),
+                prop: 'promotion_channel.company_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/list',
+                    pk: 'id',
+                    field: 'name',
+                },
             },
-            { label: t('stats.promotion.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: 'ILIKE', render: 'tags' },
+            {
+                show: false,
+                label: t('stats.promotion.promoterName'),
+                prop: 'promotion_channel.promoter_id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/list',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                label: t('stats.promotion.promotionChannelName'),
+                prop: 'promotion_channel.id',
+                operator: 'eq',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/list',
+                    pk: 'id',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
+                },
+            },
+            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            { label: t('stats.promotion.channelId'), prop: 'channel_id', align: 'center', operator: false, render: 'tags', width: 100 },
+            { label: t('stats.promotion.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: false, render: 'tags' },
             {
                 label: t('stats.promotion.date'),
                 prop: 'date',
@@ -60,6 +105,13 @@ const tableManager = useTableManager({
             order: 'desc',
         },
     },
+})
+
+// 公司 → 业务员 → 渠道 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+const cascade = usePromotionCascade(tableManager, {
+    company: 'promotion_channel.company_id',
+    promoter: 'promotion_channel.promoter_id',
+    channel: 'promotion_channel.id',
 })
 
 tableManager.initCtx()

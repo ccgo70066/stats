@@ -15,7 +15,9 @@ func init() {
 
 		repo := repoPromotion.NewPromotionPromoterRepository()
 		svc := svcPromotion.NewPromotionPromoterService(repo)
-		h := handlerPromotion.NewPromotionPromoterHandler(svc)
+		// 渠道服务提供与渠道列表一致的推广员数据权限口径
+		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
+		h := handlerPromotion.NewPromotionPromoterHandler(svc, channelSvc)
 
 		h.RegisterRoutes(subGroup)
 	})

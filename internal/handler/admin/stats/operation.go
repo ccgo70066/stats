@@ -41,13 +41,22 @@ func (h *StatsOperationHandler) List(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
 	opts := h.BuildSerOpts(c, "List", req.Request)
+
+	// 业务员条件展开为「自身与全部下级」：选中部门节点（如官方推广业务部）时命中其下级业务员的明细，与渠道下拉口径一致
+	// 展开须在权限条件追加之前：权限集合按账号绑定直取（公司账号非子树闭包），不可再下钻扩大可见范围
+	var err error
+	if opts.Wheres, err = svcPromotion.ExpandPromoterWheres(ctx, "promotion_channel.promoter_id", opts.Wheres); err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
 	if err := h.ApplyDataLimitFilter(c, &opts); err != nil {
 		httpx.Fail(c, httpx.WithMessage("数据权限校验失败: "+err.Error()))
 		return
 	}
 
-	ctx := c.Request.Context()
 	list, err := h.svc.DailyAggregate(ctx, opts)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
