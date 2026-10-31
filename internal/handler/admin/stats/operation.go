@@ -2,8 +2,8 @@ package stats
 
 import (
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
+	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
-	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 
@@ -22,9 +22,6 @@ type StatsOperationHandler struct {
 func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *svcPromotion.PromotionChannelService) *StatsOperationHandler {
 	h := &StatsOperationHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
-		handler.WithPreloads([]repository.Preload{
-			{Association: "PromotionChannel"},
-		}),
 		// 后台只读（数据由队列 / 定时任务写入），读路径经关联字段下发子查询过滤
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
@@ -34,7 +31,42 @@ func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *s
 	return h
 }
 
-// RegisterRoutes 注册路由（仅列表，不提供添加 / 编辑 / 删除）
+// List 运营统计列表：不区分渠道，覆写通用实现，按日对命中明细做各项指标合计
+// 查询条件（业务员 / 渠道 / 日期等）与数据权限过滤均以 WHERE 下发在分组前，
+// 选定业务员时合计其名下全部渠道，选定渠道时仅合计该渠道，其余口径依此类推
+func (h *StatsOperationHandler) List(c *gin.Context) {
+	var req handler.ListRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		return
+	}
+
+	opts := h.BuildSerOpts(c, "List", req.Request)
+	if err := h.ApplyDataLimitFilter(c, &opts); err != nil {
+		httpx.Fail(c, httpx.WithMessage("数据权限校验失败: "+err.Error()))
+		return
+	}
+
+	ctx := c.Request.Context()
+	list, err := h.svc.DailyAggregate(ctx, opts)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
+	total, err := h.svc.DailyCount(ctx, opts)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("总数查询失败: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c, httpx.WithData(gin.H{
+		"list":  list,
+		"total": total,
+	}))
+}
+
+// RegisterRoutes 注册路由（仅列表，不提供添加 / 编辑 / 删除；列表由上方自定义 List 接管）
 func (h *StatsOperationHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterListRoute(h, group)
 }

@@ -21,18 +21,37 @@ const { t } = useI18n()
 const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/operation/'),
     table: {
+        // 合计行无单一主键，日期分组键行行唯一，用日期作为行键
+        pk: 'date',
         column: [
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            // 渠道 / 业务员仅作公共搜索条件（筛选专用隐藏列，远程下拉选择）：
+            // 后端按条件过滤明细后再按日合计，选定渠道时仅合计该渠道，选定业务员时合计其名下全部渠道
             {
-                label: t('stats.operation.channelId'),
-                prop: 'channel_id',
-                align: 'center',
-                operator: 'ILIKE',
-                render: 'tags',
-                width: 100,
-                comSearchRender: 'string',
+                show: false,
+                label: t('stats.operation.promotionChannelName'),
+                prop: 'promotion_channel.id',
+                operator: 'IN',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/channel/list',
+                    pk: 'id',
+                    field: 'name',
+                    multiple: true,
+                },
             },
-            { label: t('stats.operation.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: 'ILIKE', render: 'tags' },
+            {
+                show: false,
+                label: t('stats.operation.promoterName'),
+                prop: 'promotion_channel.promoter_id',
+                operator: 'IN',
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/list',
+                    pk: 'id',
+                    field: 'name',
+                    multiple: true,
+                },
+            },
             {
                 label: t('stats.operation.date'),
                 prop: 'date',
@@ -51,9 +70,11 @@ const tableManager = useTableManager({
             { label: t('stats.operation.amount'), prop: 'amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
         ],
         filter: {
-            sort: 'id',
+            sort: 'date',
             order: 'desc',
         },
+        // 只读合计数据，不提供增删改，禁用双击编辑
+        dblClickNotEditColumn: ['all'],
     },
 })
 

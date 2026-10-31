@@ -52,6 +52,12 @@ func (h *Handler[T]) applyDataLimitFilter(c *gin.Context, opts *service.Options)
 	return nil
 }
 
+// ApplyDataLimitFilter 暴露给自定义列表实现的数据权限过滤入口
+// 与通用 List / Get 读路径共用 applyDataLimitFilter，保证覆写后的列表与框架口径一致
+func (h *Handler[T]) ApplyDataLimitFilter(c *gin.Context, opts *service.Options) error {
+	return h.applyDataLimitFilter(c, opts)
+}
+
 // checkDataLimitWrite 写操作（Update / Delete / Sort）前的目标行可见校验
 // 仓储的写方法只按主键定位、不应用过滤条件，受限模式下的读限制无法护住写路径，
 // 故此处把本次操作涉及的主键交给模块自定义的校验器判定；关闭模式、未配置校验器或未登录时放行
