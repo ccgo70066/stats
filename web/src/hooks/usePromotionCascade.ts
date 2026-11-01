@@ -12,7 +12,8 @@ import { computed, ref, watch } from 'vue'
  *
  * 绑定身份锁定（取 /admin/promotion/channel/identity，超管与未绑定账号返回 0 即不锁）：
  * - 绑定公司的账号：公司固定为所属公司，隐藏公司筛选字段（值仍保留在查询条件中）
- * - 绑定业务员的账号：公司固定为所属公司且隐藏，业务员同样固定为自身且隐藏
+ * - 绑定业务员的账号：公司固定为所属公司且隐藏，业务员仍展示（不隐藏）且不禁用，
+ *   默认预填自身、可切换为可见范围内的业务员（选项接口已由后端数据权限收口），清空时回落为自身
  *   （业务员固定为自身后，渠道仍随 pid 树覆盖其全部下级的渠道，与后端展开口径一致）
  * - 隐藏通过列配置 comSearchHidden 移除表单项 UI，锁定值仍回填至 comSearch.form 以保持下级级联收窄与后端口径一致
  *
@@ -109,14 +110,16 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     )
 
     // 锁定即禁用；此外未选上级时禁用下级
+    // 业务员例外：绑定业务员的账号不禁用，默认预填自身但可切换为可见范围内的业务员
+    // （选项接口已按数据权限收口，仅返回自身及下级），清空时由下方还原 watch 回落为自身
     const companyDisabled = companyLocked
-    const promoterDisabled = computed(() => promoterLocked.value || companyId.value === '')
+    const promoterDisabled = computed(() => companyId.value === '')
     const channelDisabled = computed(() => promoterId.value === '')
 
     // 绑定身份时隐藏对应筛选字段（仅隐藏 UI，锁定值仍由上方 watch 保留在查询条件中）
-    // 公司账号隐藏公司；业务员账号隐藏公司和业务员
+    // 公司账号隐藏公司；业务员账号仅隐藏公司，业务员字段保留展示且可切换（默认预填自身）
     const companyHidden = companyLocked
-    const promoterHidden = promoterLocked
+    const promoterHidden = computed(() => false)
 
     // 上级选中项变化即清空下级已选值（单选未选中态为空串；仅在非空时赋值，避免无谓触发下级组件的重新拉取；
     // 被锁定的下级字段不参与清空，其值由还原 watch 保持恒定）

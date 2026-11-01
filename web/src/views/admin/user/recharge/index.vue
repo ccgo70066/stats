@@ -50,6 +50,23 @@ const tableManager = useTableManager({
                 sortable: 'custom',
                 quickSearch: true,
             },
+            {
+                label: t('user.recharge.amount'),
+                prop: 'amount',
+                align: 'center',
+                operator: 'BETWEEN',
+                sortable: 'custom',
+            },
+            {
+                label: t('user.recharge.parentUserId'),
+                prop: 'parent_user_id',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                width: 110,
+                // 无上级时后端返回 0，展示为空
+                formatter: (_row, _column, cellValue) => (cellValue ? cellValue : ''),
+            },
             // 渠道 / 业务员 仅展示，筛选交由下方隐藏列（远程下拉）完成；这两列由服务层跨库补全，不参与快速搜索
             {
                 label: t('user.recharge.channelName'),
@@ -129,23 +146,6 @@ const tableManager = useTableManager({
                         return cascade.channelDisabled.value
                     },
                 },
-            },
-            {
-                label: t('user.recharge.amount'),
-                prop: 'amount',
-                align: 'center',
-                operator: 'BETWEEN',
-                sortable: 'custom',
-            },
-            {
-                label: t('user.recharge.parentUserId'),
-                prop: 'parent_user_id',
-                align: 'center',
-                operator: false,
-                sortable: false,
-                width: 110,
-                // 无上级时后端返回 0，展示为空
-                formatter: (_row, _column, cellValue) => (cellValue ? cellValue : ''),
             },
             {
                 label: t('user.recharge.status'),
