@@ -32,10 +32,13 @@ func NewAuthAdminService(repo *repoAdmin.AdminRepository) *AuthAdminService {
 	}
 }
 
-// Create 覆写通用创建方法: 校验用户名唯一 + 加密密码 + 校验分组权限
+// Create 覆写通用创建方法: 校验用户名唯一 + 加密密码 + 校验分组权限，头像为空时填充默认头像
 func (s *AuthAdminService) Create(ctx context.Context, tri *bindx.Tri[model.Admin], opts service.Options) error {
 	if tri.Model.Username == "" {
 		return errors.New("用户名不能为空")
+	}
+	if tri.Model.Avatar == nil || *tri.Model.Avatar == "" {
+		tri.Model.Avatar = new(model.DefaultAdminAvatar)
 	}
 	if _, err := s.repo.FindByUsername(ctx, tri.Model.Username); err == nil {
 		return errors.New("用户名已存在")

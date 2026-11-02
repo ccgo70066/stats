@@ -9,6 +9,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// DefaultAdminAvatar 管理员默认头像地址，创建管理员账号且未指定头像时使用
+const DefaultAdminAvatar = "/static/images/avatar.png"
+
 // Admin 管理员账号模型
 type Admin struct {
 	ID                 uint               `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
