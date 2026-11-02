@@ -68,7 +68,9 @@ func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID ui
 	}
 
 	rows, total, err := s.repo.ListRows(ctx, repoUser.ListQuery{
-		Groups:    groups,
+		Groups: groups,
+		// 展示口径：仅普通用户与主播，robot 等其他类型不列入
+		Types:     []int{biz.UserTypeUser, biz.UserTypeAnchor},
 		SortField: opts.SortField,
 		SortDesc:  strings.EqualFold(strings.TrimSpace(opts.SortOrder), "desc"),
 		Page:      opts.Page,

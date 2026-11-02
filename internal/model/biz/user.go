@@ -10,9 +10,10 @@ const tablePrefix = "aa_"
 
 // 用户类型常量（aa_user.type）
 const (
-	UserTypeUser   = 1 // 普通用户
-	UserTypeAnchor = 2 // 主播
-	UserTypeRobot  = 3 // robot
+	UserTypeUser        = 1 // 普通用户
+	UserTypeAnchor      = 2 // 主播
+	UserTypeRobot       = 3 // robot
+	UserTypeBattleRobot = 4 // battle robot
 )
 
 // 用户状态常量（aa_user.status）

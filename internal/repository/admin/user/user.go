@@ -55,6 +55,9 @@ type FilterGroup struct {
 // ListQuery 用户列表联查参数
 type ListQuery struct {
 	Groups []FilterGroup
+	// Types 用户类型白名单（如仅普通用户与主播），非 nil 时追加 type IN 过滤
+	// 类型由服务层给定，不接受前端覆盖
+	Types []int
 	// ChannelCodes 渠道编码白名单，非 nil 时追加 channel_code IN 过滤
 	// nil 表示不限制（超管），空切片表示无任何可见渠道
 	ChannelCodes []string
@@ -114,6 +117,11 @@ func (r *UserRepository) ListRows(ctx context.Context, q ListQuery) ([]dto.UserR
 			} else {
 				tx = tx.Where(clause.AndConditions{Exprs: exprs})
 			}
+		}
+
+		// 口径限定：仅展示白名单内的用户类型（如剔除 robot），由服务层给定
+		if q.Types != nil {
+			tx = tx.Where(userAlias+".type IN ?", q.Types)
 		}
 
 		if q.ChannelCodes != nil {
