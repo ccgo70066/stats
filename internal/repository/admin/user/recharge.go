@@ -62,10 +62,12 @@ type RechargeQuery struct {
 	// ChannelCodes 渠道编码白名单，非 nil 时追加用户渠道的 IN 过滤
 	// nil 表示不限制（超管），空切片表示无任何可见渠道
 	ChannelCodes []string
-	SortField    string
-	SortDesc     bool
-	Page         int
-	Limit        int
+	// Types 下单用户的类型白名单（如仅普通用户），非 nil 时追加用户类型的 IN 过滤
+	Types     []int
+	SortField string
+	SortDesc  bool
+	Page      int
+	Limit     int
 }
 
 // RechargeRepository 业务库充值记录仓储
@@ -127,6 +129,9 @@ func (r *RechargeRepository) ListRows(ctx context.Context, q RechargeQuery) ([]d
 
 		if q.ChannelCodes != nil {
 			tx = tx.Where(orderUserAlias+".channel_code IN ?", q.ChannelCodes)
+		}
+		if q.Types != nil {
+			tx = tx.Where(orderUserAlias+".type IN ?", q.Types)
 		}
 		return tx
 	}

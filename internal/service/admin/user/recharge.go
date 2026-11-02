@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
 	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 )
@@ -26,7 +27,8 @@ func NewRechargeService(repo *repoUser.RechargeRepository, userSvc *Service) *Re
 	return &RechargeService{repo: repo, userSvc: userSvc}
 }
 
-// ListRows 充值记录列表：仅取支付成功的订单，按数据权限限定可见渠道，再从主库补全渠道 / 业务员 / 公司
+// ListRows 充值记录列表：仅取支付成功的订单且下单人为普通用户（主播 / robot 等内部账号不计），
+// 按数据权限限定可见渠道，再从主库补全渠道 / 业务员 / 公司
 // 方法名避开基类的 List，以免破坏 IService 的接口实现
 func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRechargeRow, int64, error) {
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)
@@ -46,6 +48,8 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 	rows, total, err := s.repo.ListRows(ctx, repoUser.RechargeQuery{
 		Groups:   groups,
 		Statuses: []int{rechargeVisibleStatus},
+		// 口径：只展示普通用户的充值，主播 / robot 等内部账号的订单不呈现
+		Types: []int{biz.UserTypeUser},
 		// 数据权限的渠道白名单已由 buildFilters 追加到 Groups（与用户列表口径一致），此处不再重复限制
 		SortField: opts.SortField,
 		SortDesc:  strings.EqualFold(strings.TrimSpace(opts.SortOrder), "desc"),

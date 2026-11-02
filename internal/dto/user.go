@@ -39,7 +39,7 @@ type UserBalanceRequest struct {
 	Comment string  `json:"comment" binding:"required,max=200"`
 }
 
-// DashboardSummary 控制台 KPI 汇总，口径与用户 / 充值记录列表一致：
+// DashboardSummary 控制台 KPI 汇总，仅统计普通用户（type=1），主播 / robot 等内部账号不计；
 // 充值仅计支付成功（status=1）的订单，「今日新增」按注册时间归入当日，「今日充值」按订单创建时间归入当日
 type DashboardSummary struct {
 	TotalUsers    int64   `json:"total_users"`
