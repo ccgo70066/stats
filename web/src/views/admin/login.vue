@@ -89,11 +89,25 @@
         <div class="right-panel">
             <div class="form-wrapper">
                 <div class="form-header">
-                    <h1>{{ $t('login.login') }}</h1>
-                    <p>{{ $t('login.welcomePrompt', { siteName: config.site.name }) }}</p>
+                    <h1>{{ stage === 'bind' ? $t('login.bindTitle') : $t('login.login') }}</h1>
+                    <p>
+                        {{
+                            stage === 'bind'
+                                ? $t('login.bindWelcomePrompt', { siteName: config.site.name })
+                                : $t('login.welcomePrompt', { siteName: config.site.name })
+                        }}
+                    </p>
                 </div>
 
-                <el-form @submit.prevent="" ref="formRef" :model="loginForm" :rules="rules" size="large" @keyup.enter="onSubmit">
+                <el-form
+                    v-if="stage === 'credentials'"
+                    @submit.prevent=""
+                    ref="formRef"
+                    :model="loginForm"
+                    :rules="rules"
+                    size="large"
+                    @keyup.enter="onSubmit"
+                >
                     <el-form-item prop="username">
                         <el-input
                             ref="usernameInputRef"
@@ -120,6 +134,17 @@
                         />
                     </el-form-item>
 
+                    <el-form-item v-if="requireCode" prop="code">
+                        <el-input
+                            ref="codeInputRef"
+                            v-model="loginForm.code"
+                            maxlength="6"
+                            :placeholder="t('login.totpCode')"
+                            :prefix-icon="Key"
+                            clearable
+                        />
+                    </el-form-item>
+
                     <div class="options">
                         <label class="remember">
                             <el-checkbox v-model="loginForm.remember" :label="t('login.remember')" />
@@ -132,21 +157,52 @@
                         </el-button>
                     </el-form-item>
                 </el-form>
+
+                <!-- 首次绑定 Google 验证器 -->
+                <div v-else class="bind-panel">
+                    <div class="bind-qr">
+                        <img v-if="bind.qr" :src="bind.qr" alt="Google Authenticator QR" />
+                    </div>
+                    <p class="bind-tip">{{ t('login.bindScanTip') }}</p>
+                    <el-input
+                        v-model="bind.code"
+                        size="large"
+                        maxlength="6"
+                        class="bind-code"
+                        :placeholder="t('login.totpCode')"
+                        :prefix-icon="Key"
+                        @keyup.enter="confirmBind"
+                    />
+                    <el-button v-blur size="large" type="primary" :loading="submitLoading" class="submit-btn" @click="confirmBind">
+                        {{ t('login.bindConfirm') }}
+                    </el-button>
+                    <div class="bind-manual">
+                        <span class="bind-manual-label">{{ t('login.bindManual') }}</span>
+                        <div class="bind-manual-value">
+                            <span>{{ bind.secret }}</span>
+                            <el-button link type="primary" :icon="CopyDocument" @click="copySecret">
+                                {{ t('login.bindCopy') }}
+                            </el-button>
+                        </div>
+                    </div>
+                    <el-text class="bind-back" @click="backToCredentials">{{ t('login.bindBack') }}</el-text>
+                </div>
             </div>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
-import { login } from '@/api/admin'
+import { login, loginConfirm } from '@/api/admin'
 import { getLoginConfig } from '@/api/admin/index'
 import clickCaptcha from '@/components/clickCaptcha'
 import type { ClickRequest } from '@/components/clickCaptcha/index'
 import { useAdminInfo } from '@/stores/adminInfo'
 import { useConfig } from '@/stores/config'
-import { Lock, User } from '@element-plus/icons-vue'
+import { CopyDocument, Key, Lock, User } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules, InputInstance } from 'element-plus'
 import { ElMessage } from 'element-plus'
+import { copy } from '@/utils/common'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -162,12 +218,14 @@ interface LoginForm {
     username: string
     password: string
     remember: boolean
+    code: string
 }
 
 const loginForm = reactive<LoginForm>({
     username: '',
     password: '',
     remember: false,
+    code: '',
 })
 
 const formRef = ref<FormInstance>()
@@ -175,14 +233,28 @@ const submitLoading = ref(false)
 const captchaEnabled = ref(true)
 const usernameInputRef = ref<InputInstance>()
 const passwordInputRef = ref<InputInstance>()
+const codeInputRef = ref<InputInstance>()
 
-const rules: FormRules<LoginForm> = {
+// 登录阶段：credentials=账号密码（及二次验证动态码），bind=首次绑定 Google 验证器
+const stage = ref<'credentials' | 'bind'>('credentials')
+// 服务端判定账号已绑定验证器时，展示动态码输入框
+const requireCode = ref(false)
+// 首次绑定票据与扫码物料
+const bind = reactive({ ticket: '', qr: '', secret: '', code: '' })
+
+const rules = computed<FormRules<LoginForm>>(() => ({
     username: [{ required: true, message: t('login.usernameRequired'), trigger: 'blur' }],
     password: [
         { required: true, message: t('login.passwordRequired'), trigger: 'blur' },
         { min: 6, message: t('login.passwordMinLength'), trigger: 'blur' },
     ],
-}
+    code: requireCode.value
+        ? [
+              { required: true, message: t('login.totpCodeRequired'), trigger: 'blur' },
+              { pattern: /^\d{6}$/, message: t('login.totpCodeInvalid'), trigger: 'blur' },
+          ]
+        : [],
+}))
 
 async function onSubmit() {
     if (!formRef.value) return
@@ -197,8 +269,7 @@ async function onSubmit() {
         submitLoading.value = true
         login({ ...loginForm, captcha })
             .then((res) => {
-                adminInfo.dataFill(res.data.data, false)
-                router.push({ name: 'admin' })
+                handleLoginData(res.data.data)
             })
             .finally(() => {
                 submitLoading.value = false
@@ -210,6 +281,62 @@ async function onSubmit() {
     } else {
         doLogin()
     }
+}
+
+// 登录 / 绑定确认响应的统一分流：need_bind 进入扫码绑定，need_code 补填动态码，否则视为登录成功
+function handleLoginData(data: any) {
+    if (data?.need_bind) {
+        startBind(data)
+        return
+    }
+    if (data?.need_code) {
+        requireCode.value = true
+        nextTick(() => codeInputRef.value?.focus())
+        return
+    }
+    adminInfo.dataFill(data, false)
+    router.push({ name: 'admin' })
+}
+
+// 进入首次绑定阶段，暂存服务端下发的票据与二维码 / 手动录入密钥
+function startBind(data: any) {
+    stage.value = 'bind'
+    bind.ticket = data.ticket ?? ''
+    bind.qr = data.qr ?? ''
+    bind.secret = data.secret ?? ''
+    bind.code = ''
+}
+
+// 复制手动录入密钥到剪贴板
+async function copySecret() {
+    if (await copy(bind.secret)) {
+        ElMessage.success(t('login.bindCopied'))
+    } else {
+        ElMessage.error(t('login.bindCopyFailed'))
+    }
+}
+
+// 提交动态码完成绑定并换取登录令牌
+function confirmBind() {
+    if (!/^\d{6}$/.test(bind.code)) {
+        ElMessage.warning(t('login.totpCodeInvalid'))
+        return
+    }
+    submitLoading.value = true
+    loginConfirm({ ticket: bind.ticket, code: bind.code })
+        .then((res) => {
+            handleLoginData(res.data.data)
+        })
+        .finally(() => {
+            submitLoading.value = false
+        })
+}
+
+// 返回账号密码阶段
+function backToCredentials() {
+    stage.value = 'credentials'
+    requireCode.value = false
+    loginForm.code = ''
 }
 
 // ==================== 角色动画状态 ====================
@@ -763,6 +890,71 @@ onBeforeUnmount(() => {
     width: 100%;
     --el-font-size-base: var(--el-font-size-medium);
     --el-button-size: 48px;
+}
+
+// ==================== 首次绑定 Google 验证器 ====================
+
+.bind-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .submit-btn {
+        margin-top: 16px;
+    }
+}
+
+.bind-qr {
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    line-height: 0;
+
+    img {
+        width: 200px;
+        height: 200px;
+    }
+}
+
+.bind-tip {
+    color: #71717a;
+    font-size: 14px;
+    margin: 16px 0;
+    text-align: center;
+}
+
+.bind-code {
+    width: 100%;
+}
+
+.bind-manual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 20px;
+    font-size: 12px;
+    width: 100%;
+
+    .bind-manual-label {
+        color: #a1a1aa;
+    }
+
+    .bind-manual-value {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: #71717a;
+        word-break: break-all;
+        user-select: all;
+    }
+}
+
+.bind-back {
+    margin-top: 16px;
+    cursor: pointer;
+    color: var(--el-color-primary);
 }
 
 // ==================== 响应式 ====================

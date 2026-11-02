@@ -22,6 +22,7 @@ type Admin struct {
 	LastLoginIP string `json:"last_login_ip"`
 	Bio         string `json:"bio"`
 	Status      string `json:"status"`
+	TotpBound   bool   `json:"totp_bound"`
 	CreatedAt   string `json:"created_at"`
 }
 
@@ -48,14 +49,29 @@ func NewAdmin(m *model.Admin) (*Admin, error) {
 type LoginRequest struct {
 	Username string          `json:"username" form:"username" binding:"required"`
 	Password string          `json:"password" form:"password" binding:"required"`
+	Code     string          `json:"code" form:"code"` // Google 验证器 6 位动态码，已绑定二次验证时必填
 	Remember bool            `json:"remember" form:"remember"`
 	Captcha  captcha.Request `json:"captcha" form:"captcha"`
 }
 
-// LoginResponse 管理员登录响应数据
+// LoginResponse 管理员登录响应数据，
+// 已绑定但未传码时 NeedCode 为 true（前端补填动态码后重新提交）；
+// 需首次绑定 Google 验证器时 NeedBind 为 true 且不含 Token，凭 Ticket 调用绑定确认接口换取令牌
+// （Admin 为内嵌指针，空序列化时为 null，前端以 need_code / need_bind 字段分流）
 type LoginResponse struct {
 	*Admin
-	Token string `json:"token,omitempty"`
+	Token    string `json:"token,omitempty"`
+	NeedCode bool   `json:"need_code"`
+	NeedBind bool   `json:"need_bind"`
+	Ticket   string `json:"ticket,omitempty"`
+	Secret   string `json:"secret,omitempty"` // TOTP 密钥，供无法扫码时手动录入
+	QR       string `json:"qr,omitempty"`
+}
+
+// LoginConfirmRequest 首次绑定 Google 验证器确认请求参数
+type LoginConfirmRequest struct {
+	Ticket string `json:"ticket" form:"ticket" binding:"required"`
+	Code   string `json:"code" form:"code" binding:"required,len=6,numeric"`
 }
 
 // InitResponse 后台初始化响应数据

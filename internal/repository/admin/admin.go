@@ -65,6 +65,27 @@ func (r *AdminRepository) ResetLoginFailure(ctx context.Context, id uint) error 
 	return err
 }
 
+// BindTotp 绑定 Google 验证器：写入密钥（登录二次验证确认成功后调用），
+// 密钥非空即视为已绑定，无独立的绑定标记列
+func (r *AdminRepository) BindTotp(ctx context.Context, id uint, secret string) error {
+	_, err := gorm.G[map[string]any](r.DB()).Table(model.Admin{}.TableName()).
+		Where("id = ?", id).
+		Updates(ctx, map[string]any{
+			"totp_secret": secret,
+		})
+	return err
+}
+
+// ResetTotp 重置 Google 验证器绑定：清空密钥，下次登录重新走绑定流程
+func (r *AdminRepository) ResetTotp(ctx context.Context, id uint) error {
+	_, err := gorm.G[map[string]any](r.DB()).Table(model.Admin{}.TableName()).
+		Where("id = ?", id).
+		Updates(ctx, map[string]any{
+			"totp_secret": "",
+		})
+	return err
+}
+
 // GroupIDsByUIDs 查询一组管理员所属的分组 ID
 func (r *AdminRepository) GroupIDsByUIDs(ctx context.Context, uids []uint) ([]uint, error) {
 	accesses, err := gorm.G[model.AdminGroupAccess](r.DB()).Where("uid IN ?", uids).Find(ctx)

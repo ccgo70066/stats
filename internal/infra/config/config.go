@@ -186,6 +186,12 @@ type QueueConfig struct {
 	AMQP    AMQPQueueConfig  `mapstructure:"amqp"`
 }
 
+// Google Authenticator 双重认证（TOTP）配置
+type TotpConfig struct {
+	Enabled bool   `mapstructure:"enabled"` // 总开关，关闭后登录不再要求绑定与动态码校验
+	Issuer  string `mapstructure:"issuer"`  // 验证器 App 中展示的标题（扫码后条目标题），为空时回退 app.name
+}
+
 // 接口节流配置
 type ThrottleConfig struct {
 	Enabled            bool                `mapstructure:"enabled"`
@@ -212,6 +218,7 @@ type Config struct {
 	CDN      CDNConfig
 	Throttle ThrottleConfig
 	Queue    QueueConfig
+	Totp     TotpConfig
 }
 
 var (

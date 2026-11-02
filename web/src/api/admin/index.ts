@@ -8,6 +8,7 @@ export interface AdminLoginParams {
     username: string
     password: string
     remember: boolean
+    code?: string
     captcha?: ClickRequest
 }
 
@@ -20,6 +21,40 @@ export function login(data: AdminLoginParams) {
         method: 'POST',
         data,
     })
+}
+
+/**
+ * 首次绑定 Google 验证器确认请求参数
+ */
+export interface LoginConfirmParams {
+    ticket: string
+    code: string
+}
+
+/**
+ * 首次绑定 Google 验证器确认请求：扫码后提交动态码完成绑定并换取登录令牌
+ */
+export function loginConfirm(data: LoginConfirmParams) {
+    return request({
+        url: '/admin/login-confirm',
+        method: 'POST',
+        data,
+    })
+}
+
+/**
+ * 重置指定管理员的 Google 验证器绑定（仅超级管理员可用）
+ */
+export function resetAdmin2fa(id: number | string) {
+    return request(
+        {
+            url: `/admin/auth/admin/reset_2fa/${id}`,
+            method: 'POST',
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
 }
 
 /**

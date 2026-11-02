@@ -1,0 +1,6 @@
+# Google Authenticator 双重认证（TOTP）开关
+totp:
+  # 总开关：关闭后登录不再要求绑定与动态码校验（已绑定的密钥保留，重新开启即恢复生效）
+  enabled: true
+  # 验证器 App 中扫码后条目的标题（issuer），留空回退 app.name
+  issuer: promoter

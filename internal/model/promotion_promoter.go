@@ -19,7 +19,7 @@ type PromotionPromoter struct {
 	// 非数据库字段不参与入库，且 omitempty 保证它们不随查询结果回流至编辑表单
 	AdminUsername string     `gorm:"-" json:"admin_username,omitempty"`
 	AdminPassword string     `gorm:"-" json:"admin_password,omitempty"`
-	Name          string     `gorm:"comment:名称;type:varchar(255);not null;default:''" json:"name"`
+	Name          string     `gorm:"comment:名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
 	Weigh         *int64     `gorm:"comment:权重;type:bigint" json:"weigh"`
 	Remark        string     `gorm:"comment:备注;type:text;not null;default:''" json:"remark"`
 	Status        bool       `gorm:"comment:状态;type:tinyint(1);not null;default:true" json:"status"`

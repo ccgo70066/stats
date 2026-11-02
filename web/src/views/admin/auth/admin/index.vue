@@ -13,14 +13,17 @@
 
 <script setup lang="ts">
 import { TableManagerAPI } from '@/api/table'
+import { resetAdmin2fa } from '@/api/admin'
 import TableHeader from '@/components/table/header/index.vue'
 import { getDefaultOptButtons } from '@/components/table/index'
 import Table from '@/components/table/index.vue'
+import { useAdminInfo } from '@/stores/adminInfo'
 import { useTableManager } from '@/hooks/useTableManager'
 import { useI18n } from 'vue-i18n'
 import DialogForm from './dialogForm.vue'
 
 const { t } = useI18n()
+const adminInfo = useAdminInfo()
 const optButtons = getDefaultOptButtons(['edit', 'delete'])
 
 const tableManager = useTableManager({
@@ -142,6 +145,26 @@ tableManager.opts.after!.getEditData = ({ res }: { res: ApiResponse<any> }) => {
 
 tableManager.initCtx()
 tableManager.getData()
+
+// 超管可重置他人 Google 验证器绑定：仅在目标已绑定且当前登录者为超管时显示
+optButtons.push({
+    render: 'confirm',
+    name: 'reset2fa',
+    title: t('auth.admin.reset2fa'),
+    text: '',
+    type: 'warning',
+    icon: 'lucide-shield-alert',
+    display: (row) => adminInfo.super && !!row.totp_bound && row.id !== adminInfo.id,
+    popconfirm: {
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel'),
+        confirmButtonType: 'warning',
+        title: t('auth.admin.reset2faConfirm'),
+    },
+    click: (row) => {
+        resetAdmin2fa(row.id).then(() => tableManager.getData())
+    },
+})
 </script>
 
 <style scoped lang="scss"></style>

@@ -4,3 +4,5 @@ avatar: 头像
 bio: 个人简介
 leaveBlankIfUnchanged: 不修改请留空
 groups: 角色组
+reset2fa: 重置Google验证器
+reset2faConfirm: 确定要重置该管理员的 Google 验证器绑定吗？重置后其下次登录需重新绑定

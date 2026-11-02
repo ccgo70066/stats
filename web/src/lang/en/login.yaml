@@ -8,3 +8,15 @@ usernameRequired: Please enter username
 passwordRequired: Please enter password
 passwordMinLength: Password must be at least 6 characters
 loggedIn: You are already logged in, no need to log in again
+bindTitle: Bind Two-Factor Auth
+totpCode: Verification code
+totpCodeRequired: Please enter the verification code
+totpCodeInvalid: Verification code must be 6 digits
+bindWelcomePrompt: First login requires binding Google Authenticator to enable two-factor authentication
+bindScanTip: Scan the QR code above with Google Authenticator
+bindConfirm: Complete binding
+bindManual: Cannot scan? Enter the key manually
+bindCopy: Copy
+bindCopied: Secret copied
+bindCopyFailed: Copy failed
+bindBack: Back to login

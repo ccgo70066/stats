@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
@@ -11,7 +12,9 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/token"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/twofa"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoAdmin "github.com/ai-go-hub/ai-go-admin/internal/repository/admin"
 	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
@@ -94,6 +97,121 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 		return nil, errors.New("账号已被禁用")
 	}
 
+	// Google 验证器二次验证分流（配置开关 totp.enabled 关闭时直接登录）：
+	// 密钥非空即视为已绑定；已绑定但未传码时返回 need_code 标志，由前端补填动态码后重新提交；
+	// 已绑定且传码则校验；未绑定时进入首次绑定流程（预登录票据，确认成功才发令牌）
+	if config.Get().Totp.Enabled {
+		if admin.TotpSecret != "" {
+			if req.Code == "" {
+				return &dto.LoginResponse{NeedCode: true}, nil
+			}
+			if !twofa.Verify(admin.TotpSecret, req.Code) {
+				// 动态码错误并入登录失败计数，与密码错误同享锁定阈值
+				_ = s.repo.RecordLoginFailure(ctx, admin.ID, clientIP, maxLoginFailures)
+				return nil, errors.New("动态码错误，请重新获取后重试")
+			}
+		} else {
+			return s.startTotpBinding(ctx, admin, req.Remember)
+		}
+	}
+
+	return s.issueLoginToken(ctx, admin, req.Remember, clientIP)
+}
+
+// errTotpCodeWrong 绑定确认阶段动态码错误的统一文案
+var errTotpCodeWrong = errors.New("动态码错误，请重新获取后重试")
+
+// LoginConfirm 首次绑定 Google 验证器确认：校验动态码，成功后密钥落库并完成登录
+func (s *AdminService) LoginConfirm(ctx context.Context, req *dto.LoginConfirmRequest, clientIP string) (*dto.LoginResponse, error) {
+	if !config.Get().Totp.Enabled {
+		return nil, errors.New("Google 验证器双重认证未启用")
+	}
+
+	store := twofa.StoreInstance()
+	ticket, ok := store.Get(req.Ticket)
+	if !ok {
+		return nil, twofa.ErrTicketInvalid
+	}
+	if ticket.Attempt >= twofa.MaxTicketAttempts {
+		store.Delete(req.Ticket)
+		return nil, twofa.ErrTicketExhausted
+	}
+
+	if !twofa.Verify(ticket.Secret, req.Code) {
+		// 失败计数回写，次数用尽作废票据，防止 6 位码在线碰撞
+		ticket.Attempt++
+		if ticket.Attempt >= twofa.MaxTicketAttempts {
+			store.Delete(req.Ticket)
+			return nil, twofa.ErrTicketExhausted
+		}
+		store.Put(ticket)
+		return nil, errTotpCodeWrong
+	}
+
+	admin, err := s.repo.Get(ctx, repository.Options{PrimaryKeyValue: strconv.FormatUint(uint64(ticket.AdminID), 10)})
+	if err != nil {
+		return nil, errors.New("管理员不存在")
+	}
+	if admin.Status == "disable" {
+		return nil, errors.New("账号已被禁用")
+	}
+
+	// 票据一次性消费：先作废再落库，避免并发重放同一票据
+	store.Take(req.Ticket)
+	if err := s.repo.BindTotp(ctx, ticket.AdminID, ticket.Secret); err != nil {
+		return nil, errors.New("保存验证器绑定失败")
+	}
+
+	return s.issueLoginToken(ctx, admin, ticket.Remember, clientIP)
+}
+
+// ResetTotp 重置指定管理员的 Google 验证器绑定，仅限超级管理员操作。
+// 不能重置自己的绑定（如需解除自身绑定应由其他超管账号操作，避免唯一超管误操作后无人可重置），
+// 重置后目标账号下次登录重新走绑定流程
+func (s *AdminService) ResetTotp(ctx context.Context, operator *dto.AdminSession, targetID uint) error {
+	if operator == nil {
+		return errors.New("未登录")
+	}
+
+	super, err := permission.New().IsSuperAdmin(ctx, operator.ID)
+	if err != nil || !super {
+		return errors.New("仅超级管理员可重置 Google 验证器绑定")
+	}
+	if targetID == operator.ID {
+		return errors.New("不能重置自己的绑定，请联系其他超级管理员操作")
+	}
+
+	return s.repo.ResetTotp(ctx, targetID)
+}
+
+// startTotpBinding 发起首次绑定：生成密钥写入内存票据，下发扫码物料，密钥确认成功后才落库
+func (s *AdminService) startTotpBinding(ctx context.Context, admin *model.Admin, remember bool) (*dto.LoginResponse, error) {
+	binding, err := twofa.NewBinding(admin.Username)
+	if err != nil {
+		return nil, errors.New("生成验证器密钥失败")
+	}
+
+	ticketID := twofa.StoreInstance().Put(&twofa.Ticket{
+		AdminID:  admin.ID,
+		Secret:   binding.Secret,
+		Remember: remember,
+	})
+
+	adminDTO, err := dto.NewAdmin(admin)
+	if err != nil {
+		return nil, errors.New("数据转 DTO 失败")
+	}
+	return &dto.LoginResponse{
+		Admin:    adminDTO,
+		NeedBind: true,
+		Ticket:   ticketID,
+		Secret:   binding.Secret,
+		QR:       binding.QR,
+	}, nil
+}
+
+// issueLoginToken 生成并写入登录令牌，返回完整登录响应（密码 + 二次验证均通过后调用）
+func (s *AdminService) issueLoginToken(ctx context.Context, admin *model.Admin, remember bool, clientIP string) (*dto.LoginResponse, error) {
 	// 更新登录信息
 	_ = s.repo.UpdateLoginInfo(ctx, admin.ID, clientIP)
 
@@ -103,7 +221,7 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 	// 计算过期时间
 	expireCfg := config.Get().Token.Expire
 	expiredAt := time.Now().Add(time.Duration(expireCfg.Admin) * time.Hour)
-	if req.Remember {
+	if remember {
 		expiredAt = time.Now().Add(time.Duration(expireCfg.AdminRemember) * time.Hour)
 	}
 

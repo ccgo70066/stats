@@ -2,6 +2,7 @@ package admin
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
@@ -63,6 +64,44 @@ func (h *AdminHandler) Login(c *gin.Context) {
 	}
 
 	httpx.Success(c, httpx.WithData(result))
+}
+
+// LoginConfirm 首次绑定 Google 验证器确认：扫码后提交动态码完成绑定并换取登录令牌
+func (h *AdminHandler) LoginConfirm(c *gin.Context) {
+	var req dto.LoginConfirmRequest
+	if err := c.ShouldBind(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		return
+	}
+
+	c.Set(middleware.CtxAdminLogTitleKey, "绑定验证器")
+
+	result, err := h.svc.LoginConfirm(c.Request.Context(), &req, httpx.ClientIP(c))
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage(err.Error()))
+		return
+	}
+
+	httpx.Success(c, httpx.WithData(result))
+}
+
+// ResetTotp 重置指定管理员的 Google 验证器绑定，仅超级管理员可操作
+func (h *AdminHandler) ResetTotp(c *gin.Context) {
+	pk := c.Param("pk")
+	targetID, err := strconv.ParseUint(pk, 10, 32)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: 管理员ID无效"))
+		return
+	}
+
+	c.Set(middleware.CtxAdminLogTitleKey, "重置验证器")
+
+	if err := h.svc.ResetTotp(c.Request.Context(), middleware.GetAdmin(c), uint(targetID)); err != nil {
+		httpx.Fail(c, httpx.WithMessage(err.Error()))
+		return
+	}
+
+	httpx.Success(c)
 }
 
 // Logout 管理员退出登录
@@ -141,8 +180,12 @@ func (h *AdminHandler) RegisterRoutes(group *gin.RouterGroup) {
 	// 只注册自定义路由
 	// 不注册基控制器的 CRUD 路由
 	group.POST("/login", h.Login)
+	group.POST("/login-confirm", h.LoginConfirm)
 	group.POST("/logout", middleware.AdminAuthOptional(), h.Logout)
 	group.GET("/login-config", middleware.AdminAuthOptional(), h.GetLoginConfig)
+
+	// 重置 Google 验证器绑定：路径与权限节点 auth/admin/reset_2fa 对齐，需登录 + 验权
+	group.POST("/auth/admin/reset_2fa/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.ResetTotp)
 
 	group.GET("/init", middleware.AdminAuth(), h.Init)
 	group.POST("/clear-cache", middleware.AdminAuth(), h.ClearCache)

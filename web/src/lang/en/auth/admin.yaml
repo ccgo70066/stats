@@ -4,3 +4,5 @@ avatar: Avatar
 bio: Bio
 leaveBlankIfUnchanged: Leave blank if unchanged
 groups: Groups
+reset2fa: Reset 2FA binding
+reset2faConfirm: Reset this administrator's Google Authenticator binding? They will need to bind again on next login

@@ -21,6 +21,8 @@ type Admin struct {
 	LastLoginAt        *time.Time         `gorm:"comment:上次登录时间" json:"last_login_at"`
 	LastLoginIP        *string            `gorm:"comment:上次登录IP;type:varchar(64)" json:"last_login_ip"`
 	Password           string             `gorm:"comment:密码;type:varchar(255);not null;default:''" json:"-"`
+	TotpSecret         string             `gorm:"comment:Google验证器密钥;type:varchar(64);not null;default:''" json:"-"`
+	TotpBound          bool               `gorm:"-" json:"totp_bound"` // 是否已绑定验证器，不落库，查询后由 TotpSecret 是否为空回填
 	Bio                *string            `gorm:"comment:个人简介;type:varchar(255)" json:"bio"`
 	Status             string             `gorm:"comment:状态:enable=启用,disable=禁用;type:varchar(64);not null;default:'enable'" json:"status"`
 	UpdatedAt          *time.Time         `gorm:"comment:更新时间" json:"updated_at"`
@@ -31,6 +33,12 @@ type Admin struct {
 
 func (Admin) TableName() string {
 	return "admins"
+}
+
+// AfterFind 查询后回填绑定标记：totp_secret 非空即视为已绑定 Google 验证器
+func (a *Admin) AfterFind(tx *gorm.DB) error {
+	a.TotpBound = a.TotpSecret != ""
+	return nil
 }
 
 // AdminRule 菜单和权限规则模型
