@@ -45,7 +45,7 @@ RELEASE_TGZ := $(RELEASE_DIR).tar.gz
 
 .DEFAULT_GOAL := help
 .PHONY: help build build-linux build-api embed-check web web-install web-build web-sync package run dev serve \
-	migrate-up migrate-status test fmt vet clean web-clean
+	migrate-up migrate-status swagger test fmt vet clean web-clean
 
 # ---------- 帮助 ----------
 help: ## 显示全部可用目标
@@ -116,6 +116,13 @@ migrate-up: build-api ## 应用全部待执行迁移
 
 migrate-status: build-api ## 查看迁移状态
 	./$(BIN) migrate status
+
+# ---------- Swagger 文档 ----------
+swagger: ## 重新生成渠道端(/api) Swagger 规格到 docs/（接口注解变更后执行）
+	@command -v swag >/dev/null 2>&1 \
+		|| { echo "缺少 swag，请先执行: go install github.com/swaggo/swag/cmd/swag@v1.16.6"; exit 1; }
+	swag init -g docs.go -d internal/handler/api,internal/dto,internal/model,internal/model/biz \
+		--parseDependency --parseInternal -o docs
 
 # ---------- 质量与清理 ----------
 test: ## 运行 Go 测试

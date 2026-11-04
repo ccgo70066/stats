@@ -27,6 +27,15 @@ func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
 }
 
 // SendCode 发送登录邮箱验证码
+//
+// @Summary       发送登录邮箱验证码
+// @Description   校验渠道登录邮箱后，向该邮箱下发 6 位数字验证码（有效期 10 分钟，同账号 60 秒重发冷却）
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      dto.ChannelSendCodeRequest  true  "登录邮箱"
+// @Success      200   {object}  Envelope                    "发送成功；业务失败时 code=1，message 为原因（账号不存在/禁用/冷却中/邮件未配置）"
+// @Router       /api/auth/send_code [post]
 func (h *AuthHandler) SendCode(c *gin.Context) {
 	var req dto.ChannelSendCodeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -42,6 +51,15 @@ func (h *AuthHandler) SendCode(c *gin.Context) {
 }
 
 // Login 邮箱验证码登录，成功后返回令牌
+//
+// @Summary       邮箱验证码登录
+// @Description   校验验证码（一次性消费）后签发渠道登录令牌，后续请求携带 Authorization: Bearer <token>
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      dto.ChannelLoginRequest  true  "登录邮箱 + 6 位验证码"
+// @Success      200   {object}  loginResp                "登录成功；业务失败时 code=1（验证码错误/失效、账号不存在或禁用）"
+// @Router       /api/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.ChannelLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -58,6 +76,15 @@ func (h *AuthHandler) Login(c *gin.Context) {
 }
 
 // Logout 注销当前登录令牌
+//
+// @Summary       注销登录
+// @Description   删除当前请求携带的登录令牌
+// @Tags         auth
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200   {object}  Envelope  "注销成功；业务失败时 code=1"
+// @Failure      401   {object}  Envelope  "未登录或令牌失效（HTTP 200，业务码 401）"
+// @Router       /api/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
 	session := middleware.GetChannel(c)
 	if session == nil {

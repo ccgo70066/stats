@@ -32,6 +32,14 @@ func (h *ChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 }
 
 // Profile 渠道资料
+//
+// @Summary       渠道资料
+// @Description   当前登录渠道的资料：名称/编码/推广链接/余额/积分/等级/累计收益等，含所属公司与业务员名称
+// @Tags         user
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200   {object}  profileResp  "资料数据；渠道记录不存在时 code=1"
+// @Router       /api/user/profile [get]
 func (h *ChannelHandler) Profile(c *gin.Context) {
 	session := requireChannel(c)
 	if session == nil {
@@ -47,6 +55,16 @@ func (h *ChannelHandler) Profile(c *gin.Context) {
 }
 
 // BalanceLogs 本渠道收益变动记录
+//
+// @Summary       收益变动记录
+// @Description   本渠道的收益变动日志，按 ID 倒序分页；渠道身份取自登录会话，不接受前端指定
+// @Tags         user
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body  body      dto.ApiPageRequest   true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）"
+// @Success      200   {object}  balanceListResp      "列表数据"
+// @Router       /api/user/balance_log/list [post]
 func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
 	session := requireChannel(c)
 	if session == nil {
@@ -68,6 +86,16 @@ func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
 }
 
 // ScoreLogs 本渠道积分变动记录
+//
+// @Summary       积分变动记录
+// @Description   本渠道的积分变动日志（充值结算分成、人工调整等），按 ID 倒序分页
+// @Tags         user
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body  body      dto.ApiPageRequest   true  "分页参数"
+// @Success      200   {object}  scoreListResp        "列表数据"
+// @Router       /api/user/score_log/list [post]
 func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
 	session := requireChannel(c)
 	if session == nil {
@@ -89,6 +117,16 @@ func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
 }
 
 // Recharges 本渠道名下用户充值记录
+//
+// @Summary       名下用户充值记录
+// @Description   本渠道名下普通用户的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
+// @Tags         user
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        body  body      dto.ApiPageRequest   true  "分页参数"
+// @Success      200   {object}  rechargeListResp     "列表数据（数据源为外部业务库，渠道编码缺失时返回空集）"
+// @Router       /api/user/recharge/list [post]
 func (h *ChannelHandler) Recharges(c *gin.Context) {
 	session := requireChannel(c)
 	if session == nil {
