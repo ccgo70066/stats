@@ -68,8 +68,10 @@ web-build: web-install ## vite 构建前端到 web/dist
 	@test -f $(WEB_OUT_DIR)/index.html || { echo "前端构建产物缺失: $(WEB_OUT_DIR)/index.html"; exit 1; }
 
 web-sync: ## 将 web/dist 产物同步进 static/ui 供 go:embed 内嵌
+	@rm -rf $(EMBED_DIR)
 	@command -v rsync >/dev/null 2>&1 || { echo "缺少 rsync（macOS 自带，Linux 请安装 rsync）"; exit 1; }
 	@mkdir -p $(EMBED_DIR)
+	@touch  $(EMBED_DIR)/.gitkeep
 	@rsync -a --delete --exclude '.gitkeep' $(WEB_OUT_DIR)/ $(EMBED_DIR)/
 	@echo "已同步前端产物 -> $(EMBED_DIR)"
 

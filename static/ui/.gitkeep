@@ -1,1 +1,0 @@
-占位文件：保证 static/ui 目录存在，使未执行 make web 时 go:embed 也能编译通过。
