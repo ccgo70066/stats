@@ -7,9 +7,11 @@ import (
 	"net/mail"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/bindx"
@@ -96,6 +98,106 @@ func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk stri
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// ChannelPayments 指定渠道的收款账号列表（银行卡 / 钱包各最多一条），先校验渠道可见再按类型返回
+func (s *PromotionChannelService) ChannelPayments(ctx context.Context, pk string, adminID uint) ([]model.PromotionChannelPayment, error) {
+	pk = strings.TrimSpace(pk)
+	if pk == "" {
+		return nil, errors.New("缺少渠道 ID")
+	}
+	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
+		return nil, err
+	}
+	return gorm.G[model.PromotionChannelPayment](s.repo.DB()).
+		Where("channel_id = ?", pk).
+		Order("type").
+		Find(ctx)
+}
+
+// SaveChannelPayments 保存指定渠道的收款账号：bank / wallet 任一为 nil 表示不改动该方式；
+// 提交内容全部为空则删除该方式已有记录，否则按 (channel_id, type) 新增或更新（每种方式仅一条，靠唯一索引保证）。
+// 两种方式在同一事务内写入，避免部分成功导致状态不一致
+func (s *PromotionChannelService) SaveChannelPayments(ctx context.Context, pk string, req dto.ChannelPaymentSaveRequest, adminID uint) error {
+	pk = strings.TrimSpace(pk)
+	if pk == "" {
+		return errors.New("缺少渠道 ID")
+	}
+	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
+		return err
+	}
+	channelID, err := strconv.ParseInt(pk, 10, 64)
+	if err != nil {
+		return errors.New("渠道 ID 格式错误")
+	}
+
+	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if req.Bank != nil {
+			payee := strings.TrimSpace(req.Bank.PayeeName)
+			account := strings.TrimSpace(req.Bank.Account)
+			bankName := strings.TrimSpace(req.Bank.BankName)
+			if payee == "" && account == "" && bankName == "" {
+				if err := deletePayment(ctx, tx, pk, model.PaymentTypeBank); err != nil {
+					return err
+				}
+			} else {
+				if payee == "" || account == "" || bankName == "" {
+					return errors.New("银行卡收款需完整填写收款人姓名、收款账号、收款银行名称")
+				}
+				row := &model.PromotionChannelPayment{
+					ChannelID: channelID,
+					Type:      model.PaymentTypeBank,
+					PayeeName: payee,
+					Account:   account,
+					BankName:  bankName,
+				}
+				if err := upsertPayment(ctx, tx, row, []string{"payee_name", "account", "bank_name", "updated_at"}); err != nil {
+					return err
+				}
+			}
+		}
+
+		if req.Wallet != nil {
+			currency := strings.TrimSpace(req.Wallet.Currency)
+			address := strings.TrimSpace(req.Wallet.Address)
+			if currency == "" && address == "" {
+				if err := deletePayment(ctx, tx, pk, model.PaymentTypeWallet); err != nil {
+					return err
+				}
+			} else {
+				if currency == "" || address == "" {
+					return errors.New("钱包收款需完整填写币种与交易地址")
+				}
+				row := &model.PromotionChannelPayment{
+					ChannelID: channelID,
+					Type:      model.PaymentTypeWallet,
+					Currency:  currency,
+					Address:   address,
+				}
+				if err := upsertPayment(ctx, tx, row, []string{"currency", "address", "updated_at"}); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// upsertPayment 按 (channel_id, type) 幂等写入一条收款记录，冲突时按 updateCols 覆盖更新
+// 依赖 (channel_id, type) 唯一索引，MySQL 走 ON DUPLICATE KEY UPDATE，PostgreSQL 走 ON CONFLICT DO UPDATE
+func upsertPayment(ctx context.Context, tx *gorm.DB, row *model.PromotionChannelPayment, updateCols []string) error {
+	return tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "type"}},
+		DoUpdates: clause.AssignmentColumns(updateCols),
+	}).Create(row).Error
+}
+
+// deletePayment 删除渠道某一种收款方式的已有记录（清空该方式），无记录时静默成功
+func deletePayment(ctx context.Context, tx *gorm.DB, channelID, typ string) error {
+	_, err := gorm.G[model.PromotionChannelPayment](tx).
+		Where("channel_id = ? AND type = ?", channelID, typ).
+		Delete(ctx)
+	return err
 }
 
 // ChannelIdentity 当前登录管理员在渠道模块的绑定身份，供前端新增/编辑渠道时

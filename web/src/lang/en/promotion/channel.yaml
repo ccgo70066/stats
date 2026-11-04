@@ -25,3 +25,11 @@ reason: Reason
 currentScore: Current experience/Level
 balanceLog: Balance changes
 scoreLog: Score changes
+payment: Payment account
+bankInfo: Bank card
+walletInfo: Wallet
+payeeName: Payee name
+account: Account number
+bankName: Bank name
+currency: Currency
+txAddress: Transaction address

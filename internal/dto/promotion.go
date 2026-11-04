@@ -33,6 +33,27 @@ type ChannelSetScoreRequest struct {
 	Memo    string `json:"memo" binding:"required,max=255"` // 调整原因，必填并记入积分变动日志
 }
 
+// ChannelPaymentBank 银行卡收款信息：收款人姓名、收款账号、收款银行名称
+type ChannelPaymentBank struct {
+	PayeeName string `json:"payee_name"`
+	Account   string `json:"account"`
+	BankName  string `json:"bank_name"`
+}
+
+// ChannelPaymentWallet 钱包收款信息：币种（如 USDT）、交易地址
+type ChannelPaymentWallet struct {
+	Currency string `json:"currency"`
+	Address  string `json:"address"`
+}
+
+// ChannelPaymentSaveRequest 保存渠道收款账号请求
+// bank / wallet 任一为 nil 表示本次不改动该方式；非 nil 时按其内容新增或更新，
+// 字段全部为空（trim 后）则删除该方式已存在的记录，实现每种方式最多一条
+type ChannelPaymentSaveRequest struct {
+	Bank   *ChannelPaymentBank   `json:"bank"`
+	Wallet *ChannelPaymentWallet `json:"wallet"`
+}
+
 // RechargeSettleMessage 渠道充值结算消息体
 // 由外部生产者投递到队列，消费者按「渠道号 + 日期」累加运营统计的充值金额，
 // 并为渠道结算收益与累计充值流水 / 经验

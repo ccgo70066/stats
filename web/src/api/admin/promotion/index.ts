@@ -75,6 +75,66 @@ export function setChannelScore(pk: string | number, data: { level_id: number; m
 }
 
 /**
+ * 渠道收款账号：银行卡信息（收款人姓名、收款账号、收款银行名称）
+ */
+export interface ChannelPaymentBank {
+    payee_name: string
+    account: string
+    bank_name: string
+}
+
+/**
+ * 渠道收款账号：钱包信息（币种、交易地址）
+ */
+export interface ChannelPaymentWallet {
+    currency: string
+    address: string
+}
+
+/**
+ * 渠道收款账号记录（后端返回，按 type 区分 bank / wallet）
+ */
+export interface ChannelPaymentRow {
+    id: number
+    channel_id: number
+    type: 'bank' | 'wallet'
+    payee_name: string
+    account: string
+    bank_name: string
+    currency: string
+    address: string
+}
+
+/**
+ * 获取指定渠道的收款账号（银行卡 / 钱包各最多一条）
+ * @param pk 渠道 ID
+ */
+export function getChannelPayments(pk: string | number) {
+    return request<{ list: ChannelPaymentRow[] }>({
+        url: `${channelControllerURL}payment/${pk}`,
+        method: 'GET',
+    })
+}
+
+/**
+ * 保存指定渠道的收款账号：bank / wallet 任一为空对象表示清空该方式，后端按 (channel_id, type) 幂等写入
+ * @param pk 渠道 ID
+ * @param data bank=银行卡信息，wallet=钱包信息
+ */
+export function saveChannelPayments(pk: string | number, data: { bank: ChannelPaymentBank; wallet: ChannelPaymentWallet }) {
+    return request(
+        {
+            url: `${channelControllerURL}payment/${pk}`,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
  * 渠道变动记录请求 API
  * 记录以路径参数限定渠道（后端据此校验渠道数据权限），表格的筛选、分页、排序条件仍走标准 wheres
  */

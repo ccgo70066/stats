@@ -11,6 +11,8 @@
 
         <SetScoreDialog :manager="tableManager" @refresh="tableManager.getData()" />
 
+        <PaymentDialog :manager="tableManager" />
+
         <LogDialog :manager="tableManager" />
     </div>
 </template>
@@ -29,6 +31,7 @@ import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DialogForm from './dialogForm.vue'
 import LogDialog from './logDialog.vue'
+import PaymentDialog from './paymentDialog.vue'
 import SetScoreDialog from './setScoreDialog.vue'
 
 const { t } = useI18n()
@@ -75,6 +78,19 @@ const optButtons: OptButton[] = [
             openLog(row, 'score_log')
         },
     },
+    {
+        render: 'tip',
+        name: 'payment',
+        title: t('promotion.channel.payment'),
+        text: '',
+        type: 'primary',
+        icon: 'lucide-credit-card',
+        class: 'table-row-payment',
+        display: () => auth('payment'),
+        click: (row: TableRow) => {
+            openPayment(row)
+        },
+    },
     ...getDefaultOptButtons(['edit', 'delete']),
 ]
 
@@ -90,6 +106,13 @@ const openLog = (row: TableRow, operate: ChannelLogType) => {
     if (!row) return
     tableManager.form.extend!['log'] = { id: row.id, name: row.name }
     tableManager.form.operate = operate
+}
+
+// 打开收款账号弹窗：仅需渠道标识与名称，具体收款账号由弹窗内部按渠道拉取
+const openPayment = (row: TableRow) => {
+    if (!row) return
+    tableManager.form.extend!['payment'] = { id: row.id, name: row.name }
+    tableManager.form.operate = 'payment'
 }
 
 const tableManager = useTableManager({
@@ -228,7 +251,7 @@ const tableManager = useTableManager({
                 width: 160,
                 sortable: 'custom',
             },
-            { label: t('common.operate'), align: 'center', width: 260, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            { label: t('common.operate'), align: 'center', width: 300, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'weigh',

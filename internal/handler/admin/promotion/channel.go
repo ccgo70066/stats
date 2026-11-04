@@ -93,6 +93,10 @@ func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 	group.POST("/balance_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.BalanceLogs)
 	group.POST("/score_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.ScoreLogs)
 
+	// 渠道收款账号（独立权限节点 promotion/channel/payment）： GET 读取、POST 保存，均按渠道数据权限校验
+	group.GET("/payment/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Payments)
+	group.POST("/payment/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SavePayments)
+
 	// 当前登录管理员绑定的推广公司与业务员：供前端新增/编辑渠道时锁定对应字段
 	group.GET("/identity", middleware.AdminAuth(), h.GetMyIdentity)
 
@@ -156,6 +160,45 @@ func respondChannelLogs(c *gin.Context, list any, total int64) {
 		"list":  list,
 		"total": total,
 	}))
+}
+
+// Payments 指定渠道的收款账号（银行卡 / 钱包各最多一条）
+func (h *PromotionChannelHandler) Payments(c *gin.Context) {
+	admin := middleware.GetAdmin(c)
+	if admin == nil {
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		return
+	}
+
+	list, err := h.svc.ChannelPayments(c.Request.Context(), c.Param("pk"), admin.ID)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c, httpx.WithData(gin.H{"list": list}))
+}
+
+// SavePayments 保存指定渠道的收款账号
+func (h *PromotionChannelHandler) SavePayments(c *gin.Context) {
+	admin := middleware.GetAdmin(c)
+	if admin == nil {
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		return
+	}
+
+	var req dto.ChannelPaymentSaveRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		return
+	}
+
+	if err := h.svc.SaveChannelPayments(c.Request.Context(), c.Param("pk"), req, admin.ID); err != nil {
+		httpx.Fail(c, httpx.WithMessage("保存失败: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c)
 }
 
 // GetMyIdentity 返回当前登录管理员绑定的公司与业务员 ID
