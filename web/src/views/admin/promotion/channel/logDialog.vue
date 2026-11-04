@@ -1,22 +1,20 @@
 <template>
-    <!-- 渠道变动记录对话框：收益变动与积分变动共用，按当前操作类型切换列与请求接口 -->
-    <el-dialog
+    <!-- 渠道变动记录抽屉：收益变动与积分变动共用，按当前操作类型切换列与请求接口 -->
+    <el-drawer
         class="ag-operate-dialog channel-log-dialog"
+        direction="rtl"
         :close-on-click-modal="false"
         :model-value="!!logType"
         :title="logTitle"
-        width="1000px"
+        size="1000px"
         @close="manager.toggleForm"
     >
-        <div class="channel-log-channel">
-            <span class="channel-log-channel-label">{{ t('promotion.channel.name') }}</span>
-            <span>{{ row?.name }}</span>
-        </div>
+
         <div class="channel-log-table">
             <TableHeader :manager="logManager" v-model:com-search="logManager.comSearch" :buttons="['refresh', 'comSearch', 'quickSearch']" />
             <Table ref="tableRef" :manager="logManager" />
         </div>
-    </el-dialog>
+    </el-drawer>
 </template>
 
 <script setup lang="ts">

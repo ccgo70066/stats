@@ -37,61 +37,73 @@ import SetScoreDialog from './setScoreDialog.vue'
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
 
-// 以下按钮均对应本页的独立权限节点（set_score、balance_log、score_log），需单独鉴权（自定义 name 的按钮不会被自动过滤）
+// 编辑显示在外层（走渲染器内置的 edit 鉴权分支 auth('update')）；其余操作项过多，统一收进单个下拉按钮
+// 下拉子项各自按独立权限节点鉴权（set_score、balance_log、score_log、payment、delete）；删除为 confirm 子项，点击将弹二次确认框
 const optButtons: OptButton[] = [
+    ...getDefaultOptButtons(['edit']),
     {
-        render: 'tip',
-        name: 'set_score',
-        title: t('promotion.channel.setScore'),
-        text: '',
-        type: 'warning',
-        icon: 'lucide-trending-up',
-        class: 'table-row-set-score',
-        display: () => auth('set_score'),
-        click: (row: TableRow) => {
-            openSetScore(row)
-        },
-    },
-    {
-        render: 'tip',
-        name: 'balance_log',
-        title: t('promotion.channel.balanceLog'),
-        text: '',
-        type: 'success',
-        icon: 'lucide-coins',
-        class: 'table-row-balance-log',
-        display: () => auth('balance_log'),
-        click: (row: TableRow) => {
-            openLog(row, 'balance_log')
-        },
-    },
-    {
-        render: 'tip',
-        name: 'score_log',
-        title: t('promotion.channel.scoreLog'),
-        text: '',
-        type: 'info',
-        icon: 'lucide-star',
-        class: 'table-row-score-log',
-        display: () => auth('score_log'),
-        click: (row: TableRow) => {
-            openLog(row, 'score_log')
-        },
-    },
-    {
-        render: 'tip',
-        name: 'payment',
-        title: t('promotion.channel.payment'),
+        render: 'dropdown',
+        name: 'more',
+        title: t('common.operate'),
         text: '',
         type: 'primary',
-        icon: 'lucide-credit-card',
-        class: 'table-row-payment',
-        display: () => auth('payment'),
-        click: (row: TableRow) => {
-            openPayment(row)
-        },
+        icon: 'lucide-ellipsis',
+        class: 'table-row-more',
+        children: [
+            {
+                render: 'tip',
+                name: 'set_score',
+                title: t('promotion.channel.setScore'),
+                text: '',
+                type: 'warning',
+                icon: 'lucide-trending-up',
+                display: () => auth('set_score'),
+                click: (row: TableRow) => {
+                    openSetScore(row)
+                },
+            },
+            {
+                render: 'tip',
+                name: 'balance_log',
+                title: t('promotion.channel.balanceLog'),
+                text: '',
+                type: 'success',
+                icon: 'lucide-coins',
+                display: () => auth('balance_log'),
+                click: (row: TableRow) => {
+                    openLog(row, 'balance_log')
+                },
+            },
+            {
+                render: 'tip',
+                name: 'score_log',
+                title: t('promotion.channel.scoreLog'),
+                text: '',
+                type: 'info',
+                icon: 'lucide-star',
+                display: () => auth('score_log'),
+                click: (row: TableRow) => {
+                    openLog(row, 'score_log')
+                },
+            },
+            {
+                render: 'tip',
+                name: 'payment',
+                title: t('promotion.channel.payment'),
+                text: '',
+                type: 'primary',
+                icon: 'lucide-credit-card',
+                display: () => auth('payment'),
+                click: (row: TableRow) => {
+                    openPayment(row)
+                },
+            },
+            ...getDefaultOptButtons(['delete']).map((btn) => ({
+                ...btn,
+                display: () => auth('delete'),
+            })),
+        ],
     },
-    ...getDefaultOptButtons(['edit', 'delete']),
 ]
 
 // 打开设置经验弹窗：深克隆行数据，避免弹窗内的改动影响表格
@@ -251,7 +263,7 @@ const tableManager = useTableManager({
                 width: 160,
                 sortable: 'custom',
             },
-            { label: t('common.operate'), align: 'center', width: 300, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            { label: t('common.operate'), align: 'center', width: 120, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'weigh',

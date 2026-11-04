@@ -124,9 +124,9 @@ declare global {
      */
     interface OptButton {
         /**
-         * 渲染方式:basic=普通按钮,tip=带提示的按钮,confirm=带确认框的按钮,sort=拖动排序按钮
+         * 渲染方式:basic=普通按钮,tip=带提示的按钮,confirm=带确认框的按钮,sort=拖动排序按钮,dropdown=下拉按钮（子项收进下拉菜单）
          */
-        render: 'basic' | 'tip' | 'confirm' | 'sort'
+        render: 'basic' | 'tip' | 'confirm' | 'sort' | 'dropdown'
 
         /**
          * 按钮名称，同时将作为触发表格内事件（onTableAction）时的事件名
@@ -186,6 +186,12 @@ declare global {
         popconfirm?: TableContextDataFun<PopconfirmProps>
         // 是否禁用 title 提示，此值通常由系统动态调整以确保提示的显示效果
         disabledTip?: boolean
+
+        /**
+         * render=dropdown 时的子按钮数组，每项仍为一个 OptButton（不支持再嵌套下拉）
+         * 子项的 title 作为下拉菜单项文字，click/name 决定点击行为；子项 render=confirm 时点击将弹出二次确认框
+         */
+        children?: OptButton[]
     }
 
     /**
