@@ -5,9 +5,13 @@ package biz
 // 匿名嵌入 UserBusiness，字段平铺于同一张表
 type AnchorPowers struct {
 	BaseBoxPower      int `gorm:"column:base_box_power" json:"base_box_power"`           // 开箱功能
-	BoxPlayLevel      int `gorm:"column:box_play_level" json:"box_play_level"`           // 开箱档位（第一至第五档，上浮出红率）
+	BoxPlayLevel      int `gorm:"column:box_play_level" json:"box_play_level"`           // 开箱出红档位（第一至第五档，上浮出红率）
+	BoxPlayLevel2     int `gorm:"column:box_play_level2" json:"box_play_level2"`         // 开箱出金档位（第一至第五档）
+	BoxPlayLevel3     int `gorm:"column:box_play_level3" json:"box_play_level3"`         // 开箱出紫档位（第一至第五档）
 	BattlePower       int `gorm:"column:battle_power" json:"battle_power"`               // 对战功能
-	BattleLevel       int `gorm:"column:battle_level" json:"battle_level"`               // 对战档位（第一至第五档，上浮出红率）
+	BattleLevel       int `gorm:"column:battle_level" json:"battle_level"`               // 对战出红档位（第一至第五档，上浮出红率）
+	BattleLevel2      int `gorm:"column:battle_level2" json:"battle_level2"`             // 对战出金档位（第一至第五档）
+	BattleLevel3      int `gorm:"column:battle_level3" json:"battle_level3"`             // 对战出紫档位（第一至第五档）
 	BoxBottomPower    int `gorm:"column:box_bottom_power" json:"box_bottom_power"`       // 开箱不走沉底
 	BattleBottomPower int `gorm:"column:battle_bottom_power" json:"battle_bottom_power"` // 对战不走沉底
 	AmountLevel       int `gorm:"column:amount_level" json:"amount_level"`               // 出红功能（每 N 次必出红）
@@ -59,7 +63,11 @@ func (p AnchorPowers) Normalize() AnchorPowers {
 	p.RecoveryPower = binary(p.RecoveryPower)
 
 	p.BoxPlayLevel = clamp(p.BoxPlayLevel, MaxTierLevel)
+	p.BoxPlayLevel2 = clamp(p.BoxPlayLevel2, MaxTierLevel)
+	p.BoxPlayLevel3 = clamp(p.BoxPlayLevel3, MaxTierLevel)
 	p.BattleLevel = clamp(p.BattleLevel, MaxTierLevel)
+	p.BattleLevel2 = clamp(p.BattleLevel2, MaxTierLevel)
+	p.BattleLevel3 = clamp(p.BattleLevel3, MaxTierLevel)
 	p.AmountLevel = clamp(p.AmountLevel, MaxRedLevel)
 	return p
 }
@@ -70,8 +78,12 @@ func (p AnchorPowers) ColumnValues() map[string]any {
 	return map[string]any{
 		"base_box_power":      p.BaseBoxPower,
 		"box_play_level":      p.BoxPlayLevel,
+		"box_play_level2":     p.BoxPlayLevel2,
+		"box_play_level3":     p.BoxPlayLevel3,
 		"battle_power":        p.BattlePower,
 		"battle_level":        p.BattleLevel,
+		"battle_level2":       p.BattleLevel2,
+		"battle_level3":       p.BattleLevel3,
 		"box_bottom_power":    p.BoxBottomPower,
 		"battle_bottom_power": p.BattleBottomPower,
 		"amount_level":        p.AmountLevel,

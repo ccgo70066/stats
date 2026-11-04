@@ -10,9 +10,13 @@ const controllerURL = '/admin/user/'
  */
 export interface UserAnchorPowers {
     base_box_power: number // 开箱功能
-    box_play_level: number // 开箱档位（1-5 档）
+    box_play_level: number // 开箱出红档位（1-5 档）
+    box_play_level2: number // 开箱出金档位（1-5 档）
+    box_play_level3: number // 开箱出紫档位（1-5 档）
     battle_power: number // 对战功能
-    battle_level: number // 对战档位（1-5 档）
+    battle_level: number // 对战出红档位（1-5 档）
+    battle_level2: number // 对战出金档位（1-5 档）
+    battle_level3: number // 对战出紫档位（1-5 档）
     box_bottom_power: number // 开箱不走沉底
     battle_bottom_power: number // 对战不走沉底
     amount_level: number // 出红功能（1-10 次必出红）

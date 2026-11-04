@@ -24,19 +24,23 @@ optNo: No
 optClose: Off
 optOpen: On
 powerBaseBox: Box opening
-powerBoxLevel: Box tier
+powerBoxLevel: Box red tier
+powerBoxLevel2: Box gold tier
+powerBoxLevel3: Box purple tier
 powerBattle: Battle
-powerBattleLevel: Battle tier
+powerBattleLevel: Battle red tier
+powerBattleLevel2: Battle gold tier
+powerBattleLevel3: Battle purple tier
 powerBoxBottom: Skip box bottom
 powerBattleBottom: Skip battle bottom
 powerRed: Red guarantee
 powerRoll: Roll room
 powerRecovery: Recovery
-tier1: Tier 1 (+1% red rate)
-tier2: Tier 2 (+2% red rate)
-tier3: Tier 3 (+3% red rate)
-tier4: Tier 4 (+4% red rate)
-tier5: Tier 5 (+5% red rate)
+tier1: Tier 1 (+1% rate)
+tier2: Tier 2 (+2% rate)
+tier3: Tier 3 (+3% rate)
+tier4: Tier 4 (+4% rate)
+tier5: Tier 5 (+5% rate)
 red1: Guaranteed red every 1 open
 red2: Guaranteed red every 2 opens
 red3: Guaranteed red every 3 opens

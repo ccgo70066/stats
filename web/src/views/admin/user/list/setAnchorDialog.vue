@@ -91,8 +91,12 @@ const redOptions = computed(() => Array.from({ length: 10 }, (_, index) => ({ va
 const powerItems = computed<PowerItem[]>(() => [
     { key: 'base_box_power', label: t('user.list.powerBaseBox'), toggle: { on: t('user.list.optYes'), off: t('user.list.optNo') } },
     { key: 'box_play_level', label: t('user.list.powerBoxLevel'), options: tierOptions.value },
+    { key: 'box_play_level2', label: t('user.list.powerBoxLevel2'), options: tierOptions.value },
+    { key: 'box_play_level3', label: t('user.list.powerBoxLevel3'), options: tierOptions.value },
     { key: 'battle_power', label: t('user.list.powerBattle'), toggle: { on: t('user.list.optYes'), off: t('user.list.optNo') } },
     { key: 'battle_level', label: t('user.list.powerBattleLevel'), options: tierOptions.value },
+    { key: 'battle_level2', label: t('user.list.powerBattleLevel2'), options: tierOptions.value },
+    { key: 'battle_level3', label: t('user.list.powerBattleLevel3'), options: tierOptions.value },
     { key: 'box_bottom_power', label: t('user.list.powerBoxBottom'), toggle: { on: t('user.list.optOpen'), off: t('user.list.optClose') } },
     {
         key: 'battle_bottom_power',
@@ -108,8 +112,12 @@ const powerItems = computed<PowerItem[]>(() => [
 const defaultPowers = (): UserAnchorPowers => ({
     base_box_power: 1,
     box_play_level: 0,
+    box_play_level2: 0,
+    box_play_level3: 0,
     battle_power: 1,
     battle_level: 0,
+    battle_level2: 0,
+    battle_level3: 0,
     box_bottom_power: 0,
     battle_bottom_power: 0,
     amount_level: 0,
