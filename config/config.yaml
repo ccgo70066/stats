@@ -17,6 +17,17 @@ token:
   expire:
     admin: 72           # 管理员 token 有效期，单位: 小时（3 天）
     admin_remember: 720 # 管理员 token 有效期（记住登录），单位: 小时（30 天）
+    channel: 168        # 渠道端 token 有效期，单位: 小时（7 天）
+
+# 邮件发送配置（SMTP），用于渠道端邮箱验证码
+# 465 端口自动走 SSL，其余端口优先 STARTTLS；真实密钥请写在 .env.yaml（不入库）
+mail:
+  host: ""
+  port: 465
+  username: ""
+  password: ""
+  from: ""       # 发件人邮箱，留空时回退 username
+  from_name: ""  # 发件人显示名称，可空
 
 cdn:
   # 内容分发网络 URL，末尾不带 `/`

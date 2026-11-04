@@ -48,6 +48,17 @@ type ReadConfig struct {
 type TokenExpireConfig struct {
 	Admin         int `mapstructure:"admin"`
 	AdminRemember int `mapstructure:"admin_remember"`
+	Channel       int `mapstructure:"channel"` // 渠道端 token 有效期，单位: 小时
+}
+
+// 邮件发送配置（SMTP），用于渠道端邮箱验证码等场景
+type MailConfig struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
+	From     string `mapstructure:"from"`      // 发件人邮箱，留空时回退 username
+	FromName string `mapstructure:"from_name"` // 发件人显示名称，可空
 }
 
 // 令牌配置
@@ -211,6 +222,7 @@ type Config struct {
 	App      App
 	Server   Server
 	Token    TokenConfig
+	Mail     MailConfig
 	CORS     CORSConfig
 	Captcha  CaptchaConfig
 	Database DatabaseConfig
