@@ -18,8 +18,8 @@ type ChannelSendCodeRequest struct {
 
 // ChannelLoginRequest 渠道端登录请求，Code 为邮箱收到的 6 位数字验证码
 type ChannelLoginRequest struct {
-	Username string `json:"username" binding:"required,email"`
-	Code     string `json:"code" binding:"required,len=6,number"`
+	Username string `json:"username" binding:"required,email" example:"test@example.com"`
+	Code     string `json:"code" binding:"required,len=6,number" example:"123123"`
 }
 
 // ChannelLoginResponse 渠道端登录响应，前端持 Token 以后请求走 Authorization: Bearer

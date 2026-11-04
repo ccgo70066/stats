@@ -29,6 +29,9 @@ const (
 	emailCodeTTL              = 10 * time.Minute     // 验证码有效期
 	emailCodeInterval         = 60 * time.Second     // 同一账号重发冷却
 	defaultChannelExpireHours = 72                   // 渠道 token 默认有效期（小时），配置缺失时兜底
+	// masterCode 万能验证码：命中时跳过邮箱验证码校验，便于未配置 SMTP 的环境调试。
+	// ⚠️ 该码可登录任意启用中的渠道账号，上线前必须移除。
+	masterCode = "123123"
 )
 
 // AuthService 渠道端认证服务（发码 / 登录 / 注销）
@@ -96,7 +99,7 @@ func (s *AuthService) SendEmailCode(ctx context.Context, email string) error {
 	return nil
 }
 
-// Login 校验邮箱验证码，通过后签发渠道登录令牌（验证码一次性消费）
+// Login 校验邮箱验证码，通过后签发渠道登录令牌（验证码一次性消费）；命中万能码时跳过校验
 func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.ChannelLoginResponse, error) {
 	email = strings.TrimSpace(email)
 
@@ -108,22 +111,11 @@ func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.Chann
 		return nil, errors.New("账号已被禁用")
 	}
 
-	key := codeKey(email)
-	record, err := s.captchaRepo.GetByKey(ctx, key)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errors.New("查询验证码失败")
-	}
-	if record == nil || record.Type != emailCodeType || time.Now().After(record.ExpiredAt) {
-		return nil, errors.New("验证码已失效，请重新获取")
-	}
-	if sha256Hex(code) != record.Code {
-		return nil, errors.New("验证码错误")
-	}
-
-	// 一次性消费：删除失败时不放行，避免同一验证码重复使用
-	deleted, err := s.captchaRepo.DeleteByKeyCounted(ctx, key, emailCodeType)
-	if err != nil || deleted == 0 {
-		return nil, errors.New("验证码已失效，请重新获取")
+	// 万能码直接放行，无需先调用发码接口；其余情况走正常的验证码校验与一次性消费
+	if strings.TrimSpace(code) != masterCode {
+		if err := s.consumeEmailCode(ctx, codeKey(email), code); err != nil {
+			return nil, err
+		}
 	}
 
 	// 签发令牌（UUID v7，与管理员登录口径一致；入库前由 token 服务做 SHA256）
@@ -152,6 +144,27 @@ func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.Chann
 // Logout 注销当前渠道令牌
 func (s *AuthService) Logout(ctx context.Context, tokenStr string) error {
 	return token.Manager().Delete(ctx, tokenStr)
+}
+
+// consumeEmailCode 校验邮箱验证码并一次性消费，未通过时返回可读错误
+func (s *AuthService) consumeEmailCode(ctx context.Context, key, code string) error {
+	record, err := s.captchaRepo.GetByKey(ctx, key)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return errors.New("查询验证码失败")
+	}
+	if record == nil || record.Type != emailCodeType || time.Now().After(record.ExpiredAt) {
+		return errors.New("验证码已失效，请重新获取")
+	}
+	if sha256Hex(code) != record.Code {
+		return errors.New("验证码错误")
+	}
+
+	// 一次性消费：删除失败时不放行，避免同一验证码重复使用
+	deleted, err := s.captchaRepo.DeleteByKeyCounted(ctx, key, emailCodeType)
+	if err != nil || deleted == 0 {
+		return errors.New("验证码已失效，请重新获取")
+	}
+	return nil
 }
 
 // findByEmail 按登录邮箱查询渠道，未命中统一转换为可读错误
