@@ -63,8 +63,9 @@ type MailConfig struct {
 
 // 令牌配置
 type TokenConfig struct {
-	Driver string            `mapstructure:"driver"`
-	Expire TokenExpireConfig `mapstructure:"expire"`
+	Driver     string            `mapstructure:"driver"`
+	Expire     TokenExpireConfig `mapstructure:"expire"`
+	MasterCode string            `mapstructure:"master_code"`
 }
 
 // 图标元数据配置

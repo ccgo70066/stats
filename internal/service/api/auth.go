@@ -29,9 +29,6 @@ const (
 	emailCodeTTL              = 10 * time.Minute     // 验证码有效期
 	emailCodeInterval         = 60 * time.Second     // 同一账号重发冷却
 	defaultChannelExpireHours = 72                   // 渠道 token 默认有效期（小时），配置缺失时兜底
-	// masterCode 万能验证码：命中时跳过邮箱验证码校验，便于未配置 SMTP 的环境调试。
-	// ⚠️ 该码可登录任意启用中的渠道账号，上线前必须移除。
-	masterCode = "123123"
 )
 
 // AuthService 渠道端认证服务（发码 / 登录 / 注销）
@@ -99,7 +96,7 @@ func (s *AuthService) SendEmailCode(ctx context.Context, email string) error {
 	return nil
 }
 
-// Login 校验邮箱验证码，通过后签发渠道登录令牌（验证码一次性消费）；命中万能码时跳过校验
+// Login 校验邮箱验证码，通过后签发渠道登录令牌（验证码一次性消费）；配置了万能码时跳过校验
 func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.ChannelLoginResponse, error) {
 	email = strings.TrimSpace(email)
 
@@ -111,8 +108,8 @@ func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.Chann
 		return nil, errors.New("账号已被禁用")
 	}
 
-	// 万能码直接放行，无需先调用发码接口；其余情况走正常的验证码校验与一次性消费
-	if strings.TrimSpace(code) != masterCode {
+	// 万能码（配置 token.master_code，仅供调试）：仅当配置非空且与传入码相等时放行，无需先调用发码接口
+	if master := strings.TrimSpace(config.Get().Token.MasterCode); master == "" || master != strings.TrimSpace(code) {
 		if err := s.consumeEmailCode(ctx, codeKey(email), code); err != nil {
 			return nil, err
 		}
