@@ -1,5 +1,32 @@
 package dto
 
+import "github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+
+// PromocodeRow 促销码列表行
+// 取业务库 aa_payx_promocode 联查 aa_user 得到所属用户昵称与渠道编码，
+// 渠道 / 业务员 / 公司 取自主库推广数据，在服务层按渠道编码批量补全
+type PromocodeRow struct {
+	biz.PayxPromocode
+
+	// Nickname 所属用户昵称，联查 aa_user 补出
+	Nickname string `json:"nickname"`
+	// ChannelCode 所属用户渠道编码，联查 aa_user 补出（数据权限过滤列，不随详情输出可忽略）
+	ChannelCode string `json:"channel_code"`
+
+	// PromotionInfo 渠道 / 业务员 / 公司，服务层跨库补全
+	PromotionInfo
+}
+
+// PromocodeFormRequest 促销码新增 / 编辑表单请求
+// 仅暴露可编辑字段，use_count / total_amount 等由业务系统维护，不接受前端提交
+type PromocodeFormRequest struct {
+	UserID int     `json:"user_id" binding:"required"` // 所属用户 ID，须在当前管理员数据权限可见范围内
+	Code   string  `json:"code" binding:"required,max=50"`
+	Type   int     `json:"type" binding:"required,oneof=1 2"` // 1=比例，2=固定
+	Value  float64 `json:"value" binding:"gte=0"`             // 数值：比例类型为百分数，受 promocode_max_limit 封顶；固定类型为金额
+	Status int     `json:"status" binding:"oneof=0 1"`        // 1=启用，0=禁用
+}
+
 // ChannelSetScoreRequest 设置渠道经验请求参数
 type ChannelSetScoreRequest struct {
 	LevelID uint   `json:"level_id" binding:"required"`     // 目标等级 ID，以该等级的充值门槛作为渠道经验值

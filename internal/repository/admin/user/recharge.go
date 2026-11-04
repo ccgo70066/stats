@@ -40,6 +40,9 @@ var rechargeColumns = map[string]string{
 	"currency_code": orderAlias + ".currency_code",
 }
 
+// rechargeFuzzyIntColumns 允许按片段模糊匹配的整型列：命中这些列的 LIKE 条件先按方言转为文本再比较
+var rechargeFuzzyIntColumns = map[string]struct{}{"user_id": {}}
+
 // rechargeSortColumns 可排序列，未收录的排序请求回落到默认排序
 var rechargeSortColumns = map[string]string{
 	"id":           orderAlias + ".id",
@@ -113,6 +116,10 @@ func (r *RechargeRepository) ListRows(ctx context.Context, q RechargeQuery) ([]d
 					continue
 				}
 				op := normalizeLike(f.Operator, r.DB().Dialector.Name())
+				// 整型列（如下单用户 ID）参与模糊匹配时先按方言转为文本，避免整型与模式串直接比较
+				if _, isInt := rechargeFuzzyIntColumns[f.Field]; isInt && repository.IsLikeOp(op) {
+					col = repository.LikeTextCol(col, r.DB().Dialector.Name())
+				}
 				if expr := leafExpr(col, op, f.Value); expr != nil {
 					exprs = append(exprs, expr)
 				}

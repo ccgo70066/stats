@@ -88,7 +88,7 @@ func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID ui
 
 // buildFilters 将前端筛选条件转换为仓储过滤条件
 // 伪字段 channel_id / promoter_id / company_id 解析为 channel_code IN 条件，
-// 与数据权限的渠道白名单以 AND 叠加（等价于取交集）；ID 上的模糊条件收敛为等值匹配；其余字段交由仓储列白名单映射
+// 与数据权限的渠道白名单以 AND 叠加（等价于取交集）；整型列（如 ID）的模糊条件原样下推，由仓储按方言转文本后 LIKE；其余字段交由仓储列白名单映射
 func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, permCodes []string, unrestricted bool) ([]repoUser.FilterGroup, error) {
 	groups := make([]repoUser.FilterGroup, 0, len(wg)+1)
 
@@ -112,15 +112,7 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 				// 空集合以 IN (NULL) 表达「无匹配」，与权限过滤同样取交集
 				filters = append(filters, repoUser.Filter{Field: "channel_code", Operator: "IN", Value: codes})
 			default:
-				// 快速搜索对所有参与列统一下发 ILIKE，而 ID 是整型列不能与模式串比较
-				// 纯数字关键词收敛为等值匹配，否则丢弃该条件（同组内其余模糊条件仍然保留）
-				if converted, ok := adaptIDFilter(w.Field, op, w.Value); ok {
-					filters = append(filters, converted)
-					continue
-				}
-				if dropIDLike(w.Field, op) {
-					continue
-				}
+				// ID 等整型列的模糊条件下发给仓储层，由仓储按方言将列转为文本后 LIKE，实现按键值片段模糊匹配
 				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})
 			}
 		}
@@ -135,38 +127,6 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 		})
 	}
 	return groups, nil
-}
-
-// dropIDLike 判断一条 ID 条件是否必须丢弃
-// ID 为整型列，MySQL 下整型与模式串比较结果不可控，PostgreSQL 直接报类型不匹配；
-// 模糊操作符中只有正向匹配能被收敛为等值，其余（如 NOT ILIKE）无法等价表达，只能丢弃
-func dropIDLike(field, op string) bool {
-	if field != "id" {
-		return false
-	}
-	switch op {
-	case "LIKE", "ILIKE", "NOT LIKE", "NOT ILIKE":
-		return true
-	}
-	return false
-}
-
-// adaptIDFilter 将 ID 上的模糊条件转换为等值条件，关键词非纯数字时返回 false
-// 整型主键不可能命中含字母的关键词，丢弃后既保持 SQL 合法，也不影响同组内其他列的模糊匹配
-func adaptIDFilter(field, op string, value any) (repoUser.Filter, bool) {
-	if field != "id" || (op != "LIKE" && op != "ILIKE") {
-		return repoUser.Filter{}, false
-	}
-
-	str, ok := value.(string)
-	if !ok {
-		return repoUser.Filter{}, false
-	}
-	id, err := strconv.ParseUint(strings.TrimSpace(str), 10, 64)
-	if err != nil || id == 0 {
-		return repoUser.Filter{}, false
-	}
-	return repoUser.Filter{Field: "id", Operator: "=", Value: id}, true
 }
 
 // CodesByPromotionFilter 解析渠道类筛选值为渠道编码集合

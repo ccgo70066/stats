@@ -2,7 +2,6 @@ package user
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
@@ -98,15 +97,7 @@ func (s *RechargeService) buildFilters(ctx context.Context, wg []service.WhereGr
 				// 空集合以 IN (NULL) 表达「无匹配」，与权限过滤同样取交集
 				filters = append(filters, repoUser.Filter{Field: "channel_code", Operator: "IN", Value: codes})
 			default:
-				// 快速搜索对所有参与列统一下发 ILIKE，而用户 ID 是整型列不能与模式串比较
-				// 纯数字关键词收敛为等值匹配，否则丢弃该条件（同组内其余模糊条件仍然保留）
-				if converted, ok := adaptIntFilter(w.Field, op, w.Value); ok {
-					filters = append(filters, converted)
-					continue
-				}
-				if dropIntLike(w.Field, op) {
-					continue
-				}
+				// 下单用户 ID 等整型列的模糊条件下发给仓储层，由仓储按方言将列转为文本后 LIKE，实现按键值片段模糊匹配
 				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})
 			}
 		}
@@ -121,43 +112,4 @@ func (s *RechargeService) buildFilters(ctx context.Context, wg []service.WhereGr
 		})
 	}
 	return groups, nil
-}
-
-// intLikeFields 参与快速搜索的整型列，模糊匹配需收敛为等值或丢弃
-var intLikeFields = map[string]struct{}{"user_id": {}}
-
-// dropIntLike 判断整型列上的模糊条件是否必须丢弃
-// 整型列与模式串比较在 MySQL 下结果不可控、PostgreSQL 直接报类型不匹配，
-// 模糊操作符中只有正向匹配能被收敛为等值，其余（如 NOT ILIKE）无法等价表达，只能丢弃
-func dropIntLike(field, op string) bool {
-	if _, ok := intLikeFields[field]; !ok {
-		return false
-	}
-	switch op {
-	case "LIKE", "ILIKE", "NOT LIKE", "NOT ILIKE":
-		return true
-	}
-	return false
-}
-
-// adaptIntFilter 将整型列上的模糊条件转换为等值条件，关键词非纯数字时返回 false
-func adaptIntFilter(field, op string, value any) (repoUser.Filter, bool) {
-	if _, ok := intLikeFields[field]; !ok {
-		return repoUser.Filter{}, false
-	}
-	switch op {
-	case "LIKE", "ILIKE":
-	default:
-		return repoUser.Filter{}, false
-	}
-
-	str, ok := value.(string)
-	if !ok {
-		return repoUser.Filter{}, false
-	}
-	id, err := strconv.ParseUint(strings.TrimSpace(str), 10, 64)
-	if err != nil || id == 0 {
-		return repoUser.Filter{}, false
-	}
-	return repoUser.Filter{Field: field, Operator: "=", Value: id}, true
 }

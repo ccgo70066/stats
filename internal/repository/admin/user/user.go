@@ -39,6 +39,10 @@ var queryColumns = map[string]string{
 	"balance":        businessAlias + ".amount",
 }
 
+// userFuzzyIntColumns 允许按片段模糊匹配的整型列：命中这些列的 LIKE 条件会先把列转为文本再比较，
+// 使整型 ID 也能按键值片段模糊命中（转换细节见 repository.LikeTextCol）
+var userFuzzyIntColumns = map[string]struct{}{"id": {}}
+
 // Filter 一条列表过滤条件，Operator 必须是已完成别名解析的 SQL 操作符
 type Filter struct {
 	Field    string
@@ -105,6 +109,10 @@ func (r *UserRepository) ListRows(ctx context.Context, q ListQuery) ([]dto.UserR
 					continue
 				}
 				op := normalizeLike(f.Operator, r.DB().Dialector.Name())
+				// 整型列（如 ID）参与模糊匹配时先按方言转为文本，避免整型与模式串直接比较
+				if _, isInt := userFuzzyIntColumns[f.Field]; isInt && repository.IsLikeOp(op) {
+					col = repository.LikeTextCol(col, r.DB().Dialector.Name())
+				}
 				if expr := leafExpr(col, op, f.Value); expr != nil {
 					exprs = append(exprs, expr)
 				}
@@ -235,7 +243,7 @@ func leafExpr(column, op string, value any) clause.Expression {
 			return nil
 		}
 		return gorm.Expr(column+" "+op+" ? AND ?", strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]))
-	case "LIKE", "NOT LIKE":
+	case "LIKE", "NOT LIKE", "ILIKE", "NOT ILIKE":
 		v := value
 		if str, ok := v.(string); ok && !strings.Contains(str, "%") {
 			v = "%" + str + "%"

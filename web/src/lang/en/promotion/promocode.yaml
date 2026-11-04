@@ -1,0 +1,15 @@
+code: Promocode
+userId: User
+nickname: Nickname
+type: Type
+typeRatio: Ratio
+typeFixed: Fixed
+value: Value
+ratioLimitTip: Ratio type is capped at {max}%
+useCount: Use count
+totalAmount: Total amount
+channelName: Channel name
+promoterName: Promoter name
+companyName: Company name
+statusEnabled: Enabled
+statusDisabled: Disabled

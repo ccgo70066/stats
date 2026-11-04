@@ -239,3 +239,23 @@ func (r *Repository[T]) Schema() (*schema.Schema, error) {
 	}
 	return stmt.Schema, nil
 }
+
+// IsLikeOp 判断操作符是否属于模糊匹配族
+// 整型列不能直接与模式串比较，命中此判断的列需先经 LikeTextCol 转为文本
+func IsLikeOp(op string) bool {
+	switch op {
+	case "LIKE", "NOT LIKE", "ILIKE", "NOT ILIKE":
+		return true
+	}
+	return false
+}
+
+// LikeTextCol 将列转换为文本表达式，使整型列也能参与 LIKE 模糊匹配（方言感知）
+// 直接在整型列上使用 LIKE：MySQL 走隐式转换结果不可控，PostgreSQL 直接报类型不匹配；
+// 统一转文本后比较，MySQL 用 CAST(col AS CHAR)，PostgreSQL 用 CAST(col AS TEXT)
+func LikeTextCol(col, dialect string) string {
+	if strings.EqualFold(dialect, "postgres") || strings.EqualFold(dialect, "postgresql") {
+		return "CAST(" + col + " AS TEXT)"
+	}
+	return "CAST(" + col + " AS CHAR)"
+}

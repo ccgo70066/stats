@@ -31,6 +31,8 @@ func NewHandler(svc *svcUser.Service) *Handler {
 // RegisterRoutes 注册路由
 func (h *Handler) RegisterRoutes(group *gin.RouterGroup) {
 	group.POST("/list", middleware.AdminAuth(), middleware.AdminPermission(), h.List)
+	// 用户下拉数据源：仅登录验权，供促销码等模块在表单中选择所属用户（同样经数据权限收窄）
+	group.POST("/options", middleware.AdminAuth(), h.List)
 	group.POST("/set_anchor/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetAnchor)
 	group.POST("/reward/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Reward)
 	group.POST("/punish/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Punish)

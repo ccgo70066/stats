@@ -44,6 +44,18 @@ export function generateChannelCode() {
 }
 
 /**
+ * 获取比例类型促销码的封顶值
+ * 取业务库 aa_config 中 promocode_max_limit 配置，供促销码表单在「比例」类型下限制数值输入上限
+ * @returns max_limit=封顶值，enabled=配置是否存在且可解析（不存在时前端不设上限）
+ */
+export function getPromocodeMaxLimit() {
+    return request<{ max_limit: number; enabled: boolean }>({
+        url: '/admin/promotion/promocode/max_limit',
+        method: 'GET',
+    })
+}
+
+/**
  * 设置推广渠道经验
  * 经验将被设为所选等级的充值门槛，渠道等级由后端按等级表门槛自动重算，变更原因记入积分变动日志
  * @param pk 渠道 ID
