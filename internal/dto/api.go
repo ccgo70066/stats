@@ -68,7 +68,7 @@ type WithdrawRule struct {
 
 // WithdrawApplyRequest 渠道端提现申请请求
 // type: bank=银行卡、wallet=钱包、coin=平台币；bank / wallet 使用后台已维护的收款账号，
-// coin 必须提交目标用户 ID（限本渠道名下用户）
+// coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属渠道）
 type WithdrawApplyRequest struct {
 	Type   string  `json:"type" binding:"required,oneof=bank wallet coin" example:"bank"`
 	Amount float64 `json:"amount" binding:"required,gt=0" example:"100"`

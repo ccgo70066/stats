@@ -19,7 +19,6 @@ import (
 	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	"github.com/ai-go-hub/ai-go-admin/pkg/random"
-	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -203,7 +202,7 @@ func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, re
 		row.AuditFree = true
 	}
 
-	// 收款信息取申请时的快照：银行卡 / 钱包必须已有后台维护的账号，平台币须是本渠道名下用户
+	// 收款信息取申请时的快照：银行卡 / 钱包必须已有后台维护的账号，平台币须是状态正常的普通用户或主播
 	switch typ {
 	case model.WithdrawTypeBank:
 		payment, perr := s.channelPayment(ctx, channelID, model.PaymentTypeBank)
@@ -221,7 +220,7 @@ func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, re
 		row.Currency = payment.Currency
 		row.Address = payment.Address
 	case model.WithdrawTypeCoin:
-		user, uerr := s.coinTargetUser(ctx, channelID, req.UserID)
+		user, uerr := s.coinTargetUser(ctx, req.UserID)
 		if uerr != nil {
 			return nil, uerr
 		}
@@ -290,9 +289,9 @@ func (s *PromotionWithdrawService) ListByChannel(ctx context.Context, channelID 
 	return list, total, nil
 }
 
-// SearchCoinUsers 平台币提现的目标用户检索：仅返回本渠道名下、状态正常的普通用户与主播，
+// SearchCoinUsers 平台币提现的目标用户检索：返回状态正常的普通用户与主播（不限归属渠道），
 // 纯数字按键值精确命中用户 ID，否则按昵称模糊匹配
-func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, channelID uint, keyword string) ([]dto.WithdrawUserOption, error) {
+func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, keyword string) ([]dto.WithdrawUserOption, error) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
 		return nil, errors.New("请输入用户 ID 或昵称")
@@ -302,18 +301,12 @@ func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, channelI
 		return nil, err
 	}
 
-	code, err := s.channelCode(ctx, channelID)
-	if err != nil {
-		return nil, err
-	}
-	if code == "" {
-		return nil, errors.New("当前渠道未配置渠道编码，无法检索名下用户")
-	}
-
+	// 关键词条件必须整体加括号：多个 Where 之间以 AND 拼接，而裸 OR 的优先级低于 AND，
+	// 不加括号会让昵称模糊分支脱离状态 / 身份过滤，检索到封禁用户与 robot
 	query := gorm.G[biz.User](db).
-		Where("channel_code = ? AND status = ? AND type IN ?", code, biz.UserStatusNormal, coinUserTypes)
+		Where("status = ? AND type IN ?", biz.UserStatusNormal, coinUserTypes)
 	if id, idErr := strconv.ParseUint(keyword, 10, 64); idErr == nil {
-		query = query.Where("id = ? OR nickname LIKE ?", id, "%"+keyword+"%")
+		query = query.Where("(id = ? OR nickname LIKE ?)", id, "%"+keyword+"%")
 	} else {
 		query = query.Where("nickname LIKE ?", "%"+keyword+"%")
 	}
@@ -808,22 +801,14 @@ func (s *PromotionWithdrawService) channelPayment(ctx context.Context, channelID
 	return &payment, nil
 }
 
-// coinTargetUser 校验平台币提现的目标用户：必须是本渠道名下、状态正常的普通用户或主播
-func (s *PromotionWithdrawService) coinTargetUser(ctx context.Context, channelID uint, userID int64) (*biz.User, error) {
+// coinTargetUser 校验平台币提现的目标用户：状态正常的普通用户或主播，不限归属渠道
+func (s *PromotionWithdrawService) coinTargetUser(ctx context.Context, userID int64) (*biz.User, error) {
 	if userID <= 0 {
 		return nil, errors.New("请选择平台币到账用户")
 	}
 	db, err := s.bizDB()
 	if err != nil {
 		return nil, err
-	}
-
-	code, err := s.channelCode(ctx, channelID)
-	if err != nil {
-		return nil, err
-	}
-	if code == "" {
-		return nil, errors.New("当前渠道未配置渠道编码，无法校验提现用户")
 	}
 
 	user, err := gorm.G[biz.User](db.WithContext(ctx)).Where("id = ?", userID).First(ctx)
@@ -839,25 +824,7 @@ func (s *PromotionWithdrawService) coinTargetUser(ctx context.Context, channelID
 	if !slicesContains(coinUserTypes, user.Type) {
 		return nil, errors.New("提现用户身份不支持接收平台币")
 	}
-	if strings.TrimSpace(user.ChannelCode) != code {
-		return nil, errors.New("只能提现到本渠道名下的用户")
-	}
 	return &user, nil
-}
-
-// channelCode 取渠道编码，作为业务库用户归属渠道的判定依据
-func (s *PromotionWithdrawService) channelCode(ctx context.Context, channelID uint) (string, error) {
-	channel, err := gorm.G[model.PromotionChannel](s.channelRepo.DB()).
-		Select("id", "code").
-		Where("id = ?", channelID).
-		First(ctx)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", errors.New("渠道不存在")
-		}
-		return "", err
-	}
-	return strings.TrimSpace(util.FromPtr(channel.Code)), nil
 }
 
 // bizDB 取业务库实例，未配置时返回错误（避免回落到主库查错表）
