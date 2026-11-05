@@ -18,6 +18,7 @@ import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
 import { usePromotionCascade } from '@/hooks/usePromotionCascade'
+import { ElMessage } from 'element-plus'
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DialogForm from './dialogForm.vue'
@@ -25,8 +26,16 @@ import DialogForm from './dialogForm.vue'
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
 
-// 操作列默认按钮（编辑/删除）
+// 已有使用次数的促销码不允许删除（服务端同样拦截），此处给出置灰与提示
+const isUsed = (row?: TableRow) => Number(row?.use_count ?? 0) > 0
+
+// 操作列默认按钮（编辑/删除），删除按钮按行置灰
 const optButtons = getDefaultOptButtons(['edit', 'delete'])
+optButtons.forEach((btn) => {
+    if (btn.name === 'delete') {
+        btn.disabled = (row: TableRow) => isUsed(row)
+    }
+})
 
 // 类型字典：1=比例（受 promocode_max_limit 封顶），2=固定（金额）
 const typeDict: Record<string, string> = {
@@ -190,7 +199,21 @@ const tableManager = useTableManager({
                 sortable: 'custom',
                 width: 160,
             },
-            { label: t('common.operate'), align: 'center', width: 160, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            {
+                label: t('common.operate'),
+                align: 'center',
+                width: 160,
+                fixed: 'right',
+                render: 'buttons',
+                buttons: optButtons,
+                operator: false,
+                // 被置灰的行内删除按钮提示不能删除的原因，其余按钮沿用各自 title
+                customRenderAttr: {
+                    tooltip: ({ row, cellValue }: TableContextData) => ({
+                        content: cellValue?.name === 'delete' && isUsed(row) ? t('promotion.promocode.usedDeleteTip') : cellValue?.title,
+                    }),
+                },
+            },
         ],
         filter: {
             sort: 'create_time',
@@ -203,6 +226,18 @@ const tableManager = useTableManager({
             type: 1,
             status: 1,
             value: 0,
+        },
+    },
+    before: {
+        // 表头批量删除前置拦截：待删主键中存在已使用促销码时提示并阻止请求（行内删除已由按钮置灰拦截）
+        delete: ({ pks }: { pks: string[] }) => {
+            const targets = pks.map((pk) => String(pk))
+            const pkField = tableManager.table.pk ?? 'id'
+            const used = (tableManager.table.data ?? []).filter((row) => targets.includes(String(row[pkField])) && isUsed(row))
+            if (used.length) {
+                ElMessage.warning(t('promotion.promocode.usedDeleteTip'))
+                return false
+            }
         },
     },
 })

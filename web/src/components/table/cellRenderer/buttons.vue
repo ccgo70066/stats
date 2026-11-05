@@ -1,5 +1,7 @@
 <template>
-    <div v-memo="[props.columnConfig]">
+    <!-- memo 依赖需包含行数据：disabled/attr/popconfirm 等回调均按行求值，
+         而渲染 key 在列配置无 prop 时不随行值变化，仅依赖列配置会让刷新后的行状态保持陈旧 -->
+    <div v-memo="[props.columnConfig, props.row]">
         <template v-for="(btn, idx) in columnConfig.buttons" :key="idx">
             <template v-if="btn.display ? btn.display(row, columnConfig) : true">
                 <!-- 常规按钮 -->
