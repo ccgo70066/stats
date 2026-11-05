@@ -1,0 +1,36 @@
+withdrawNo: Withdraw No.
+channel: Channel
+channelId: Channel
+channelName: Channel Name
+companyId: Company
+promoterId: Promoter
+promotionCompanyName: Company
+promotionPromoterName: Promoter
+type: Withdraw Type
+typeBank: Bank Card
+typeWallet: Wallet
+typeCoin: Platform Coin
+amount: Amount
+fee: Fee
+realAmount: Received
+payeeInfo: Payee Info
+status: Status
+statusPending: Pending
+statusPaid: Paid
+statusRejected: Rejected
+statusFailed: Payout Failed
+auditFree: Auto Approved
+auditFreeYes: Auto
+auditFreeNo: Manual
+memo: Applicant Memo
+auditRemark: Audit Remark
+rejectReason: Reject Reason
+adminUsername: Auditor
+auditedAt: Audited At
+approve: Approve
+reject: Reject
+retry: Retry Payout
+approveTip: Approving marks the order as paid. Bank / wallet transfers are settled offline, so verify the payee account first.
+approveCoinTip: Approving will credit {amount} platform coins to the target user immediately and write a fund detail record, do not repeat it.
+rejectTip: Rejecting refunds the frozen amount {amount} to the channel balance and writes a balance change record.
+retryTip: Coin payout failed for this order. Retrying is idempotent by withdraw no., a successful credit will not be applied twice.

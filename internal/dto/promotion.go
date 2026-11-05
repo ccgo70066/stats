@@ -54,6 +54,15 @@ type ChannelPaymentSaveRequest struct {
 	Wallet *ChannelPaymentWallet `json:"wallet"`
 }
 
+// WithdrawAuditRequest 提现单审核请求
+// action: approve=通过（银行卡 / 钱包直接置为已到账，平台币执行加币到账）；
+// reject=驳回（冻结金额原路退回渠道余额）；retry=重发到账（仅平台币且状态为到账异常时可用）
+// 驳回必须填写备注，通过 / 重发的备注可选
+type WithdrawAuditRequest struct {
+	Action string `json:"action" binding:"required,oneof=approve reject retry"`
+	Remark string `json:"remark" binding:"max=255"`
+}
+
 // RechargeSettleMessage 渠道充值结算消息体
 // 由外部生产者投递到队列，消费者按「渠道号 + 日期」累加运营统计的充值金额，
 // 并为渠道结算收益与累计充值流水 / 经验

@@ -52,3 +52,51 @@ type ApiPageRequest struct {
 	Page  int `json:"page" example:"1"`
 	Limit int `json:"limit" example:"10"`
 }
+
+// WithdrawRule 渠道端提现须知：可提现余额与各项限额、免审核额度、已维护的收款账号
+// 额度均取自推广配置，未配置时按零值下发（min_amount=0 表示不设下限，fee_rate=0 表示不收手续费，
+// 免审核额度=0 表示该方式不免审核）
+type WithdrawRule struct {
+	Balance         float64                         `json:"balance"`           // 可提现余额
+	MinAmount       float64                         `json:"min_amount"`        // 单笔最低提现金额
+	FeeRate         float64                         `json:"fee_rate"`          // 手续费百分比
+	AuditFreeAmount float64                         `json:"audit_free_amount"` // 银行卡 / 钱包免审核额度
+	AuditFreeCoin   float64                         `json:"audit_free_coin"`   // 平台币免审核额度
+	Payments        []model.PromotionChannelPayment `json:"payments"`          // 已维护的收款账号
+	CoinUserID      int64                           `json:"coin_user_id"`      // 渠道绑定的平台用户 ID，0 表示未绑定
+}
+
+// WithdrawApplyRequest 渠道端提现申请请求
+// type: bank=银行卡、wallet=钱包、coin=平台币；bank / wallet 使用后台已维护的收款账号，
+// coin 必须提交目标用户 ID（限本渠道名下用户）
+type WithdrawApplyRequest struct {
+	Type   string  `json:"type" binding:"required,oneof=bank wallet coin" example:"bank"`
+	Amount float64 `json:"amount" binding:"required,gt=0" example:"100"`
+	UserID int64   `json:"user_id" example:"100048"`
+	Memo   string  `json:"memo" binding:"max=255"`
+}
+
+// WithdrawApplyResponse 提现申请结果，Status 口径与提现单一致（0=待审核,1=已到账,2=已驳回,3=到账异常）
+type WithdrawApplyResponse struct {
+	ID           uint    `json:"id"`
+	WithdrawNo   string  `json:"withdraw_no"`
+	Type         string  `json:"type"`
+	Amount       float64 `json:"amount"`
+	Fee          float64 `json:"fee"`
+	RealAmount   float64 `json:"real_amount"`
+	Status       int8    `json:"status"`
+	AuditFree    bool    `json:"audit_free"`
+	BalanceAfter float64 `json:"balance_after"`
+	CreatedAt    string  `json:"created_at"`
+}
+
+// WithdrawUserSearchRequest 平台币提现的目标用户检索请求
+type WithdrawUserSearchRequest struct {
+	Keyword string `json:"keyword" binding:"required,min=1,max=80"`
+}
+
+// WithdrawUserOption 平台币提现可选目标用户，仅下发必要字段
+type WithdrawUserOption struct {
+	ID       uint   `json:"id"`
+	Nickname string `json:"nickname"`
+}

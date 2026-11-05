@@ -135,6 +135,32 @@ export function saveChannelPayments(pk: string | number, data: { bank: ChannelPa
 }
 
 /**
+ * 提现审核动作
+ * approve=通过并执行到账、reject=驳回并退回冻结金额、retry=重发平台币到账（仅「到账异常」单）
+ */
+export type WithdrawAuditAction = 'approve' | 'reject' | 'retry'
+
+/**
+ * 审核推广提现单
+ * 通过：银行卡 / 钱包置为已到账（打款在系统外完成），平台币则立即给目标用户加币；
+ * 驳回：原额退回渠道余额并写一条收益变动日志；重发：仅用于平台币加币失败的「到账异常」单
+ * @param pk 提现单 ID
+ * @param data action=审核动作，remark=审核备注（驳回必填原因）
+ */
+export function auditWithdraw(pk: string | number, data: { action: WithdrawAuditAction; remark?: string }) {
+    return request(
+        {
+            url: `/admin/promotion/withdraw/audit/${pk}`,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
  * 渠道变动记录请求 API
  * 记录以路径参数限定渠道（后端据此校验渠道数据权限），表格的筛选、分页、排序条件仍走标准 wheres
  */
