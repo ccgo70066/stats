@@ -1,7 +1,7 @@
 <template>
     <div class="default-main">
-        <el-row v-loading="state.loading">
-            <el-col class="xs-mb-20" :span="24">
+        <el-row v-loading="state.loading" :gutter="20">
+            <el-col class="xs-mb-20" :xs="24" :sm="16">
                 <el-form
                     v-if="!state.loading"
                     ref="formRef"
@@ -17,7 +17,15 @@
                             <div class="config-form-item" v-for="(item, idx) in group.configs" :key="idx">
                                 <template v-if="item.group == state.activeTab">
                                     <!-- 富文本在 dialog 内全屏编辑器时必须拥有很高的 z-index，此处选择单独为 editor 设定较小的 z-index -->
-                                    <el-form-item v-if="item.type == 'editor'" :label="item.title" :prop="item.name" :key="'editor-' + item.id">
+                                    <el-form-item v-if="item.type == 'editor'" :prop="item.name" :key="'editor-' + item.id">
+                                        <template #label>
+                                            <span class="form-item-label">
+                                                {{ item.title }}
+                                                <el-tooltip v-if="item.tip" :content="item.tip" placement="top">
+                                                    <el-icon class="label-tip-icon"><QuestionFilled /></el-icon>
+                                                </el-tooltip>
+                                            </span>
+                                        </template>
                                         <AgInput
                                             :type="item.type"
                                             v-model="state.form[item.name]"
@@ -34,12 +42,15 @@
                                     </el-form-item>
 
                                     <!-- textarea -->
-                                    <el-form-item
-                                        v-else-if="item.type == 'textarea'"
-                                        :label="item.title"
-                                        :prop="item.name"
-                                        :key="'textarea-' + item.id"
-                                    >
+                                    <el-form-item v-else-if="item.type == 'textarea'" :prop="item.name" :key="'textarea-' + item.id">
+                                        <template #label>
+                                            <span class="form-item-label">
+                                                {{ item.title }}
+                                                <el-tooltip v-if="item.tip" :content="item.tip" placement="top">
+                                                    <el-icon class="label-tip-icon"><QuestionFilled /></el-icon>
+                                                </el-tooltip>
+                                            </span>
+                                        </template>
                                         <AgInput
                                             :type="item.type"
                                             v-model="state.form[item.name]"
@@ -51,7 +62,15 @@
                                     </el-form-item>
 
                                     <!-- 其他 -->
-                                    <el-form-item v-else-if="item.type != 'hidden'" :label="item.title" :prop="item.name" :key="'other-' + item.id">
+                                    <el-form-item v-else-if="item.type != 'hidden'" :prop="item.name" :key="'other-' + item.id">
+                                        <template #label>
+                                            <span class="form-item-label">
+                                                {{ item.title }}
+                                                <el-tooltip v-if="item.tip" :content="item.tip" placement="top">
+                                                    <el-icon class="label-tip-icon"><QuestionFilled /></el-icon>
+                                                </el-tooltip>
+                                            </span>
+                                        </template>
                                         <AgInput
                                             :type="item.type"
                                             v-model="state.form[item.name]"
@@ -69,7 +88,7 @@
                                             @confirm="onDelConfig(item)"
                                             v-if="item.allow_del"
                                             :confirmButtonText="t('common.delete')"
-                                            :title="t('promotion.config.areYouSureToDelete')"
+                                            :title="t('routine.config.areYouSureToDelete')"
                                         >
                                             <template #reference>
                                                 <Icon class="close-icon" size="15" name="el-close" />
@@ -79,18 +98,46 @@
                                 </template>
                             </div>
 
-                            <!-- 空分组提示 -->
-                            <el-empty v-if="!group.configs || !group.configs.length" :description="t('promotion.config.noConfigItems')" />
+                            <!-- ==================== 特例 ==================== -->
+
+                            <!-- 邮件发送测试 -->
+                            <div v-if="group.name == 'mail'" class="send-test-mail">
+                                <el-button v-blur @click="onTestSendMail()">{{ t('routine.config.testMailSending') }}</el-button>
+                            </div>
+                            <!-- AI 配置 -->
+                            <div v-if="group.name == 'ai'" class="config-form-item">
+                                <el-form-item :label="t('routine.config.defaultModel')" prop="ai_default_model">
+                                    <AgInput
+                                        :key="JSON.stringify(state.form['ai_model_list'])"
+                                        type="select"
+                                        v-model="state.form['ai_default_model']"
+                                        :placeholder="t('common.pleaseSelect', { field: t('routine.config.defaultModel') })"
+                                        :attr="{
+                                            dict: getModelListDict(),
+                                        }"
+                                    />
+                                </el-form-item>
+
+                                <div class="config-form-item-name">$ai_default_model</div>
+                                <div class="del-config-form-item"></div>
+                            </div>
 
                             <el-button v-blur type="primary" @click="onSubmit()">{{ t('common.save') }}</el-button>
                         </el-tab-pane>
-<!--                         <el-tab-pane -->
-<!--                             name="add_config" -->
-<!--                             class="config-tab-pane config-tab-pane-add" -->
-<!--                             :label="t('promotion.config.addConfigurationItem')" -->
-<!--                         ></el-tab-pane> -->
+                        <el-tab-pane
+                            name="add_config"
+                            class="config-tab-pane config-tab-pane-add"
+                            :label="t('routine.config.addConfigurationItem')"
+                        ></el-tab-pane>
                     </el-tabs>
                 </el-form>
+            </el-col>
+            <el-col :xs="24" :sm="8">
+                <el-card :header="t('routine.config.quickConfigurationEntry')">
+                    <el-button v-blur v-for="(item, idx) in state.quickEntrance" class="quick_entrance" :key="idx">
+                        <div @click="router.push({ name: item['value'] })">{{ item['key'] }}</div>
+                    </el-button>
+                </el-card>
             </el-col>
         </el-row>
 
@@ -100,16 +147,20 @@
 
 <script setup lang="ts">
 import type { FormItemRule } from 'element-plus'
+import { ElMessageBox, ElNotification } from 'element-plus'
 import { snakeCase } from 'lodash-es'
 import { onActivated, onDeactivated, onMounted, onUnmounted, reactive, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AddFrom from './add.vue'
+import { QuestionFilled } from '@element-plus/icons-vue'
+import { sendTestMail } from '@/api/admin/routine'
 import AgInput from '@/components/agInput/index.vue'
 import type { Site } from '@/stores/interface/config'
 import { useConfig } from '@/stores/config'
 import { uuid } from '@/utils/random'
 import { buildValidatorRule, type BuildValidatorParams } from '@/utils/validate'
 import { closeHotUpdate, openHotUpdate } from '@/utils/vite'
+import { useRouter } from 'vue-router'
 import { TableManagerAPI } from '@/api/table'
 import { inputModelValueTypes } from '@/components/agInput/index'
 
@@ -119,6 +170,7 @@ defineOptions({
 
 const { t } = useI18n()
 const config = useConfig()
+const router = useRouter()
 const formRef = useTemplateRef('formRef')
 const api = new TableManagerAPI('/admin/promotion/config/')
 
@@ -130,6 +182,7 @@ const state: {
     showAddForm: boolean
     rules: Partial<Record<string, FormItemRule[]>>
     form: AnyObj
+    quickEntrance: AnyObj
     formKey: string
 } = reactive({
     loading: true,
@@ -139,6 +192,7 @@ const state: {
     showAddForm: false,
     rules: {},
     form: {},
+    quickEntrance: {},
     formKey: uuid(),
 })
 
@@ -163,6 +217,7 @@ const getData = () => {
             }
 
             state.configGroup = res.data.data.configGroup
+            state.quickEntrance = res.data.data.quickEntrance
 
             // 选择 list 的第一个 tab
             if (!state.activeTab && state.config.length) {
@@ -264,22 +319,63 @@ const onDelConfig = (config: AnyObj) => {
     })
 }
 
+const onTestSendMail = () => {
+    if (!state.form.smtp_server || !state.form.smtp_port || !state.form.smtp_user || !state.form.smtp_pass || !state.form.smtp_sender_mail) {
+        ElNotification({
+            type: 'error',
+            message: t('routine.config.pleaseEnterCorrectMailConfig'),
+        })
+        return false
+    }
+
+    ElMessageBox.prompt(t('routine.config.pleaseEnterRecipientEmail'), t('routine.config.testMailSending'), {
+        confirmButtonText: t('routine.config.sendOut'),
+        cancelButtonText: t('common.cancel'),
+        inputPattern: /[\w!#$%&'*+/=?^_`{|}~-]+(?:\.[\w!#$%&'*+/=?^_`{|}~-]+)*@(?:[\w](?:[\w-]*[\w])?\.)+[\w](?:[\w-]*[\w])?/,
+        inputErrorMessage: t('routine.config.pleaseEnterCorrectEmail'),
+        beforeClose: (action, instance, done) => {
+            if (action === 'confirm') {
+                instance.confirmButtonLoading = true
+                instance.confirmButtonText = t('routine.config.sending')
+                sendTestMail(state.form, instance.inputValue).finally(() => {
+                    done()
+                })
+            } else {
+                done()
+            }
+        },
+    })
+}
+
+const getModelListDict = () => {
+    const modelList: AnyObj = {}
+    for (const key in state.form['ai_model_list']) {
+        if (state.form['ai_model_list'][key]['key'] && state.form['ai_model_list'][key]['value']) {
+            modelList[state.form['ai_model_list'][key]['value']] = state.form['ai_model_list'][key]['key']
+        }
+    }
+    return modelList
+}
+
 onMounted(() => {
     getData()
-    closeHotUpdate('promotion-config')
+    closeHotUpdate('config')
 })
 onActivated(() => {
-    closeHotUpdate('promotion-config')
+    closeHotUpdate('config')
 })
 onDeactivated(() => {
-    openHotUpdate('promotion-config')
+    openHotUpdate('config')
 })
 onUnmounted(() => {
-    openHotUpdate('promotion-config')
+    openHotUpdate('config')
 })
 </script>
 
 <style scoped lang="scss">
+.send-test-mail {
+    padding-bottom: 20px;
+}
 .el-tabs--border-card {
     border: none;
     box-shadow: var(--el-box-shadow-light);
@@ -298,6 +394,14 @@ onUnmounted(() => {
     border-top-left-radius: var(--el-border-radius-base);
     border-top-right-radius: var(--el-border-radius-base);
 }
+.el-card :deep(.el-card__header) {
+    height: 40px;
+    padding: 0;
+    line-height: 40px;
+    border: none;
+    padding-left: 20px;
+    background-color: var(--ag-bg-color);
+}
 .config-tab-pane {
     padding: 5px;
 }
@@ -309,6 +413,13 @@ onUnmounted(() => {
     align-items: center;
     .el-form-item {
         flex: 13;
+    }
+    .label-tip-icon {
+        margin-left: 4px;
+        font-size: 14px;
+        color: var(--el-text-color-secondary);
+        cursor: help;
+        vertical-align: -2px;
     }
     .config-form-item-name {
         opacity: 0;
@@ -334,6 +445,10 @@ onUnmounted(() => {
             color: var(--el-text-color-disabled) !important;
         }
     }
+}
+.quick_entrance {
+    margin-left: 10px;
+    margin-bottom: 10px;
 }
 @media screen and (max-width: 768px) {
     .xs-mb-20 {
