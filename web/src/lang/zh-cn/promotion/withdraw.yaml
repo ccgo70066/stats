@@ -19,6 +19,7 @@ statusPending: 待审核
 statusPaid: 已到账
 statusRejected: 已驳回
 statusFailed: 到账异常
+statusProcessing: 处理中
 auditFree: 免审核
 auditFreeYes: 免审核
 auditFreeNo: 正常
@@ -34,3 +35,4 @@ approveTip: 通过后单据将置为已到账，银行卡 / 钱包打款需在�
 approveCoinTip: 通过后将立即为目标用户发放平台币 {amount}，发放结果写入业务库资金明细，请勿重复操作
 rejectTip: 驳回后将把冻结金额 {amount} 原额退回渠道余额，并写一条收益变动日志
 retryTip: 该单平台币发放失败，重发将按提现单号幂等执行，已发放成功的单不会二次加币
+processingTip: 该单处于处理中（上一次发放未完成或请求超时），继续操作会按提现单号核对实际发放结果，已发放成功的单不会二次加币

@@ -27,14 +27,15 @@ import PayeeCell from './payeeCell.vue'
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
 
-// 状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，可重发）
+// 状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，可重发）、4=处理中（占位发放中，超时后可接手）
 const statusDict = {
     '0': t('promotion.withdraw.statusPending'),
     '1': t('promotion.withdraw.statusPaid'),
     '2': t('promotion.withdraw.statusRejected'),
     '3': t('promotion.withdraw.statusFailed'),
+    '4': t('promotion.withdraw.statusProcessing'),
 }
-const statusCustom = { '0': 'warning', '1': 'success', '2': 'danger', '3': 'info' }
+const statusCustom = { '0': 'warning', '1': 'success', '2': 'danger', '3': 'info', '4': 'primary' }
 
 const typeDict = {
     bank: t('promotion.withdraw.typeBank'),
@@ -44,6 +45,7 @@ const typeDict = {
 const typeCustom = { bank: 'primary', wallet: 'success', coin: 'warning' }
 
 // 审核动作按「状态 + 提现方式」显示可用项：仅待审核可通过 / 驳回，到账异常只能重发或驳回
+// 处理中为资金动作占位态，只在进程崩溃 / 超时时残留，按钮照常开放，由后端按占位时限判定能否接手
 // 全部收进单个下拉按钮，无可用动作的行不渲染下拉；审核节点未授权时整体隐藏
 const optButtons: OptButton[] = [
     {
@@ -62,7 +64,7 @@ const optButtons: OptButton[] = [
                 text: '',
                 type: 'success',
                 icon: 'lucide-circle-check',
-                display: (row: TableRow) => auth('audit') && row.status == 0,
+                display: (row: TableRow) => auth('audit') && (row.status == 0 || row.status == 4),
                 click: (row: TableRow) => openAudit(row, 'approve'),
             },
             {
@@ -72,7 +74,7 @@ const optButtons: OptButton[] = [
                 text: '',
                 type: 'warning',
                 icon: 'lucide-refresh-cw',
-                display: (row: TableRow) => auth('audit') && row.status == 3 && row.type == 'coin',
+                display: (row: TableRow) => auth('audit') && (row.status == 3 || row.status == 4) && row.type == 'coin',
                 click: (row: TableRow) => openAudit(row, 'retry'),
             },
             {
@@ -82,7 +84,7 @@ const optButtons: OptButton[] = [
                 text: '',
                 type: 'danger',
                 icon: 'lucide-circle-x',
-                display: (row: TableRow) => auth('audit') && (row.status == 0 || row.status == 3),
+                display: (row: TableRow) => auth('audit') && (row.status == 0 || row.status == 3 || row.status == 4),
                 click: (row: TableRow) => openAudit(row, 'reject'),
             },
         ],
@@ -174,15 +176,16 @@ const tableManager = useTableManager({
                 },
             },
             {
+                // 公司与业务员名称为申请时快照列，与按 ID 过滤、数据权限同为一套归属口径
                 label: t('promotion.withdraw.promotionCompanyName'),
-                prop: 'promotion_channel.promotion_company.name',
+                prop: 'company_name',
                 align: 'center',
                 operator: false,
                 render: 'tags',
             },
             {
                 label: t('promotion.withdraw.promotionPromoterName'),
-                prop: 'promotion_channel.promotion_promoter.name',
+                prop: 'promoter_name',
                 align: 'center',
                 operator: false,
                 render: 'tags',

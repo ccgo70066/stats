@@ -28,10 +28,8 @@ func NewPromotionWithdrawHandler(svc *svcPromotion.PromotionWithdrawService, cha
 	h := &PromotionWithdrawHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithPreloads([]repository.Preload{
-			{Association: "PromotionChannel"},
-			// 嵌套预加载渠道所属公司与业务员，列表可直接取到两级名称而不必再按归属另查
-			{Association: "PromotionChannel.PromotionCompany"},
-			{Association: "PromotionChannel.PromotionPromoter"},
+			// 只预加载审核人；公司 / 业务员 / 渠道名称均取单内快照列，
+			// 避免展示走实时关联、数据权限走快照造成同一行两套归属口径
 			{Association: "Admin"},
 		}),
 		handler.WithDataLimit(handler.DataLimitConfig{

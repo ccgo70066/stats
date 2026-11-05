@@ -19,6 +19,7 @@ statusPending: Pending
 statusPaid: Paid
 statusRejected: Rejected
 statusFailed: Payout Failed
+statusProcessing: Processing
 auditFree: Auto Approved
 auditFreeYes: Auto
 auditFreeNo: Manual
@@ -34,3 +35,4 @@ approveTip: Approving marks the order as paid. Bank / wallet transfers are settl
 approveCoinTip: Approving will credit {amount} platform coins to the target user immediately and write a fund detail record, do not repeat it.
 rejectTip: Rejecting refunds the frozen amount {amount} to the channel balance and writes a balance change record.
 retryTip: Coin payout failed for this order. Retrying is idempotent by withdraw no., a successful credit will not be applied twice.
+processingTip: This order is still marked as processing (the previous payout did not finish or the request timed out). Continuing will verify the actual payout by withdraw no., a successful credit will not be applied twice.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -50,23 +51,38 @@ const withdrawNoPrefix = "TX"
 // coinSearchLimit 平台币目标用户检索的返回上限，仅用于前端下拉候选
 const coinSearchLimit = 20
 
+// withdrawProcessingStaleAfter 处理中占位的超时阀值，超过后允许重新接手，
+// 避免进程崩溃 / 请求超时留下的悬挂单永久不可审核
+const withdrawProcessingStaleAfter = 3 * time.Minute
+
+// withdrawSettleTimeout 资金动作（跨库加币 + 状态推进）的时长上限，
+// 避免单据长时间停留在处理中态
+const withdrawSettleTimeout = 30 * time.Second
+
+// withdrawCoinFailedRemark 回写到账异常时展示的原因，
+// 审核备注会随提现历史返回给渠道端，底层 SQL / 连接错误只能进服务端日志
+const withdrawCoinFailedRemark = "平台币发放异常，已转后台处理"
+
 // coinUserTypes 平台币提现允许的目标用户类型：普通用户与主播（剔除 robot）
 var coinUserTypes = []int{biz.UserTypeUser, biz.UserTypeAnchor}
+
+// withdrawAuditableStatuses 仍可执行审核动作的状态，用于驳回前的状态校验与条件更新
+var withdrawAuditableStatuses = []int8{model.WithdrawStatusPending, model.WithdrawStatusFailed, model.WithdrawStatusProcessing}
 
 // PromotionWithdrawService 渠道提现服务：渠道端申请 / 历史，后台列表与状态审核
 //
 // 资金口径：
 //   - 申请即冻结：提交时同事务扣减渠道余额并写一条负数收益变动日志，驳回时原额退回；
 //   - 免审核：申请金额不超过对应方式的免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；
-//   - 平台币到账需写业务库，跨库无法与主库同事务，故先执行加币（按单号幂等），成功后再置为已到账，
-//     失败落「到账异常」，后台可重发到账或驳回退回
+//   - 平台币到账需写业务库，跨库无法与主库同事务，故先把单据占位为「处理中」再执行加币（按单号幂等），
+//     成功后置为已到账，失败落「到账异常」，后台可重发到账或驳回退回
 type PromotionWithdrawService struct {
 	service.IService[model.PromotionWithdraw]
 	repo        *repoPromotion.PromotionWithdrawRepository
 	channelRepo *repoPromotion.PromotionChannelRepository
-	// 收款账号、收益变动日志、配置等仓储无状态（统一基于全局 db），在构造内自行装配
+	// 收款账号、配置等仓储无状态（统一基于全局 db），在构造内自行装配；
+	// 收益变动日志与冻结 / 退回同处一个事务，直接以 tx 装配泛型仓储，无需单独字段
 	paymentRepo *repoPromotion.PromotionChannelPaymentRepository
-	balanceRepo *repoPromotion.PromotionBalancelogRepository
 	configRepo  *repoCommon.ConfigRepository
 	// 业务库仓储：平台币提现的目标用户校验与加币、写资金明细
 	userRepo    *repoUser.UserRepository
@@ -85,7 +101,6 @@ func NewPromotionWithdrawService(
 		repo:        repo,
 		channelRepo: channelRepo,
 		paymentRepo: repoPromotion.NewPromotionChannelPaymentRepository(),
-		balanceRepo: repoPromotion.NewPromotionBalancelogRepository(),
 		configRepo:  repoCommon.NewConfigRepository(),
 		userRepo:    repoUser.NewUserRepository(),
 		userLogRepo: repoUser.NewUserBusinessLogRepository(),
@@ -222,8 +237,14 @@ func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, re
 	// 免审核的平台币提现即时到账，业务库写入失败则回落「到账异常」，可在后台重发
 	if auditFree && typ == model.WithdrawTypeCoin {
 		if cerr := s.creditCoin(ctx, &row, 0); cerr != nil {
-			s.markFailed(ctx, row.ID, cerr.Error())
-			return nil, fmt.Errorf("平台币到账失败，已转为到账异常待处理: %w", cerr)
+			// 单据与冻结金额已落库，本笔提现已被受理：失败只影响到账状态，照常返回受理成功并带上异常状态，
+			// 避免渠道端把「已受理」误读成「申请失败」而重新提交，导致同一笔资金被重复冻结
+			log.Printf("提现单 %s 免审核发放平台币失败: %v", row.WithdrawNo, cerr)
+			if markErr := s.markFailed(ctx, row.ID, withdrawCoinFailedRemark); markErr != nil {
+				log.Printf("提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
+			} else {
+				row.Status = model.WithdrawStatusFailed
+			}
 		}
 	}
 
@@ -368,9 +389,10 @@ func (s *PromotionWithdrawService) Audit(ctx context.Context, pk string, req dto
 	}
 }
 
-// settle 执行到账：先完成资金动作（平台币加币，按单号幂等），成功后再把单据置为已到账
-// 只允许从「待审核」进入；重发（retryOnly）只允许从「到账异常」进入，
-// 更新语句恒定附带状态条件，避免并发审核重复处理同一单
+// settle 执行到账：先在持锁事务内把单据占位为「处理中」，再执行资金动作，
+// 使同一单的并发审核在主库行锁上串行化，避免「一人加币、一人退余额」的双重支出
+// approve 只从「待审核」进入，retry 只从「到账异常」进入；
+// 「处理中」仅在占位超时（进程崩溃 / 请求超时）后才允许接手
 func (s *PromotionWithdrawService) settle(ctx context.Context, pk, remark string, adminID uint, retryOnly bool) error {
 	var row model.PromotionWithdraw
 	err := s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -378,44 +400,55 @@ func (s *PromotionWithdrawService) settle(ctx context.Context, pk, remark string
 		if lerr != nil {
 			return lerr
 		}
-		row = *loaded
 
-		switch row.Status {
-		case model.WithdrawStatusPending:
-			if retryOnly {
-				return errors.New("该提现单不是到账异常状态，无需重发")
-			}
-		case model.WithdrawStatusFailed:
-			if !retryOnly {
-				return errors.New("该提现单已处于到账异常状态，请使用重发到账处理")
-			}
-		default:
+		if !withdrawAuditable(loaded.Status) {
 			return errors.New("该提现单已审核，无需重复操作")
 		}
-		if row.Type == model.WithdrawTypeCoin && !retryOnly {
-			// 平台币走加币动作，状态由后续流程写入，此处不落库
-			return nil
+		if retryOnly && loaded.Status == model.WithdrawStatusPending {
+			return errors.New("该提现单不是到账异常状态，无需重发")
 		}
+		if !retryOnly && loaded.Status == model.WithdrawStatusFailed {
+			return errors.New("该提现单已处于到账异常状态，请使用重发到账处理")
+		}
+		if loaded.Status == model.WithdrawStatusProcessing && !withdrawProcessingStale(loaded.UpdatedAt) {
+			return errors.New("该提现单正在处理中，请稍后刷新再试")
+		}
+
+		// 占位推进：与上面的校验同处一个持锁事务，原状态条件保证只有一方能拿到处理权
+		if _, uerr := gorm.G[model.PromotionWithdraw](tx).
+			Where("id = ? AND status = ?", pk, loaded.Status).
+			Set(
+				clause.Assignment{Column: clause.Column{Name: "status"}, Value: model.WithdrawStatusProcessing},
+				clause.Assignment{Column: clause.Column{Name: "updated_at"}, Value: time.Now()},
+			).Update(ctx); uerr != nil {
+			return uerr
+		}
+
+		row = *loaded
 		return nil
 	})
 	if err != nil {
 		return err
 	}
 
-	// 平台币需先写业务库加币，失败即回落「到账异常」，不动渠道余额（申请时已冻结）
+	// 资金动作单独限时，避免单据长时间停留在处理中态
+	settleCtx, cancel := context.WithTimeout(ctx, withdrawSettleTimeout)
+	defer cancel()
+
+	// 平台币先写业务库加币（按单号幂等），失败即回落「到账异常」，不动渠道余额（申请时已冻结）；
+	// 银行卡 / 钱包无跨库动作，占位后直接推进状态
 	if row.Type == model.WithdrawTypeCoin {
-		if cerr := s.creditCoin(ctx, &row, adminID); cerr != nil {
-			s.markFailed(ctx, row.ID, cerr.Error())
-			return fmt.Errorf("平台币到账失败: %w", cerr)
+		if cerr := s.creditCoin(settleCtx, &row, adminID); cerr != nil {
+			log.Printf("提现单 %s 发放平台币失败: %v", row.WithdrawNo, cerr)
+			if markErr := s.markFailed(settleCtx, row.ID, withdrawCoinFailedRemark); markErr != nil {
+				log.Printf("提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
+				return errors.New("平台币发放失败且状态回落异常，请按提现单号人工核对业务库发放结果")
+			}
+			return errors.New("平台币发放失败，已转为到账异常，可在后台重发到账")
 		}
 	}
 
-	// 状态推进单独一次更新，带原状态条件兜住并发：银行卡 / 钱包在业务库外无需额外动作
-	from := []int8{model.WithdrawStatusPending}
-	if retryOnly {
-		from = []int8{model.WithdrawStatusFailed}
-	}
-	updated, err := s.markPaid(ctx, row.ID, from, remark, adminID)
+	updated, err := s.markPaid(settleCtx, row.ID, remark, adminID)
 	if err != nil {
 		return err
 	}
@@ -425,8 +458,22 @@ func (s *PromotionWithdrawService) settle(ctx context.Context, pk, remark string
 	return nil
 }
 
+// withdrawAuditable 状态是否仍可执行审核动作，已到账 / 已驳回为终态不再受理
+func withdrawAuditable(status int8) bool {
+	return slicesContains(withdrawAuditableStatuses, status)
+}
+
+// withdrawProcessingStale 处理中的占位是否已超时，仅超时后允许重新接手，
+// 避免上一个请求仍在发放途中就被并发接手
+func withdrawProcessingStale(updatedAt *time.Time) bool {
+	if updatedAt == nil {
+		return true
+	}
+	return time.Since(*updatedAt) > withdrawProcessingStaleAfter
+}
+
 // reject 驳回提现单：状态置为已驳回，并在同一事务内把冻结金额退回渠道余额、写一条正向收益变动日志
-// 允许从「待审核」或「到账异常」驳回；平台币的到账异常先校验业务库是否已实际加币，
+// 允许从「待审核 / 到账异常 / 已超时的处理中」驳回；平台币一律先校验业务库是否已实际加币，
 // 已加币则拒绝驳回（避免既拿到平台币又退回余额），应改用重发到账收敛状态
 func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string, adminID uint) error {
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -434,10 +481,15 @@ func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string
 		if err != nil {
 			return err
 		}
-		if row.Status != model.WithdrawStatusPending && row.Status != model.WithdrawStatusFailed {
+		if !withdrawAuditable(row.Status) {
 			return errors.New("该提现单已审核，无法驳回")
 		}
-		if row.Type == model.WithdrawTypeCoin && row.Status == model.WithdrawStatusFailed {
+		// 未超时的处理中单据可能另一个请求正是发放途中，此刻核对业务库流水还看不到结果，
+		// 必须等占位超时后才能接手驳回，否则仍会落到「退了余额又发了币」的双重支出
+		if row.Status == model.WithdrawStatusProcessing && !withdrawProcessingStale(row.UpdatedAt) {
+			return errors.New("该提现单正在处理中，请稍后刷新再试")
+		}
+		if row.Type == model.WithdrawTypeCoin {
 			credited, cerr := s.coinCredited(ctx, row)
 			if cerr != nil {
 				return cerr
@@ -448,7 +500,7 @@ func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string
 		}
 
 		res := gorm.G[model.PromotionWithdraw](tx).
-			Where("id = ? AND status IN ?", pk, []int8{model.WithdrawStatusPending, model.WithdrawStatusFailed}).
+			Where("id = ? AND status IN ?", pk, withdrawAuditableStatuses).
 			Set(
 				clause.Assignment{Column: clause.Column{Name: "status"}, Value: model.WithdrawStatusReject},
 				clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: remark},
@@ -463,13 +515,13 @@ func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string
 			return errors.New("提现单状态已变化，请刷新后重试")
 		}
 
-		return refundWithdraw(ctx, tx, s.balanceRepo.DB(), row, remark, adminID)
+		return refundWithdraw(ctx, tx, row, remark, adminID)
 	})
 }
 
 // refundWithdraw 驳回退回：渠道余额加回冻结金额并写一条正向收益变动日志
 // 与驳回状态更新同处一个事务，行锁渠道以保证日志中的「变更前/变更后」与真实余额一致
-func refundWithdraw(ctx context.Context, tx *gorm.DB, _ *gorm.DB, row *model.PromotionWithdraw, remark string, adminID uint) error {
+func refundWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionWithdraw, remark string, adminID uint) error {
 	var channel model.PromotionChannel
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		First(&channel, "id = ?", row.ChannelID).Error; err != nil {
@@ -491,7 +543,8 @@ func refundWithdraw(ctx context.Context, tx *gorm.DB, _ *gorm.DB, row *model.Pro
 
 	operator := int64(adminID)
 	now := time.Now().Unix()
-	memo := fmt.Sprintf("提现驳回退回：%s（%s）", row.WithdrawNo, remark)
+	// memo 列为 varchar(255)，而审核原因最长可达 255 字符，拼接前先截断避免整笔驳回因写日志失败而回滚
+	memo := fmt.Sprintf("提现驳回退回：%s（%s）", row.WithdrawNo, clampRunes(remark, 180))
 	log := model.PromotionBalancelog{
 		ChannelID:  row.ChannelID,
 		Amount:     row.Amount,
@@ -535,10 +588,12 @@ func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.Promot
 			return fmt.Errorf("扣减渠道 %d 提现余额: %w", channel.ID, err)
 		}
 
-		// 归属与渠道名称取扣减时的快照，渠道后续改绑业务员不影响历史单据的数据权限归属
+		// 归属与渠道名称取扣减时的快照，渠道后续改绑业务员不影响历史单据的数据权限归属；
+		// 名称同样落快照，使后台展示口径与按 ID 过滤的口径不会因渠道改绑 / 改名而分叉
 		row.ChannelName = channel.Name
 		row.CompanyID = channel.CompanyID
 		row.PromoterID = channel.PromoterID
+		row.CompanyName, row.PromoterName = promotionOwnerNames(ctx, tx, channel.CompanyID, channel.PromoterID)
 
 		if auditFree {
 			auditedAt := time.Now()
@@ -569,19 +624,20 @@ func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.Promot
 	return balanceAfter, nil
 }
 
-// markPaid 把单据置为已到账，from 为允许的原状态集合；返回是否命中更新
-func (s *PromotionWithdrawService) markPaid(ctx context.Context, id uint, from []int8, remark string, adminID uint) (bool, error) {
+// markPaid 把处于「处理中」的单据置为已到账，原状态条件兜住中途被他人接手的异常情形；返回是否命中更新
+func (s *PromotionWithdrawService) markPaid(ctx context.Context, id uint, remark string, adminID uint) (bool, error) {
 	asgs := []clause.Assigner{
 		clause.Assignment{Column: clause.Column{Name: "status"}, Value: model.WithdrawStatusPaid},
 		clause.Assignment{Column: clause.Column{Name: "admin_id"}, Value: adminID},
 		clause.Assignment{Column: clause.Column{Name: "audited_at"}, Value: time.Now()},
+		clause.Assignment{Column: clause.Column{Name: "updated_at"}, Value: time.Now()},
 	}
 	if remark != "" {
-		asgs = append(asgs, clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: remark})
+		asgs = append(asgs, clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: clampRunes(remark, 255)})
 	}
 
 	affected, err := gorm.G[model.PromotionWithdraw](s.repo.DB().WithContext(ctx)).
-		Where("id = ? AND status IN ?", id, from).
+		Where("id = ? AND status = ?", id, model.WithdrawStatusProcessing).
 		Set(asgs...).
 		Update(ctx)
 	if err != nil {
@@ -590,21 +646,20 @@ func (s *PromotionWithdrawService) markPaid(ctx context.Context, id uint, from [
 	return affected > 0, nil
 }
 
-// markFailed 把单据标记为到账异常并记录失败原因，供后台重发或驳回
-func (s *PromotionWithdrawService) markFailed(ctx context.Context, id uint, reason string) {
-	reason = strings.TrimSpace(reason)
-	if len(reason) > 255 {
-		reason = reason[:255]
-	}
-	if _, err := gorm.G[model.PromotionWithdraw](s.repo.DB().WithContext(ctx)).
-		Where("id = ? AND status = ?", id, model.WithdrawStatusPaid).
+// markFailed 把单据回落为「到账异常」并记录原因，供后台重发或驳回
+// 免审核直发的单建单即为已到账，审核路径的单此时处于处理中，两种来源都要能回落
+func (s *PromotionWithdrawService) markFailed(ctx context.Context, id uint, reason string) error {
+	_, err := gorm.G[model.PromotionWithdraw](s.repo.DB().WithContext(ctx)).
+		Where("id = ? AND status IN ?", id, []int8{model.WithdrawStatusProcessing, model.WithdrawStatusPaid}).
 		Set(
 			clause.Assignment{Column: clause.Column{Name: "status"}, Value: model.WithdrawStatusFailed},
-			clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: reason},
-		).Update(ctx); err != nil {
-		// 状态回落失败仅记日志输出，单据仍在已到账态，需人工按单号核对业务库发放结果
-		fmt.Printf("提现单 %d 标记到账异常失败: %v\n", id, err)
+			clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: clampRunes(reason, 255)},
+			clause.Assignment{Column: clause.Column{Name: "updated_at"}, Value: time.Now()},
+		).Update(ctx)
+	if err != nil {
+		return fmt.Errorf("回落提现单 %d 为到账异常: %w", id, err)
 	}
+	return nil
 }
 
 // creditCoin 平台币提现到账：在业务库给目标用户加币并写资金明细
@@ -620,16 +675,7 @@ func (s *PromotionWithdrawService) creditCoin(ctx context.Context, row *model.Pr
 
 	comment := coinLogCommentPrefix + row.WithdrawNo
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		credited, err := gorm.G[biz.UserBusinessLog](tx).
-			Where("user_id = ? AND comment = ?", uint(row.UserID), comment).
-			Count(ctx, "id")
-		if err != nil {
-			return fmt.Errorf("校验平台币到账明细: %w", err)
-		}
-		if credited > 0 {
-			return nil
-		}
-
+		// 先锁目标用户行，使同一用户的并发发放串行化
 		var user biz.User
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&user, "id = ?", row.UserID).Error; err != nil {
@@ -648,11 +694,25 @@ func (s *PromotionWithdrawService) creditCoin(ctx context.Context, row *model.Pr
 			return err
 		}
 
+		// 幂等校验必须放在取锁之后，并同样用锁定读：本事务的普通一致性读沿用事务开始时的快照，
+		// 读不到并发事务刚提交的流水，会造成二次加币；泛型 API 未暴露 Clauses，此处使用传统 API
+		var credited int64
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Model(&biz.UserBusinessLog{}).
+			Where("user_id = ? AND comment = ?", uint(row.UserID), comment).
+			Count(&credited).Error; err != nil {
+			return fmt.Errorf("校验平台币到账明细: %w", err)
+		}
+		if credited > 0 {
+			return nil
+		}
+
 		before := business.Amount
 		after := roundMoney(before + row.RealAmount)
 		if found {
-			if err := tx.Model(&biz.UserBusiness{}).Where("id = ?", row.UserID).
-				Update("amount", after).Error; err != nil {
+			if _, err := gorm.G[biz.UserBusiness](tx).Where("id = ?", row.UserID).
+				Set(clause.Assignment{Column: clause.Column{Name: "amount"}, Value: after}).
+				Update(ctx); err != nil {
 				return fmt.Errorf("发放平台币失败: %w", err)
 			}
 		} else {
@@ -851,14 +911,42 @@ func paymentTypeName(typ string) string {
 	return "银行卡"
 }
 
-// slicesContains 整型切片是否包含目标值
-func slicesContains(list []int, v int) bool {
+// slicesContains 切片是否包含目标值
+func slicesContains[T comparable](list []T, v T) bool {
 	for _, item := range list {
 		if item == v {
 			return true
 		}
 	}
 	return false
+}
+
+// clampRunes 按字符数截断文本， varchar 列以字符计数，
+// 直接按字节截取会把多字节汉字切坏导致写入报错
+func clampRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max])
+}
+
+// promotionOwnerNames 取渠道所属公司与业务员的名称快照，与提现单同事务读取；
+// 记录缺失不阻断申请，名称置空即可（后台仍可按归属 ID 过滤）
+func promotionOwnerNames(ctx context.Context, tx *gorm.DB, companyID, promoterID int64) (string, string) {
+	companyName := ""
+	if companyID > 0 {
+		if company, err := gorm.G[model.PromotionCompany](tx).Where("id = ?", companyID).First(ctx); err == nil {
+			companyName = company.Name
+		}
+	}
+	promoterName := ""
+	if promoterID > 0 {
+		if promoter, err := gorm.G[model.PromotionPromoter](tx).Where("id = ?", promoterID).First(ctx); err == nil {
+			promoterName = promoter.Name
+		}
+	}
+	return companyName, promoterName
 }
 
 // lockWithdraw 以 FOR UPDATE 锁读取提现单，泛型 API 未暴露 Clauses，此处使用传统 API

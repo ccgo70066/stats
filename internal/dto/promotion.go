@@ -56,7 +56,7 @@ type ChannelPaymentSaveRequest struct {
 
 // WithdrawAuditRequest 提现单审核请求
 // action: approve=通过（银行卡 / 钱包直接置为已到账，平台币执行加币到账）；
-// reject=驳回（冻结金额原路退回渠道余额）；retry=重发到账（仅平台币且状态为到账异常时可用）
+// reject=驳回（冻结金额原路退回渠道余额）；retry=重发到账（仅平台币且状态为到账异常或处理中时可用）
 // 驳回必须填写备注，通过 / 重发的备注可选
 type WithdrawAuditRequest struct {
 	Action string `json:"action" binding:"required,oneof=approve reject retry"`

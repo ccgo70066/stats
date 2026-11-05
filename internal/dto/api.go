@@ -76,7 +76,7 @@ type WithdrawApplyRequest struct {
 	Memo   string  `json:"memo" binding:"max=255"`
 }
 
-// WithdrawApplyResponse 提现申请结果，Status 口径与提现单一致（0=待审核,1=已到账,2=已驳回,3=到账异常）
+// WithdrawApplyResponse 提现申请结果，Status 口径与提现单一致（0=待审核,1=已到账,2=已驳回,3=到账异常,4=处理中）
 type WithdrawApplyResponse struct {
 	ID           uint    `json:"id"`
 	WithdrawNo   string  `json:"withdraw_no"`

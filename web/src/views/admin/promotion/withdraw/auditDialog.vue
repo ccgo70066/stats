@@ -105,12 +105,14 @@ const statusLabels: Record<string, string> = {
     '1': t('promotion.withdraw.statusPaid'),
     '2': t('promotion.withdraw.statusRejected'),
     '3': t('promotion.withdraw.statusFailed'),
+    '4': t('promotion.withdraw.statusProcessing'),
 }
 const statusTagTypes: Record<string, TagProps['type']> = {
     '0': 'warning',
     '1': 'success',
     '2': 'danger',
     '3': 'info',
+    '4': 'primary',
 }
 
 const typeText = computed(() => typeLabels[row.value?.type ?? ''] ?? row.value?.type ?? '-')
@@ -131,6 +133,10 @@ const actionButtonType = computed(() => (action.value == 'reject' ? 'danger' : '
 // 提示语按「提现方式 + 动作」给出，重点说明资金去向，避免审核人误判
 const actionTip = computed(() => {
     const isCoin = row.value?.type == 'coin'
+    // 接手残留的处理中单：资金动作可能已执行，需告知审核人结果由后端按发放记录收敛
+    if (row.value?.status == 4) {
+        return t('promotion.withdraw.processingTip')
+    }
     switch (action.value) {
         case 'reject':
             return t('promotion.withdraw.rejectTip', { amount: row.value?.amount ?? 0 })
