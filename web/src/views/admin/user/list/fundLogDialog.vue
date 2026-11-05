@@ -8,12 +8,11 @@
         size="70%"
     >
         <template #header>
-            <div class="title">{{ t('user.list.fundLog') }}</div>
+            <div class="title">
+                {{ t('user.list.fundLog') }}
+                <span class="fund-log-user">ID：{{ row?.id }} · {{ t('user.list.nickname') }}：{{ row?.nickname }}</span>
+            </div>
         </template>
-        <div class="fund-log-user">
-            <span class="fund-log-user-label">{{ t('user.list.nickname') }}</span>
-            <span>{{ row?.nickname }}</span>
-        </div>
         <div class="fund-log-table">
             <TableHeader
                 :manager="fundLogManager"
@@ -142,13 +141,9 @@ fundLogManager.initCtx()
 
 <style scoped lang="scss">
 .fund-log-user {
-    display: flex;
-    align-items: center;
-    margin-bottom: 14px;
-
-    .fund-log-user-label {
-        width: 90px;
-        color: var(--el-text-color-secondary);
-    }
+    margin-left: 14px;
+    font-size: 14px;
+    font-weight: normal;
+    color: var(--el-text-color-secondary);
 }
 </style>
