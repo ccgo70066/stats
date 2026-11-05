@@ -59,7 +59,8 @@ const openDialog = (operate: string, row: TableRow) => {
 
 // 行操作按钮：均按独立权限节点鉴权，其中奖惩仅对主播开放
 // 设置主播与修改主播权限共用同一入口（同一节点鉴权），弹窗内按用户类型区分标题与说明
-// 奖惩合并为单一入口，奖励 / 惩罚方向在弹窗内选择，仍分别受 user/reward、user/punish 节点控制
+// 奖惩合并为单一入口，奖励 / 后台充值 / 惩罚方向在弹窗内选择，仍分别受 user/reward、user/punish 节点控制
+// 其中后台充值与奖励共用 user/reward 节点与奖励接口，仅在提交时以 type 区分
 const optButtons: OptButton[] = [
     {
         render: 'tip',

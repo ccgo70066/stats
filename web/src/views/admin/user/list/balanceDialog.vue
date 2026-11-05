@@ -1,11 +1,11 @@
 <template>
-    <!-- 奖惩对话框：弹窗内选择奖励 / 惩罚，提交后调整主播余额并写入资金明细 -->
+    <!-- 奖惩对话框：弹窗内选择奖励 / 惩罚 / 后台充值，提交后调整主播余额并写入资金明细 -->
     <el-drawer class="ag-operate-dialog" :close-on-click-modal="false" :model-value="visible" @close="manager.toggleForm" width="460px">
         <template #header>
             <div class="title">{{ t('user.list.rewardPunish') }}</div>
         </template>
         <div class="balance-tip">
-            <el-alert :type="isReward ? 'info' : 'warning'" :closable="false" show-icon :title="tip" />
+            <el-alert :type="form.direction == 'punish' ? 'warning' : 'info'" :closable="false" show-icon :title="tip" />
         </div>
         <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" @submit.prevent="">
             <el-form-item :label="t('user.list.id')">
@@ -23,6 +23,8 @@
             <el-form-item :label="t('user.list.direction')" prop="direction">
                 <el-radio-group v-model="form.direction">
                     <el-radio v-if="canReward" value="reward" :border="true">{{ t('user.list.reward') }}</el-radio>
+                    <!-- 后台充值与奖励共用 user/reward 节点，有奖励权限即可见 -->
+                    <el-radio v-if="canReward" value="recharge" :border="true">{{ t('user.list.backendRecharge') }}</el-radio>
                     <el-radio v-if="canPunish" value="punish" :border="true">{{ t('user.list.punish') }}</el-radio>
                 </el-radio-group>
             </el-form-item>
@@ -60,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { punishUser, rewardUser } from '@/api/admin/user'
+import { BalanceOp, punishUser, rewardUser } from '@/api/admin/user'
 import { auth } from '@/utils/common'
 import { buildValidatorRule } from '@/utils/validate'
 import type { FormInstance, FormItemRule } from 'element-plus'
@@ -84,18 +86,23 @@ const visible = computed(() => props.manager.form.operate == 'balance')
 const row = computed(() => props.manager.form.extend!['balance'] as TableRow | undefined)
 
 // 奖励、惩罚各自独立授权，弹窗内只呈现当前管理员有权限的方向
+// 后台充值与奖励同受 user/reward 节点控制，仍走奖励接口（提交时由 type 区分）
 const canReward = computed(() => auth('reward'))
 const canPunish = computed(() => auth('punish'))
 
-type Direction = 'reward' | 'punish'
+type Direction = 'reward' | 'recharge' | 'punish'
 const form = reactive<{ direction: Direction; amount: number | undefined; comment: string }>({
     direction: 'reward',
     amount: undefined,
     comment: '',
 })
 
-const isReward = computed(() => form.direction == 'reward')
-const tip = computed(() => (isReward.value ? t('user.list.rewardTip') : t('user.list.punishTip')))
+// 提示文案与操作类型联动，仅惩罚为警示色
+const tip = computed(() => {
+    if (form.direction == 'punish') return t('user.list.punishTip')
+    if (form.direction == 'recharge') return t('user.list.rechargeTip')
+    return t('user.list.rewardTip')
+})
 
 // 每次打开弹窗重置表单，避免上次的输入残留；方向默认取有权限的那一项
 watch(visible, (open) => {
@@ -120,8 +127,15 @@ const submit = () => {
 
         submitting.value = true
         const payload = { amount: Number(form.amount), comment: form.comment }
-        const adjust = isReward.value ? rewardUser : punishUser
-        adjust(row.value!.id, payload)
+        // 惩罚走独立接口，奖励与后台充值共用奖励接口（后台充值额外补写充值订单）
+        const submit =
+            form.direction == 'punish'
+                ? punishUser(row.value!.id, payload)
+                : rewardUser(row.value!.id, {
+                      ...payload,
+                      type: form.direction == 'recharge' ? BalanceOp.recharge : BalanceOp.reward,
+                  })
+        submit
             .then(() => {
                 props.manager.toggleForm()
                 emit('refresh')

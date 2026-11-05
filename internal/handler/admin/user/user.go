@@ -86,14 +86,20 @@ func (h *Handler) SetAnchor(c *gin.Context) {
 	httpx.Success(c)
 }
 
-// Reward 奖励主播（增加余额并写入资金明细）
+// Reward 奖励主播（增加余额并写入资金明细），请求携带后台充值类型时额外补写充值订单
+// 后台充值与奖励共用本接口（同受 user/reward 节点控制），未识别的操作类型按奖励处理
 func (h *Handler) Reward(c *gin.Context) {
-	h.adjustBalance(c, true)
+	h.adjustBalance(c, func(req dto.UserBalanceRequest) int {
+		if req.Type == dto.BalanceOpRecharge {
+			return dto.BalanceOpRecharge
+		}
+		return dto.BalanceOpReward
+	})
 }
 
 // Punish 惩罚主播（扣减余额并写入资金明细）
 func (h *Handler) Punish(c *gin.Context) {
-	h.adjustBalance(c, false)
+	h.adjustBalance(c, func(dto.UserBalanceRequest) int { return dto.BalanceOpPunish })
 }
 
 // Ban 封禁 / 解封用户
@@ -142,8 +148,8 @@ func (h *Handler) FundLogs(c *gin.Context) {
 	}))
 }
 
-// adjustBalance 奖惩共用流程，reward 决定金额方向（true=奖励增加，false=惩罚扣减）
-func (h *Handler) adjustBalance(c *gin.Context, reward bool) {
+// adjustBalance 奖惩共用流程，resolveOp 由调用方依据请求体决定操作类型（金额方向与是否补写充值订单）
+func (h *Handler) adjustBalance(c *gin.Context, resolveOp func(dto.UserBalanceRequest) int) {
 	adminID, ok := h.currentAdmin(c)
 	if !ok {
 		return
@@ -155,7 +161,7 @@ func (h *Handler) adjustBalance(c *gin.Context, reward bool) {
 		return
 	}
 
-	if err := h.svc.AdjustBalance(c.Request.Context(), c.Param("pk"), req, reward, adminID); err != nil {
+	if err := h.svc.AdjustBalance(c.Request.Context(), c.Param("pk"), req, resolveOp(req), adminID); err != nil {
 		httpx.Fail(c, httpx.WithMessage("操作失败: "+err.Error()))
 		return
 	}

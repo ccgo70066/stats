@@ -11,10 +11,15 @@ const (
 	PayOrderStatusRefunded    = 5 // 已退款
 )
 
+// 补单标记（aa_payx_order.is_reorder）
+const (
+	PayOrderReorderBackendRecharge = 2 // 后台充值（奖惩中「后台充值」操作生成的补单订单）
+)
+
 // PayxOrder 业务库支付订单表
 // 对账口径下只关心 status=1（支付成功）的记录，其余状态由业务系统自行流转
 type PayxOrder struct {
-	ID           uint       `gorm:"column:id;primarykey" json:"id"`
+	ID           uint       `gorm:"column:id;primarykey;autoIncrement" json:"id"`
 	OrderNo      string     `gorm:"column:order_no" json:"order_no"`
 	TradeNo      string     `gorm:"column:trade_no" json:"trade_no"`
 	UserID       uint       `gorm:"column:user_id" json:"user_id"`

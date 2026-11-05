@@ -33,10 +33,18 @@ type UserSetAnchorRequest struct {
 	Powers biz.AnchorPowers `json:"powers"`
 }
 
-// UserBalanceRequest 奖励 / 惩罚请求，金额均为正数，方向由操作类型决定
+// 奖惩操作类型（UserBalanceRequest.Type）
+const (
+	BalanceOpReward   = 1 // 奖励（默认，仅增加余额并写资金明细）
+	BalanceOpPunish   = 2 // 惩罚（扣减余额并写资金明细）
+	BalanceOpRecharge = 3 // 后台充值（增加余额并同事务补写充值订单）
+)
+
+// UserBalanceRequest 奖励 / 惩罚 / 后台充值请求，金额均为正数，方向由操作类型决定
 type UserBalanceRequest struct {
 	Amount  float64 `json:"amount" binding:"required,gt=0"`
 	Comment string  `json:"comment" binding:"required,max=200"`
+	Type    int     `json:"type"` // 操作类型，零值按奖励处理，仅 reward 接口接受后台充值
 }
 
 // DashboardSummary 控制台 KPI 汇总，仅统计普通用户（type=1），主播 / robot 等内部账号不计；
