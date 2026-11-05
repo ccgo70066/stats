@@ -32,6 +32,12 @@ const statusDict: Record<string, string> = {
     5: t('user.recharge.statusRefunded'),
 }
 
+// 下单用户类型字典：本列表口径仅放开普通用户(1)与主播(2)，其余内部账号不呈现
+const userTypeDict: Record<string, string> = {
+    1: t('user.recharge.userTypeNormal'),
+    2: t('user.recharge.userTypeAnchor'),
+}
+
 // 参与快速搜索的列：user_id、order_no（均为业务库 aa_payx_order 的真实列）
 // 其中 user_id 为整型列，后端仅在关键词为纯数字时按用户 ID 等值匹配
 // 渠道名 / 业务员名是服务层跨库补出的字段，上级裂变用户 ID 由 JOIN aa_user 取 id，均 SQL 无法下推，不参与快速搜索
@@ -49,6 +55,18 @@ const tableManager = useTableManager({
                 width: 110,
                 sortable: 'custom',
                 quickSearch: true,
+            },
+            // 用户类型由 JOIN aa_user 取出，仅展示（SQL 可下推但口径已由服务层限定，不开放筛选）
+            {
+                label: t('user.recharge.userType'),
+                prop: 'user_type',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                width: 90,
+                render: 'tag',
+                dict: userTypeDict,
+                custom: { 1: 'info', 2: 'success' },
             },
             {
                 label: t('user.recharge.amount'),

@@ -27,6 +27,7 @@ var rechargeColumns = map[string]string{
 	"order_no":      orderAlias + ".order_no",
 	"trade_no":      orderAlias + ".trade_no",
 	"user_id":       orderAlias + ".user_id",
+	"user_type":     orderUserAlias + ".type",
 	"nickname":      orderUserAlias + ".nickname",
 	"channel_code":  orderUserAlias + ".channel_code",
 	"amount":        orderAlias + ".amount",
@@ -190,6 +191,8 @@ func (r *RechargeRepository) listSelect() string {
 		orderAlias + ".order_no",
 		orderAlias + ".trade_no",
 		orderAlias + ".user_id",
+		// 下单用户类型取自联查的用户表，缺行时以 0 兜底（避免 NULL 扫描进非指针字段）
+		"COALESCE(" + orderUserAlias + ".type, 0) AS user_type",
 		"COALESCE(" + orderUserAlias + ".nickname, '') AS nickname",
 		"COALESCE(" + parentAlias + ".id, 0) AS parent_user_id",
 		"COALESCE(" + parentAlias + ".nickname, '') AS parent_nick",

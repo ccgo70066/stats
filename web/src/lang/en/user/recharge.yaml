@@ -1,4 +1,7 @@
 userId: User ID
+userType: User type
+userTypeNormal: User
+userTypeAnchor: Anchor
 amount: Amount
 parentUserId: Parent fission user
 promoterName: Promoter

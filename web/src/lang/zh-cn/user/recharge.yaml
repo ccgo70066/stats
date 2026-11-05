@@ -1,4 +1,7 @@
 userId: 用户ID
+userType: 用户类型
+userTypeNormal: 用户
+userTypeAnchor: 主播
 amount: 充值金额
 parentUserId: 上级裂变用户
 promoterName: 业务员

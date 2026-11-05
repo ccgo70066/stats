@@ -18,6 +18,7 @@ type UserRechargeRow struct {
 	OrderNo      string     `json:"order_no"`
 	TradeNo      string     `json:"trade_no"`
 	UserID       uint       `json:"user_id"`
+	UserType     int        `json:"user_type"` // 下单用户类型（aa_user.type：1=普通用户,2=主播,…）
 	Nickname     string     `json:"nickname"`
 	ParentUserID uint       `json:"parent_user_id"`
 	ParentNick   string     `json:"parent_nick"`
