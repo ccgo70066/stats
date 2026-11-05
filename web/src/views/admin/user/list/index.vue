@@ -83,7 +83,7 @@ const optButtons: OptButton[] = [
         type: 'success',
         icon: 'lucide-coins',
         class: 'table-row-balance',
-        display: (row: TableRow) => row.type == 2 && (auth('reward') || auth('punish')),
+        display: () => auth('reward') || auth('punish'),
         click: (row: TableRow) => {
             openDialog('balance', row)
         },
