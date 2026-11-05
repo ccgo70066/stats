@@ -261,7 +261,7 @@ func (s *Service) createRechargeOrder(ctx context.Context, userID uint, amount f
 	}
 
 	body, err := json.Marshal(dto.RechargeOrderMessage{
-		OrderID: order.OrderNo,
+		OrderNo: order.OrderNo,
 		Time:    now.Format(time.DateTime),
 	})
 	if err != nil {
