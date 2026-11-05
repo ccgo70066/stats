@@ -38,6 +38,7 @@ func (h *ChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 // @Tags         user
 // @Produce      json
 // @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Success      200   {object}  profileResp  "资料数据；渠道记录不存在时 code=1"
 // @Router       /api/user/profile [get]
 func (h *ChannelHandler) Profile(c *gin.Context) {
@@ -62,6 +63,7 @@ func (h *ChannelHandler) Profile(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）"
 // @Success      200   {object}  balanceListResp      "列表数据"
 // @Router       /api/user/balance_log/list [post]
@@ -93,6 +95,7 @@ func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数"
 // @Success      200   {object}  scoreListResp        "列表数据"
 // @Router       /api/user/score_log/list [post]
@@ -124,6 +127,7 @@ func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数"
 // @Success      200   {object}  rechargeListResp     "列表数据（数据源为外部业务库，渠道编码缺失时返回空集）"
 // @Router       /api/user/recharge/list [post]

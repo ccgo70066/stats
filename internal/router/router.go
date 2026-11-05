@@ -18,18 +18,13 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/router/registry"
 
-	"github.com/swaggo/files"
-	githubSwagger "github.com/swaggo/gin-swagger"
-
 	"github.com/gin-gonic/gin"
 )
 
 // Setup 遍历所有已注册的路由模块，传入 Engine 完成注册
 func Setup(r *gin.Engine) {
-	// 渠道端 Swagger 文档：仅非 release 模式挂载，生产不暴露文档入口
-	if gin.Mode() != gin.ReleaseMode {
-		r.GET("/swagger/*any", githubSwagger.WrapHandler(swaggerFiles.Handler))
-	}
+	// 文档端点（Swagger UI 与 OpenAPI 3.0 规格），仅调试模式挂载
+	registerSwaggerDocs(r)
 
 	for _, fn := range registry.Routes {
 		fn(r)

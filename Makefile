@@ -45,7 +45,7 @@ RELEASE_TGZ := $(RELEASE_DIR).tar.gz
 
 .DEFAULT_GOAL := help
 .PHONY: help build build-linux build-api embed-check web web-install web-build web-sync package run dev serve \
-	migrate-up migrate-status swagger test fmt vet clean web-clean
+	migrate-up migrate-status swagger openapi3 test fmt fmt-api fmt-docs vet clean web-clean
 
 # ---------- 帮助 ----------
 help: ## 显示全部可用目标
@@ -120,11 +120,20 @@ migrate-status: build-api ## 查看迁移状态
 	./$(BIN) migrate status
 
 # ---------- Swagger 文档 ----------
-swagger: ## 重新生成渠道端(/api) Swagger 规格到 docs/（接口注解变更后执行）
+# 生成前格式化注解所在源码（fmt-api），生成后转出 OpenAPI 3 规格并回写模板（openapi3），最后格式化 swag 产物（fmt-docs）
+swagger: fmt-api ## 重新生成渠道端(/api) Swagger 规格到 docs/ 并格式化 Go 代码（接口注解变更后执行）
 	@command -v swag >/dev/null 2>&1 \
 		|| { echo "缺少 swag，请先执行: go install github.com/swaggo/swag/cmd/swag@v1.16.6"; exit 1; }
 	swag init -g docs.go -d internal/handler/api,internal/dto,internal/model,internal/model/biz \
 		--parseDependency --parseInternal -o docs
+	@$(MAKE) --no-print-directory openapi3
+	@$(MAKE) --no-print-directory fmt-docs
+
+openapi3: ## 由 docs/swagger.json 转出 OpenAPI 3 规格并回写 docs.go 内嵌模板（安全方案 http+bearer）
+	$(GO) run ./tools/openapi -i docs/swagger.json -o docs/openapi.json -patch-docs docs/docs.go
+
+# Apifox 定时同步地址保持 http://127.0.0.1:8080/swagger/doc.json 即可（模板已回写为 OpenAPI 3）
+# 只跑 swag init 而不跑本目标时，内嵌模板仍是 Swagger 2.0，导出的鉴权会退化为 API Key
 
 # ---------- 质量与清理 ----------
 test: ## 运行 Go 测试
@@ -132,6 +141,14 @@ test: ## 运行 Go 测试
 
 fmt: ## 格式化 Go 代码
 	$(GO) fmt ./...
+
+# 后端源码与工具（不含 web/，避免递入 node_modules 里的杂包），由 make swagger 生成前调用
+fmt-api:
+	$(GO) fmt ./cmd/... ./internal/... ./pkg/... ./tools/...
+
+# swag 产物目录，由 make swagger 生成后调用（此时 docs/ 必已存在）
+fmt-docs:
+	$(GO) fmt ./docs/...
 
 vet: ## Go 静态检查
 	$(GO) vet ./...

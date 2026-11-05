@@ -82,6 +82,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Tags         auth
 // @Produce      json
 // @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Success      200   {object}  Envelope  "注销成功；业务失败时 code=1"
 // @Failure      401   {object}  Envelope  "未登录或令牌失效（HTTP 200，业务码 401）"
 // @Router       /api/auth/logout [post]
