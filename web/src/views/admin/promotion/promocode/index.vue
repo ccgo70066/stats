@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import { TableManagerAPI } from '@/api/table'
+import { getDefaultOptButtons } from '@/components/table/index'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
@@ -23,6 +24,9 @@ import DialogForm from './dialogForm.vue'
 
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
+
+// 操作列默认按钮（编辑/删除）
+const optButtons = getDefaultOptButtons(['edit', 'delete'])
 
 // 类型字典：1=比例（受 promocode_max_limit 封顶），2=固定（金额）
 const typeDict: Record<string, string> = {
@@ -186,7 +190,7 @@ const tableManager = useTableManager({
                 sortable: 'custom',
                 width: 160,
             },
-            { label: t('common.operate'), align: 'center', width: 160, fixed: 'right', render: 'buttons', operator: false },
+            { label: t('common.operate'), align: 'center', width: 160, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'create_time',
