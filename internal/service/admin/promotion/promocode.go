@@ -177,10 +177,19 @@ func (s *PromocodeService) UpdateRow(ctx context.Context, adminID uint, pk strin
 	return err
 }
 
-// Delete 删除促销码：批量校验每条记录所属用户是否在数据权限可见范围内
+// Delete 删除促销码：已有使用次数的不允许删除，并批量校验每条记录所属用户是否在数据权限可见范围内
 func (s *PromocodeService) DeleteRows(ctx context.Context, adminID uint, pks []string) error {
 	if len(pks) == 0 {
 		return errors.New("请选择要删除的记录")
+	}
+
+	// 已被使用过的促销码涉及业务数据，不允许删除
+	used, err := s.repo.UsedCountByPks(ctx, pks)
+	if err != nil {
+		return err
+	}
+	if used > 0 {
+		return fmt.Errorf("有 %d 条促销码已有使用次数，不允许删除", used)
 	}
 
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)

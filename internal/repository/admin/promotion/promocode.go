@@ -191,6 +191,19 @@ func (r *PromocodeRepository) UserIDsByPks(ctx context.Context, pks []string) ([
 	return ids, nil
 }
 
+// UsedCountByPks 统计指定主键集合中已有使用次数（use_count > 0）的促销码条数，供删除前拦截
+func (r *PromocodeRepository) UsedCountByPks(ctx context.Context, pks []string) (int64, error) {
+	if len(pks) == 0 {
+		return 0, nil
+	}
+	var n int64
+	if err := r.DB().WithContext(ctx).Model(new(biz.PayxPromocode)).
+		Where("id IN ?", pks).Where("use_count > 0").Count(&n).Error; err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
 // listJoins 所属用户左连接（促销码 user_id 指向 aa_user.id）
 // 关联表已被命名为别名，连接条件只能引用别名
 func (r *PromocodeRepository) listJoins() string {
