@@ -204,6 +204,11 @@ type TotpConfig struct {
 	Issuer  string `mapstructure:"issuer"`  // 验证器 App 中展示的标题（扫码后条目标题），为空时回退 app.name
 }
 
+// CRUD 代码生成模块配置
+type CRUDConfig struct {
+	Enabled bool `mapstructure:"enabled"` // 总开关，关闭时后台不注入「CRUD代码生成」菜单且不注册 /admin/crud 路由
+}
+
 // 接口节流配置
 type ThrottleConfig struct {
 	Enabled            bool                `mapstructure:"enabled"`
@@ -232,6 +237,7 @@ type Config struct {
 	Throttle ThrottleConfig
 	Queue    QueueConfig
 	Totp     TotpConfig
+	CRUD     CRUDConfig
 }
 
 var (

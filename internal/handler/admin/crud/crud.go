@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/permission"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
@@ -596,6 +597,12 @@ func extractKeywords(wheres []service.WhereGroup) []string {
 
 // checkPermission 校验 CRUD 权限节点，无权限时返回 false（内部已输出响应）
 func (h *Handler) checkPermission(c *gin.Context, node []string) bool {
+	// 模块总开关兜底：路由注册处已按开关跳过注册，此处防止后续新增注册点绕过开关
+	if !config.Get().CRUD.Enabled {
+		httpx.Fail(c, httpx.WithMessage("CRUD 代码生成模块已关闭"))
+		return false
+	}
+
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
 		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithData(gin.H{"type": middleware.FlagNeedLogin}), httpx.WithMessage("未登录"))

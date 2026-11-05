@@ -18,6 +18,7 @@ import (
 	repoAdmin "github.com/ai-go-hub/ai-go-admin/internal/repository/admin"
 	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
+	svcCrud "github.com/ai-go-hub/ai-go-admin/internal/service/admin/crud"
 	"github.com/ai-go-hub/ai-go-admin/pkg/tree"
 
 	"github.com/google/uuid"
@@ -279,6 +280,14 @@ func (s *AdminService) Init(ctx context.Context, adminSession *dto.AdminSession)
 	super, err := perm.IsSuperAdmin(ctx, adminSession.ID)
 	if err != nil {
 		return nil, err
+	}
+
+	// 内置菜单：「CRUD代码生成」不再入库到菜单规则表，改由 crud.enabled 开关控制。
+	// 仅对超级管理员注入（菜单规则已删除，子管理员无对应权限节点，注入也无法通过验权）；
+	// 在建树完成后追加到根列表末尾，既不参与 id/pid 关系运算，也与原种子数据中该菜单权重最低
+	// （排在系统菜单之后）的展示顺序一致
+	if config.Get().CRUD.Enabled && super {
+		ruleTree = append(ruleTree, svcCrud.BuiltinMenu())
 	}
 
 	// 4. 将 AdminSession 内的 *model.Admin 转换为 DTO，转换期间会格式化时间
