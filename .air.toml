@@ -9,7 +9,7 @@ tmp_dir = "tmp"
 include_ext = ["go", "yaml", "yml", "env"]
 
 # 监听这些目录
-include_dir = ["cmd", "internal", "config"]
+include_dir = ["cmd", "internal", "config", "docsk"]
 
 # 额外监听指定的文件
 include_file = [".env.yaml"]

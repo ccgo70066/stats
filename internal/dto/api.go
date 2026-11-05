@@ -13,7 +13,7 @@ type ChannelSession struct {
 
 // ChannelSendCodeRequest 渠道端登录验证码发送请求
 type ChannelSendCodeRequest struct {
-	Username string `json:"username" binding:"required,email"` // 登录邮箱（promotion_channel.username）
+	Username string `json:"username" binding:"required,email" example:"test@example.com"` // 登录邮箱（promotion_channel.username）
 }
 
 // ChannelLoginRequest 渠道端登录请求，Code 为邮箱收到的 6 位数字验证码
@@ -49,6 +49,6 @@ type ChannelProfile struct {
 
 // ApiPageRequest 渠道端通用分页请求，排序与条件检索不对外放开
 type ApiPageRequest struct {
-	Page  int `json:"page"`
-	Limit int `json:"limit"`
+	Page  int `json:"page" example:"1"`
+	Limit int `json:"limit" example:"10"`
 }
