@@ -135,7 +135,7 @@ func (s *ChannelService) ScoreLogs(ctx context.Context, channelID uint, page, li
 	return list, total, nil
 }
 
-// Recharges 本渠道名下普通用户的充值记录（仅支付成功），口径与后台充值列表一致
+// Recharges 本渠道名下普通用户与主播的充值记录（仅支付成功），口径与后台充值列表一致
 // 数据在外部业务库，按本渠道编码限定下单用户归属
 func (s *ChannelService) Recharges(ctx context.Context, code string, page, limit int) ([]dto.UserRechargeRow, int64, error) {
 	page, limit = normalizePage(page, limit)
@@ -145,7 +145,7 @@ func (s *ChannelService) Recharges(ctx context.Context, code string, page, limit
 
 	rows, total, err := s.rechargeRepo.ListRows(ctx, repoUser.RechargeQuery{
 		Statuses:     []int{rechargeVisibleStatus},
-		Types:        []int{biz.UserTypeUser},
+		Types:        []int{biz.UserTypeUser, biz.UserTypeAnchor},
 		ChannelCodes: []string{code},
 		SortField:    "created_at",
 		SortDesc:     true,

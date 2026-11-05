@@ -122,7 +122,7 @@ func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
 // Recharges 本渠道名下用户充值记录
 //
 // @Summary       名下用户充值记录
-// @Description   本渠道名下普通用户的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
+// @Description   本渠道名下普通用户与主播的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
 // @Tags         user
 // @Accept       json
 // @Produce      json
