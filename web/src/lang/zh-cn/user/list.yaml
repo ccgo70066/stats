@@ -56,9 +56,9 @@ direction: 操作类型
 reward: 奖励
 punish: 惩罚
 backendRecharge: 后台充值
-rewardTip: 奖励将增加主播余额，并记入资金明细
-rechargeTip: 后台充值将增加主播余额，记入资金明细，并在充值订单中补写一笔后台充值记录
-punishTip: 惩罚将从主播余额中扣减，余额不足时将无法完成
+rewardTip: 奖励将增加该用户余额，并记入资金明细
+rechargeTip: 后台充值不修改余额，仅生成一笔充值订单并投递队列由业务系统入账，备注记入后台操作日志
+punishTip: 惩罚将从该用户余额中扣减，余额不足时将无法完成
 amount: 金额
 comment: 备注
 ban: 封禁

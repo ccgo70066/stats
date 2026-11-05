@@ -2,14 +2,17 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue"
 	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	"github.com/ai-go-hub/ai-go-admin/pkg/random"
@@ -18,6 +21,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// rechargeOrderQueue 后台充值订单通知队列名，全小写、下划线分隔；本项目不消费该队列，由业务系统消费后入账
+const rechargeOrderQueue = "promotion_recharge_order"
 
 // SetAnchor 设置主播身份并写入主播功能权限
 // 已是主播的用户不再重复变更身份，仅调整权限，以支持后台随时修改主播权限
@@ -51,9 +57,9 @@ func (s *Service) SetAnchor(ctx context.Context, pk string, powers biz.AnchorPow
 	})
 }
 
-// AdjustBalance 为主播用户奖励（增加）、惩罚（扣减）或后台充值余额，并在同一事务内写入资金明细
+// AdjustBalance 为用户奖励（增加）或惩罚（扣减）余额，并在同一事务内写入资金明细
 // 用户行与业务扩展行均加写锁，避免并发调整导致明细中的「变更前/变更后」与真实余额错位
-// op 为奖惩操作类型：后台充值与奖励同样加钱，额外同事务累加历史总充值并补写一笔 is_reorder=2 的充值订单
+// op 为奖惩操作类型：后台充值不改余额与明细，转由 createRechargeOrder 只补写充值订单并投递队列
 func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBalanceRequest, op int, adminID uint) error {
 	id, err := parseID(pk)
 	if err != nil {
@@ -67,8 +73,14 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 	if comment == "" {
 		return errors.New("请填写备注")
 	}
-	if _, err := s.assertUserVisible(ctx, adminID, id); err != nil {
+	user, err := s.assertUserVisible(ctx, adminID, id)
+	if err != nil {
 		return err
+	}
+
+	// 后台充值不增加余额，只生成充值订单并交由业务系统入账
+	if op == dto.BalanceOpRecharge {
+		return s.createRechargeOrder(ctx, user.ID, amount, adminID)
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -79,10 +91,6 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 		}
 		if !found {
 			return errors.New("用户不存在")
-		}
-		// 仅主播用户可奖惩（奖励、惩罚需单独授权，且业务上只针对主播）
-		if user.Type != biz.UserTypeAnchor {
-			return errors.New("仅主播用户可进行奖励 / 惩罚 / 后台充值")
 		}
 
 		var business biz.UserBusiness
@@ -107,33 +115,21 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 			after = roundAmount(before - amount)
 		} else {
 			after = roundAmount(before + amount)
-			if op == dto.BalanceOpRecharge {
-				// 后台充值按真实充值口径记明细
-				from = biz.LogFromRecharge
-			}
 		}
 
-		updates := map[string]any{"amount": after}
-		totalRecharge := roundAmount(business.TotalRecharge + amount)
-		if op == dto.BalanceOpRecharge {
-			updates["total_recharge"] = totalRecharge
-		}
 		if businessFound {
-			if err := tx.Model(&biz.UserBusiness{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+			if err := tx.Model(&biz.UserBusiness{}).Where("id = ?", id).Update("amount", after).Error; err != nil {
 				return fmt.Errorf("调整余额失败: %w", err)
 			}
 		} else {
 			// 业务扩展表尚无该用户记录（历史数据缺失），增加余额时按零余额补建
 			business.Amount = after
-			if op == dto.BalanceOpRecharge {
-				business.TotalRecharge = totalRecharge
-			}
 			if err := tx.Create(&business).Error; err != nil {
 				return fmt.Errorf("调整余额失败: %w", err)
 			}
 		}
 
-		log := biz.UserBusinessLog{
+		logRow := biz.UserBusinessLog{
 			UserID:       id,
 			Cate:         cate,
 			From:         from,
@@ -143,14 +139,7 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 			Comment:      balanceComment(op, comment),
 			AdminID:      adminID,
 		}
-		if err := gorm.G[biz.UserBusinessLog](tx).Create(ctx, &log); err != nil {
-			return err
-		}
-
-		if op == dto.BalanceOpRecharge {
-			return createBackendRechargeOrder(ctx, tx, id, amount, adminID)
-		}
-		return nil
+		return gorm.G[biz.UserBusinessLog](tx).Create(ctx, &logRow)
 	})
 }
 
@@ -234,22 +223,19 @@ func saveAnchorPowers(tx *gorm.DB, userID uint, powers biz.AnchorPowers) error {
 	return tx.Model(&biz.UserBusiness{}).Where("id = ?", userID).Updates(powers.ColumnValues()).Error
 }
 
-// balanceComment 组装资金明细备注，区分后台奖励、后台惩罚与后台充值
+// balanceComment 组装资金明细备注，区分后台奖励与后台惩罚
 func balanceComment(op int, comment string) string {
 	kind := "后台奖励："
-	switch op {
-	case dto.BalanceOpPunish:
+	if op == dto.BalanceOpPunish {
 		kind = "后台惩罚："
-	case dto.BalanceOpRecharge:
-		kind = "后台充值："
 	}
 	return kind + comment
 }
 
-// createBackendRechargeOrder 后台充值补写一笔支付成功的充值订单
-// 订单与余额同在业务库（mysql_one），随奖惩事务一并提交；is_reorder=2 标记后台充值补单
-// 仅写入下列必要列，三方交易号 / 币种 / 支付网络等留给默认值或 NULL，与业务系统现有补单记录口径一致
-func createBackendRechargeOrder(ctx context.Context, tx *gorm.DB, userID uint, amount float64, adminID uint) error {
+// createRechargeOrder 后台充值：仅补写一笔 is_reorder=2、状态为系统下单的充值订单，
+// 并向订单队列投递通知由业务系统消费入账，不改用户余额、累计充值与资金明细
+// 队列投递失败不回滚订单，仅记录日志，订单保留可手动重发
+func (s *Service) createRechargeOrder(ctx context.Context, userID uint, amount float64, adminID uint) error {
 	now := time.Now()
 	order := biz.PayxOrder{
 		// 订单号沿用业务系统口径：秒级时间戳 + 4 位随机数（共 18 位），靠 order_no 唯一索引兜底防重
@@ -259,18 +245,32 @@ func createBackendRechargeOrder(ctx context.Context, tx *gorm.DB, userID uint, a
 		PayAmount: amount,
 		// 后台充值无真实支付渠道，但 method_id 为非空且无默认值的列，必须显式写入 0
 		MethodID:  0,
-		Status:    biz.PayOrderStatusSuccess,
+		Status:    biz.PayOrderStatusSysCreated,
 		IsReorder: biz.PayOrderReorderBackendRecharge,
 		CreatedAt: now,
-		PaidAt:    &now,
 
 		ReorderAdmin: util.Ptr(int64(adminID)),
 		ReorderAt:    &now,
 	}
-	return gorm.G[biz.PayxOrder](tx).
+	// 仅写下列必要列，三方交易号 / 币种 / 支付时间等交表默认值，以规避模型与真实表结构的列名差异
+	if err := gorm.G[biz.PayxOrder](s.repo.DB().WithContext(ctx)).
 		Select("order_no", "user_id", "method_id", "amount", "pay_amount", "status", "is_reorder",
-			"created_at", "paid_at", "reorder_admin", "reorder_at").
-		Create(ctx, &order)
+			"created_at", "reorder_admin", "reorder_at").
+		Create(ctx, &order); err != nil {
+		return fmt.Errorf("创建后台充值订单失败: %w", err)
+	}
+
+	body, err := json.Marshal(dto.RechargeOrderMessage{
+		OrderID: order.OrderNo,
+		Time:    now.Format(time.DateTime),
+	})
+	if err != nil {
+		return fmt.Errorf("组装后台充值订单消息失败: %w", err)
+	}
+	if err := queue.Publish(ctx, rechargeOrderQueue, body); err != nil {
+		log.Printf("service/user: 后台充值订单 %s 投递队列 %s 失败: %v", order.OrderNo, rechargeOrderQueue, err)
+	}
+	return nil
 }
 
 // roundAmount 金额统一保留两位小数，与业务表 decimal(22,2) 对齐

@@ -26,7 +26,7 @@ export interface UserAnchorPowers {
 
 /**
  * 奖励 / 惩罚提交数据，金额恒为正数，增减方向由接口区分
- * type 仅奖励接口使用：1=奖励（默认），3=后台充值（加钱并补写一笔充值订单）
+ * type 仅奖励接口使用：1=奖励（默认），3=后台充值（不改余额，仅生成充值订单并投递队列）
  */
 export interface UserBalancePayload {
     amount: number
@@ -62,7 +62,7 @@ export function setUserAnchor(pk: string | number, powers: UserAnchorPowers) {
 }
 
 /**
- * 奖励主播（增加余额并记录资金明细），payload 携带后台充值类型时额外补写一笔充值订单
+ * 奖励主播（增加余额并记录资金明细），payload 携带后台充值类型时改为只生成充值订单并通知业务系统入账
  * @param pk 用户 ID
  * @param data amount=奖励金额，comment=备注，type=操作类型
  */

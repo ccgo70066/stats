@@ -56,9 +56,9 @@ direction: Operation type
 reward: Reward
 punish: Punish
 backendRecharge: Backend recharge
-rewardTip: Reward will increase the anchor balance and be recorded in the fund log
-rechargeTip: Backend recharge increases the anchor balance, records the fund log and adds a recharge order flagged as backend recharge
-punishTip: Punish will be deducted from the anchor balance, it fails when the balance is insufficient
+rewardTip: Reward will increase the user balance and be recorded in the fund log
+rechargeTip: Backend recharge leaves the balance untouched; it only creates a recharge order and publishes a queue message for the business system to credit
+punishTip: Punish will be deducted from the user balance, it fails when the balance is insufficient
 amount: Amount
 comment: Comment
 ban: Ban

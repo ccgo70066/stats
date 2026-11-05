@@ -1,5 +1,5 @@
 <template>
-    <!-- 奖惩对话框：弹窗内选择奖励 / 惩罚 / 后台充值，提交后调整主播余额并写入资金明细 -->
+    <!-- 奖惩对话框：弹窗内选择奖励 / 惩罚 / 后台充值，前两项调整主播余额并写入资金明细，后台充值只生成订单 -->
     <el-drawer class="ag-operate-dialog" :close-on-click-modal="false" :model-value="visible" @close="manager.toggleForm" width="460px">
         <template #header>
             <div class="title">{{ t('user.list.rewardPunish') }}</div>
@@ -127,7 +127,7 @@ const submit = () => {
 
         submitting.value = true
         const payload = { amount: Number(form.amount), comment: form.comment }
-        // 惩罚走独立接口，奖励与后台充值共用奖励接口（后台充值额外补写充值订单）
+        // 惩罚走独立接口，奖励与后台充值共用奖励接口（后台充值不改余额，仅生成充值订单并投递队列）
         const submit =
             form.direction == 'punish'
                 ? punishUser(row.value!.id, payload)

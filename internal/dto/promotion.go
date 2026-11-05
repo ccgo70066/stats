@@ -72,3 +72,11 @@ type RechargeSettleMessage struct {
 	Date        string  `json:"date"`         // 日期，格式 2006-01-02
 	Amount      float64 `json:"amount"`       // 新增充值金额
 }
+
+// RechargeOrderMessage 后台充值订单消息体，由后台「奖惩-后台充值」投递到订单队列，
+// 本项目不消费，由业务系统消费后为用户入账余额
+// OrderID 携带充值订单号（与 aa_payx_order.order_no 一致），Time 为下单时间，格式 2006-01-02 15:04:05
+type RechargeOrderMessage struct {
+	OrderID string `json:"order_id"`
+	Time    string `json:"time"`
+}

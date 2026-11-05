@@ -86,7 +86,7 @@ func (h *Handler) SetAnchor(c *gin.Context) {
 	httpx.Success(c)
 }
 
-// Reward 奖励主播（增加余额并写入资金明细），请求携带后台充值类型时额外补写充值订单
+// Reward 奖励用户（增加余额并写入资金明细），请求携带后台充值类型时改为只生成充值订单并发队列
 // 后台充值与奖励共用本接口（同受 user/reward 节点控制），未识别的操作类型按奖励处理
 func (h *Handler) Reward(c *gin.Context) {
 	h.adjustBalance(c, func(req dto.UserBalanceRequest) int {
@@ -97,7 +97,7 @@ func (h *Handler) Reward(c *gin.Context) {
 	})
 }
 
-// Punish 惩罚主播（扣减余额并写入资金明细）
+// Punish 惩罚用户（扣减余额并写入资金明细）
 func (h *Handler) Punish(c *gin.Context) {
 	h.adjustBalance(c, func(dto.UserBalanceRequest) int { return dto.BalanceOpPunish })
 }
@@ -148,7 +148,7 @@ func (h *Handler) FundLogs(c *gin.Context) {
 	}))
 }
 
-// adjustBalance 奖惩共用流程，resolveOp 由调用方依据请求体决定操作类型（金额方向与是否补写充值订单）
+// adjustBalance 奖惩共用流程，resolveOp 由调用方依据请求体决定操作类型（金额方向，或转为后台充值）
 func (h *Handler) adjustBalance(c *gin.Context, resolveOp func(dto.UserBalanceRequest) int) {
 	adminID, ok := h.currentAdmin(c)
 	if !ok {

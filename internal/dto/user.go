@@ -37,7 +37,7 @@ type UserSetAnchorRequest struct {
 const (
 	BalanceOpReward   = 1 // 奖励（默认，仅增加余额并写资金明细）
 	BalanceOpPunish   = 2 // 惩罚（扣减余额并写资金明细）
-	BalanceOpRecharge = 3 // 后台充值（增加余额并同事务补写充值订单）
+	BalanceOpRecharge = 3 // 后台充值（不改余额，仅生成充值订单并投递队列由业务系统入账）
 )
 
 // UserBalanceRequest 奖励 / 惩罚 / 后台充值请求，金额均为正数，方向由操作类型决定
