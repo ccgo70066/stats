@@ -60,7 +60,7 @@ func (h *WithdrawHandler) Rule(c *gin.Context) {
 //
 // @Summary       提现用户检索
 // @Description   平台币提现时检索到账用户，返回全量用户中状态正常的普通用户与主播（不限归属渠道），最多 20 条
-// @Description   键值为纯数字时按用户 ID 精确命中（同时并入昵称模糊结果），否则按昵称模糊匹配
+// @Description   键值同时模糊匹配用户 ID 与昵称（整型 ID 先转文本再比较）
 // @Tags         withdraw
 // @Accept       json
 // @Produce      json

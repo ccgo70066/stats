@@ -290,7 +290,7 @@ func (s *PromotionWithdrawService) ListByChannel(ctx context.Context, channelID 
 }
 
 // SearchCoinUsers 平台币提现的目标用户检索：返回状态正常的普通用户与主播（不限归属渠道），
-// 纯数字按键值精确命中用户 ID，否则按昵称模糊匹配
+// 键值同时按用户 ID 与昵称模糊匹配，最多 coinSearchLimit 条
 func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, keyword string) ([]dto.WithdrawUserOption, error) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
@@ -301,17 +301,22 @@ func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, keyword 
 		return nil, err
 	}
 
-	// 关键词条件必须整体加括号：多个 Where 之间以 AND 拼接，而裸 OR 的优先级低于 AND，
-	// 不加括号会让昵称模糊分支脱离状态 / 身份过滤，检索到封禁用户与 robot
-	query := gorm.G[biz.User](db).
-		Where("status = ? AND type IN ?", biz.UserStatusNormal, coinUserTypes)
-	if id, idErr := strconv.ParseUint(keyword, 10, 64); idErr == nil {
-		query = query.Where("(id = ? OR nickname LIKE ?)", id, "%"+keyword+"%")
-	} else {
-		query = query.Where("nickname LIKE ?", "%"+keyword+"%")
+	// 模糊键值与后台用户列表同口径：键值自带 % 时按原样作为模式，否则包裹成全模糊
+	likeArg := keyword
+	if !strings.Contains(likeArg, "%") {
+		likeArg = "%" + likeArg + "%"
 	}
 
-	users, err := query.Order("id DESC").Limit(coinSearchLimit).Find(ctx)
+	// ID 与昵称用 clause.OrConditions 成组，避免裸 OR 的优先级低于 AND 而脱离状态 / 身份过滤；
+	// 整型列需先转文本才能参与 LIKE，复用仓储层的方言处理
+	idCol := repository.LikeTextCol("id", db.Dialector.Name())
+	users, err := gorm.G[biz.User](db).
+		Where("status = ? AND type IN ?", biz.UserStatusNormal, coinUserTypes).
+		Where(clause.OrConditions{Exprs: []clause.Expression{
+			gorm.Expr(idCol+" LIKE ?", likeArg),
+			gorm.Expr("nickname LIKE ?", likeArg),
+		}}).
+		Order("id DESC").Limit(coinSearchLimit).Find(ctx)
 	if err != nil {
 		return nil, err
 	}
