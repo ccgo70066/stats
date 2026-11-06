@@ -172,10 +172,11 @@ func (s *Service) SetBan(ctx context.Context, pk string, banned bool, adminID ui
 	return nil
 }
 
-// UpdateChannel 修改用户所属渠道：仅改写业务库 aa_user 的 channel_code
+// UpdateChannel 修改用户所属渠道：改写业务库 aa_user 的 channel_code，并沿 parent_id 树同步其全部下级用户
 // 数据权限双向校验 —— 用户当前所属渠道须在可见范围内（复用 assertUserVisible），
 // 目标渠道同样须由当前管理员可见，避免把用户「转出」或「转入」权限外的渠道；
 // 目标渠道须为启用状态，禁用渠道不允许转入；
+// 下级用户随源用户无条件迁往同一目标渠道，不再逐个校验其原渠道是否在可见范围内；
 // 渠道名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移
 func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, adminID uint) error {
 	id, err := parseID(pk)
@@ -216,15 +217,46 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 		return errors.New("无权将用户转移至该渠道")
 	}
 
-	affected, err := gorm.G[biz.User](s.repo.DB().WithContext(ctx)).
-		Where("id = ?", id).Update(ctx, "channel_code", code)
-	if err != nil {
+	// 源用户与其全部下级在同一事务内批量改到目标渠道编码，保证整棵子树一致迁移
+	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		ids, err := subtreeUserIDs(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		_, err = gorm.G[biz.User](tx).Where("id IN ?", ids).Update(ctx, "channel_code", code)
 		return err
+	})
+}
+
+// subtreeUserIDs 沿业务库 aa_user.parent_id 树自 root 逐层下钻，收集 root 自身及其全部下级用户 ID
+// 以 seen 集合去重，异常自指数据（如 parent_id 指向自身或形成环路）不会导致死循环
+func subtreeUserIDs(ctx context.Context, tx *gorm.DB, root uint) ([]uint, error) {
+	seen := map[uint]struct{}{root: {}}
+	frontier := []uint{root}
+	for len(frontier) > 0 {
+		children, err := gorm.G[biz.User](tx).
+			Select("id").
+			Where("parent_id IN ?", frontier).
+			Find(ctx)
+		if err != nil {
+			return nil, err
+		}
+		next := make([]uint, 0, len(children))
+		for _, c := range children {
+			if _, ok := seen[c.ID]; ok {
+				continue
+			}
+			seen[c.ID] = struct{}{}
+			next = append(next, c.ID)
+		}
+		frontier = next
 	}
-	if affected == 0 {
-		return errors.New("用户不存在")
+
+	ids := make([]uint, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
 	}
-	return nil
+	return ids, nil
 }
 
 // FundLogs 指定用户的资金明细列表

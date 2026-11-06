@@ -16,7 +16,7 @@ statusBanned: Banned
 id: User ID
 anchorSetting: Anchor settings
 updateChannel: Change channel
-updateChannelTip: Move the user to the selected channel; only companies / promoters / channels within your data scope are selectable
+updateChannelTip: Move the user to the selected channel; all of the user's downline users will be moved along; only companies / promoters / channels within your data scope are selectable
 selectCompanyFirst: Select a company first
 selectPromoterFirst: Select a promoter first
 setAnchor: Set anchor
