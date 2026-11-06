@@ -60,3 +60,8 @@ type DashboardSummary struct {
 type UserBanRequest struct {
 	Banned bool `json:"banned"`
 }
+
+// UserUpdateChannelRequest 修改用户所属渠道请求
+type UserUpdateChannelRequest struct {
+	ChannelID uint `json:"channel_id" binding:"required"` // 目标渠道 ID（promotion_channel.id），须在当前管理员数据权限可见范围内
+}

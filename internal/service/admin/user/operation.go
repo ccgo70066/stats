@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
+	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/queue"
+	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	"github.com/ai-go-hub/ai-go-admin/pkg/random"
@@ -160,6 +163,61 @@ func (s *Service) SetBan(ctx context.Context, pk string, banned bool, adminID ui
 
 	affected, err := gorm.G[biz.User](s.repo.DB().WithContext(ctx)).
 		Where("id = ?", id).Update(ctx, "status", status)
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return errors.New("用户不存在")
+	}
+	return nil
+}
+
+// UpdateChannel 修改用户所属渠道：仅改写业务库 aa_user 的 channel_code
+// 数据权限双向校验 —— 用户当前所属渠道须在可见范围内（复用 assertUserVisible），
+// 目标渠道同样须由当前管理员可见，避免把用户「转出」或「转入」权限外的渠道；
+// 目标渠道须为启用状态，禁用渠道不允许转入；
+// 渠道名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移
+func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, adminID uint) error {
+	id, err := parseID(pk)
+	if err != nil {
+		return err
+	}
+	user, err := s.assertUserVisible(ctx, adminID, id)
+	if err != nil {
+		return err
+	}
+
+	channel, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).
+		Select("id", "code", "status").
+		Where("id = ?", channelID).
+		First(ctx)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("目标渠道不存在")
+		}
+		return err
+	}
+	if !channel.Status {
+		return errors.New("目标渠道已禁用，无法转入")
+	}
+	code := strings.TrimSpace(util.FromPtr(channel.Code))
+	if code == "" {
+		return errors.New("目标渠道缺少渠道编码")
+	}
+	if code == user.ChannelCode {
+		return errors.New("用户已属于该渠道")
+	}
+
+	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
+	if err != nil {
+		return err
+	}
+	if !unrestricted && !slices.Contains(codes, code) {
+		return errors.New("无权将用户转移至该渠道")
+	}
+
+	affected, err := gorm.G[biz.User](s.repo.DB().WithContext(ctx)).
+		Where("id = ?", id).Update(ctx, "channel_code", code)
 	if err != nil {
 		return err
 	}

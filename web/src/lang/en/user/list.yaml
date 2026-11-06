@@ -15,6 +15,10 @@ statusNormal: Normal
 statusBanned: Banned
 id: User ID
 anchorSetting: Anchor settings
+updateChannel: Change channel
+updateChannelTip: Move the user to the selected channel; only companies / promoters / channels within your data scope are selectable
+selectCompanyFirst: Select a company first
+selectPromoterFirst: Select a promoter first
 setAnchor: Set anchor
 setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor
 anchorPowers: Anchor powers

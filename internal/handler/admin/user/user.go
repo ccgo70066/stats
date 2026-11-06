@@ -14,7 +14,7 @@ import (
 )
 
 // Handler 业务用户控制器
-// 用户数据位于外部业务库，仅提供列表、主播设置、奖惩、封禁、资金明细这些自定义动作，
+// 用户数据位于外部业务库，仅提供列表、主播设置、修改所属渠道、奖惩、封禁、资金明细这些自定义动作，
 // 不注册泛型基类的增删改查路由（嵌入基类仅为遵循分层约定并复用其选项构建等能力）
 type Handler struct {
 	*handler.Handler[biz.User]
@@ -34,6 +34,8 @@ func (h *Handler) RegisterRoutes(group *gin.RouterGroup) {
 	// 用户下拉数据源：仅登录验权，供促销码等模块在表单中选择所属用户（同样经数据权限收窄）
 	group.POST("/options", middleware.AdminAuth(), h.List)
 	group.POST("/set_anchor/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetAnchor)
+	// 修改用户所属渠道（独立权限节点 user/update_channel）
+	group.POST("/update_channel/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.UpdateChannel)
 	group.POST("/reward/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Reward)
 	group.POST("/punish/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Punish)
 	group.POST("/ban/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Ban)
@@ -80,6 +82,28 @@ func (h *Handler) SetAnchor(c *gin.Context) {
 
 	if err := h.svc.SetAnchor(c.Request.Context(), c.Param("pk"), req.Powers, adminID); err != nil {
 		httpx.Fail(c, httpx.WithMessage("设置失败: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c)
+}
+
+// UpdateChannel 修改用户所属渠道
+// 渠道以主库渠道 ID 提交，服务层解析为渠道编码后写入业务库，并校验源用户与目标渠道均在数据权限内
+func (h *Handler) UpdateChannel(c *gin.Context) {
+	adminID, ok := h.currentAdmin(c)
+	if !ok {
+		return
+	}
+
+	var req dto.UserUpdateChannelRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		return
+	}
+
+	if err := h.svc.UpdateChannel(c.Request.Context(), c.Param("pk"), req.ChannelID, adminID); err != nil {
+		httpx.Fail(c, httpx.WithMessage("修改失败: "+err.Error()))
 		return
 	}
 

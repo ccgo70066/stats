@@ -9,6 +9,7 @@
         <Table ref="tableRef" :manager="tableManager" />
 
         <SetAnchorDialog :manager="tableManager" @refresh="tableManager.getData()" />
+        <ChannelDialog :manager="tableManager" @refresh="tableManager.getData()" />
         <BalanceDialog :manager="tableManager" @refresh="tableManager.getData()" />
         <FundLogDialog :manager="tableManager" />
     </div>
@@ -26,6 +27,7 @@ import { cloneDeep } from 'lodash-es'
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BalanceDialog from './balanceDialog.vue'
+import ChannelDialog from './channelDialog.vue'
 import FundLogDialog from './fundLogDialog.vue'
 import SetAnchorDialog from './setAnchorDialog.vue'
 
@@ -58,10 +60,24 @@ const openDialog = (operate: string, row: TableRow) => {
 }
 
 // 行操作按钮：均按独立权限节点鉴权，奖惩对用户类型不做限制（任何展示在列表的用户均可操作）
+// 修改渠道同样不限制用户类型，弹窗内由公司 → 业务员 → 渠道 三级联动下拉选定目标渠道，可见范围由后端数据权限收口
 // 设置主播与修改主播权限共用同一入口（同一节点鉴权），弹窗内按用户类型区分标题与说明
 // 奖惩合并为单一入口，奖励 / 后台充值 / 惩罚方向在弹窗内选择，仍分别受 user/reward、user/punish 节点控制
 // 其中后台充值与奖励共用 user/reward 节点与奖励接口，仅在提交时以 type 区分
 const optButtons: OptButton[] = [
+    {
+        render: 'tip',
+        name: 'update_channel',
+        title: t('user.list.updateChannel'),
+        text: '',
+        type: 'warning',
+        icon: 'lucide-arrow-left-right',
+        class: 'table-row-update-channel',
+        display: () => auth('update_channel'),
+        click: (row: TableRow) => {
+            openDialog('update_channel', row)
+        },
+    },
     {
         render: 'tip',
         name: 'set_anchor',
@@ -278,7 +294,7 @@ const tableManager = useTableManager({
                 sortable: 'custom',
                 width: 160,
             },
-            { label: t('common.operate'), align: 'center', width: 150, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            { label: t('common.operate'), align: 'center', width: 190, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'id',

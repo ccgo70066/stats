@@ -1,7 +1,7 @@
 import { TableManagerAPI } from '@/api/table'
 import request from '@/utils/request'
 
-// 用户相关操作接口：数据位于外部业务库，仅提供列表、主播设置、奖惩、封禁、资金明细
+// 用户相关操作接口：数据位于外部业务库，仅提供列表、主播设置、修改所属渠道、奖惩、封禁、资金明细
 const controllerURL = '/admin/user/'
 
 /**
@@ -54,6 +54,26 @@ export function setUserAnchor(pk: string | number, powers: UserAnchorPowers) {
             url: controllerURL + 'set_anchor/' + pk,
             method: 'POST',
             data: { powers },
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 修改用户所属渠道
+ * 提交主库渠道 ID（promotion_channel.id），后端解析为渠道编码后写入业务库；
+ * 源用户与目标渠道均须在当前账号的数据权限范围内，否则由后端拒绝
+ * @param pk 用户 ID
+ * @param channelId 目标渠道 ID
+ */
+export function setUserChannel(pk: string | number, channelId: string | number) {
+    return request(
+        {
+            url: controllerURL + 'update_channel/' + pk,
+            method: 'POST',
+            data: { channel_id: channelId },
         },
         {
             showSuccessMessage: true,
