@@ -1,0 +1,9 @@
+userId: user_id
+code: code
+balance: balance
+totalAmount: total_amount
+score: score
+level: level
+totalRecharge: total_recharge
+totalCount: total_count
+remark: remark
