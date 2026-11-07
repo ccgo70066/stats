@@ -9,15 +9,15 @@ import (
 // PromotionChannel 推广渠道
 type PromotionChannel struct {
 	ID                uint               `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
-	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0" json:"company_id" binding:"required"`
+	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id" binding:"required"`
 	PromotionCompany  *PromotionCompany  `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
-	PromoterID        int64              `gorm:"comment:业务员;type:bigint;not null;default:0" json:"promoter_id" binding:"required"`
+	PromoterID        int64              `gorm:"comment:业务员;type:bigint;not null;default:0;index" json:"promoter_id" binding:"required"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PromoterID;references:ID" json:"promotion_promoter,omitempty"`
 	Name              string             `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
-	Code              *string            `gorm:"comment:渠道编码;type:varchar(255);default:''" json:"code"`                                 // 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
-	Username          string             `gorm:"comment:登录邮箱;type:varchar(255);not null;default:''" json:"username" binding:"required"` // Username 渠道登录邮箱：全表唯一，新增/编辑时由服务层校验邮箱格式并判重后给出可读提示
+	Code              *string            `gorm:"comment:渠道编码;type:varchar(255);default:'';uniqueIndex:uk_promotion_channel_code" json:"code"`                                     // 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
+	Username          string             `gorm:"comment:登录邮箱;type:varchar(255);not null;default:'';uniqueIndex:uk_promotion_channel_username" json:"username" binding:"required"` // Username 渠道登录邮箱：全表唯一（服务层判重 + 索引兜底并发），新增/编辑时兼校验邮箱格式
 	Score             *float64           `gorm:"comment:积分;type:decimal(20,2)" json:"score"`
-	Level             *int               `gorm:"comment:等级;type:int;default:0" json:"level"`
+	Level             *int               `gorm:"comment:等级;type:int;default:0;index" json:"level"`
 	Balance           float64            `gorm:"comment:余额;type:decimal(10,2);not null;default:0" json:"balance"`
 	TotalAmount       float64            `gorm:"comment:总收益;type:decimal(10,2);not null;default:0" json:"total_amount"`
 	TotalRecharge     *float64           `gorm:"comment:累计充值;type:decimal(25,2);default:0.00" json:"total_recharge"`

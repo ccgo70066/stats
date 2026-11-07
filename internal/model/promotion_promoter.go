@@ -9,11 +9,11 @@ import (
 // PromotionPromoter 业务员
 type PromotionPromoter struct {
 	ID                uint               `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
-	PID               int64              `gorm:"comment:上传;type:bigint;not null;default:0" json:"p_id"`
+	PID               int64              `gorm:"comment:上传;type:bigint;not null;default:0;index" json:"p_id"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PID;references:ID" json:"promotion_promoter,omitempty"`
-	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0" json:"company_id"`
+	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id"`
 	PromotionCompany  *PromotionCompany  `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
-	AdminID           int64              `gorm:"comment:登录账号;type:bigint;not null;default:0" json:"admin_id"`
+	AdminID           int64              `gorm:"comment:登录账号;type:bigint;not null;default:0;index" json:"admin_id"`
 	Admin             *Admin             `gorm:"foreignKey:AdminID;references:ID" json:"admin,omitempty"`
 	// AdminUsername / AdminPassword 仅用于新增记录时接收登录账号名与明文密码以自动创建 admin 账号，
 	// 非数据库字段不参与入库，且 omitempty 保证它们不随查询结果回流至编辑表单

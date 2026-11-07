@@ -15,7 +15,7 @@ const DefaultAdminAvatar = "/static/images/avatar.png"
 // Admin 管理员账号模型
 type Admin struct {
 	ID                 uint               `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
-	Username           string             `gorm:"comment:用户名;type:varchar(64);not null;default:''" json:"username"`
+	Username           string             `gorm:"comment:用户名;type:varchar(64);not null;default:'';uniqueIndex" json:"username"`
 	Nickname           string             `gorm:"comment:昵称;type:varchar(64);not null;default:''" json:"nickname"`
 	Avatar             *string            `gorm:"comment:头像;type:varchar(255)" json:"avatar"`
 	Email              *string            `gorm:"comment:邮箱;type:varchar(128)" json:"email"`
@@ -215,14 +215,14 @@ func (AdminGroupAccess) TableName() string {
 // AdminLog 管理员日志模型
 type AdminLog struct {
 	ID        uint       `gorm:"comment:ID;primarykey;autoIncrement" json:"id"`
-	AdminID   uint       `gorm:"comment:管理员ID;not null;default:0" json:"admin_id"`
+	AdminID   uint       `gorm:"comment:管理员ID;not null;default:0;index" json:"admin_id"`
 	Username  string     `gorm:"comment:管理员用户名;type:varchar(64);not null;default:''" json:"username"`
 	URL       string     `gorm:"comment:操作URL;type:varchar(1500);not null;default:''" json:"url"`
 	Title     string     `gorm:"comment:日志标题;type:varchar(64);not null;default:''" json:"title"`
 	Data      *string    `gorm:"comment:请求数据;type:text" json:"data"`
 	IP        string     `gorm:"comment:IP;type:varchar(64);not null;default:''" json:"ip"`
 	UserAgent string     `gorm:"comment:User Agent;type:varchar(255);not null;default:''" json:"user_agent"`
-	CreatedAt *time.Time `gorm:"comment:创建时间" json:"created_at"`
+	CreatedAt *time.Time `gorm:"comment:创建时间;index" json:"created_at"`
 }
 
 func (AdminLog) TableName() string {

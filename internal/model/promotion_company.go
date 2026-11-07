@@ -9,7 +9,7 @@ import (
 // PromotionCompany 推广公司
 type PromotionCompany struct {
 	ID      uint   `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
-	AdminID int64  `gorm:"comment:远程下拉;type:bigint;not null;default:0" json:"admin_id"`
+	AdminID int64  `gorm:"comment:远程下拉;type:bigint;not null;default:0;index" json:"admin_id"`
 	Admin   *Admin `gorm:"foreignKey:AdminID;references:ID" json:"admin,omitempty"`
 	// AdminUsername / AdminPassword 仅用于新增记录时接收登录账号名与明文密码以自动创建 admin 账号，
 	// 非数据库字段不参与入库，且 omitempty 保证它们不随查询结果回流至编辑表单

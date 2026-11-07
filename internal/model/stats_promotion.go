@@ -7,9 +7,9 @@ import (
 // StatsPromotion 推广统计
 type StatsPromotion struct {
 	ID                uint              `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
-	ChannelID         *int64            `gorm:"comment:渠道;type:bigint;default:0" json:"channel_id"`
+	ChannelID         *int64            `gorm:"comment:渠道;type:bigint;default:0;uniqueIndex:idx_stats_promotion_channel_id_date,priority:1" json:"channel_id"`
 	PromotionChannel  *PromotionChannel `gorm:"foreignKey:ChannelID;references:ID" json:"promotion_channel,omitempty"`
-	Date              *time.Time        `gorm:"comment:日期;type:date" json:"date"`
+	Date              *time.Time        `gorm:"comment:日期;type:date;index:idx_stats_promotion_date;uniqueIndex:idx_stats_promotion_channel_id_date,priority:2" json:"date"`
 	ShareRate         *float64          `gorm:"comment:分成比例%;type:decimal(10,2);default:0.00" json:"share_rate"`
 	TotalAmount       *float64          `gorm:"comment:总分成;type:decimal(22,2);default:0.00" json:"total_amount"`
 	Amount            *float64          `gorm:"comment:剩余分成;type:decimal(22,2);default:0.00" json:"amount"`

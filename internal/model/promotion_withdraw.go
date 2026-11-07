@@ -34,7 +34,7 @@ type PromotionWithdraw struct {
 	ChannelID        int64             `gorm:"comment:渠道;type:bigint;not null;default:0;index" json:"channel_id"`
 	PromotionChannel *PromotionChannel `gorm:"foreignKey:ChannelID;references:ID" json:"promotion_channel,omitempty"`
 	ChannelName      string            `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"channel_name"`
-	CompanyID        int64             `gorm:"comment:公司;type:bigint;not null;default:0" json:"company_id"`
+	CompanyID        int64             `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id"`
 	CompanyName      string            `gorm:"comment:公司名称;type:varchar(255);not null;default:''" json:"company_name"`
 	PromoterID       int64             `gorm:"comment:业务员;type:bigint;not null;default:0;index" json:"promoter_id"`
 	PromoterName     string            `gorm:"comment:业务员名称;type:varchar(255);not null;default:''" json:"promoter_name"`
@@ -53,10 +53,10 @@ type PromotionWithdraw struct {
 	AuditFree        bool              `gorm:"comment:是否免审核:0=否,1=是;type:tinyint(1);not null;default:0" json:"audit_free"`
 	Memo             string            `gorm:"comment:申请备注;type:varchar(255);not null;default:''" json:"memo"`
 	AuditRemark      string            `gorm:"comment:审核备注;type:varchar(255);not null;default:''" json:"audit_remark"`
-	AdminID          int64             `gorm:"comment:审核人;type:bigint;not null;default:0" json:"admin_id"`
+	AdminID          int64             `gorm:"comment:审核人;type:bigint;not null;default:0;index" json:"admin_id"`
 	Admin            *Admin            `gorm:"foreignKey:AdminID;references:ID" json:"admin,omitempty"`
 	AuditedAt        *time.Time        `gorm:"comment:审核时间;type:datetime(3)" json:"audited_at"`
-	CreatedAt        *time.Time        `gorm:"comment:申请时间;type:datetime(3)" json:"created_at"`
+	CreatedAt        *time.Time        `gorm:"comment:申请时间;type:datetime(3);index" json:"created_at"`
 	UpdatedAt        *time.Time        `gorm:"comment:更新时间;type:datetime(3)" json:"updated_at"`
 }
 
