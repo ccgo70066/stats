@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
 	"slices"
 	"sort"
 	"strconv"
@@ -487,7 +486,7 @@ const channelCodeLength = 6
 // channelAdminGroupID 新增推广渠道时自动创建的后台登录账号所属角色组 ID（推广渠道组）
 const channelAdminGroupID = uint(5)
 
-// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录邮箱校验格式并判重；等级未提交时默认 1 级；
+// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；等级未提交时默认 1 级；
 // 并在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取渠道名称，角色组为推广渠道），回填 admin_id
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
@@ -495,12 +494,6 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 		return err
 	}
 	tri.Model.Code = code
-
-	email, err := s.ensureUniqueEmail(ctx, tri.Model.Username, "")
-	if err != nil {
-		return err
-	}
-	tri.Model.Username = email
 
 	// 新增表单不携带等级，未提交时默认置 1 级（后续由充值结算、设置经验按门槛重算）
 	if tri.Model.Level == nil {
@@ -530,28 +523,20 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 	})
 }
 
-// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录邮箱判重（排除自身）；密码字段已废弃，丢弃提交值避免旧客户端携 password 更新不存在的列；
+// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录邮箱与密码列已废弃删除，丢弃提交值避免旧客户端携对应字段更新不存在的列；
 // 同时剔除 transient 后台登录账号字段，改名时同步更新绑定 admin 账号的昵称，密码非空时同步修改绑定 admin 账号的密码（与推广公司一致）
 func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	// 编码在新增时生成后固定不变，编辑时无论提交什么都直接丢弃，维持库内原值
 	delete(tri.Map, "code")
-	// 登录密码列已从库中删除，丢弃历史客户端可能提交的明文密码，不再参与更新
+	// 登录密码与登录邮箱列已从库中删除，丢弃历史客户端可能提交的值，不再参与更新
 	delete(tri.Map, "password")
+	delete(tri.Map, "username")
 
 	// 后台登录账号名与密码为 transient 字段不入库，需在更新前剔除；密码与名称用于改后同步绑定 admin 账号
 	adminPassword, _ := tri.Map["admin_password"].(string)
 	name, _ := tri.Map["name"].(string)
 	delete(tri.Map, "admin_password")
 	delete(tri.Map, "admin_username")
-
-	// 登录邮箱仅在提交时判重（未提交则不校，遵循 map 更新的所见即所得），排除自身避免原邮箱回显时误判重复
-	if submitted, ok := tri.Map["username"].(string); ok {
-		email, err := s.ensureUniqueEmail(ctx, submitted, opts.PrimaryKeyValue)
-		if err != nil {
-			return err
-		}
-		tri.Map["username"] = email
-	}
 
 	if err := s.IService.Update(ctx, tri, opts); err != nil {
 		return err
@@ -794,31 +779,4 @@ func (s *PromotionChannelService) codeTaken(ctx context.Context, code string) (b
 		return false, err
 	}
 	return count > 0, nil
-}
-
-// ensureUniqueEmail 归一化并校验登录邮箱：trim 后为空则报错，格式非法则报错，与库内已有渠道重复则报错，
-// 返回归一后的邮箱供入库。excludePK 非空时排除该行自身，供编辑时保留原邮箱回显；
-// username 列已建唯一索引，此处预查只是为了把 1062 数据库报错换成可读提示，并发极端碰撞仍由索引兜底
-func (s *PromotionChannelService) ensureUniqueEmail(ctx context.Context, submitted, excludePK string) (string, error) {
-	email := strings.TrimSpace(submitted)
-	if email == "" {
-		return "", errors.New("登录邮箱不能为空")
-	}
-	if _, err := mail.ParseAddress(email); err != nil {
-		return "", fmt.Errorf("登录邮箱格式不正确: %s", email)
-	}
-
-	query := gorm.G[model.PromotionChannel](s.repo.DB()).Where("username = ?", email)
-	if excludePK != "" {
-		query = query.Where("id <> ?", excludePK)
-	}
-
-	count, err := query.Count(ctx, "id")
-	if err != nil {
-		return "", err
-	}
-	if count > 0 {
-		return "", fmt.Errorf("登录邮箱已存在: %s", email)
-	}
-	return email, nil
 }

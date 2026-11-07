@@ -70,7 +70,6 @@ func (s *ChannelService) Profile(ctx context.Context, channelID uint) (*dto.Chan
 		ID:            channel.ID,
 		Name:          channel.Name,
 		Code:          strings.TrimSpace(util.FromPtr(channel.Code)),
-		Username:      channel.Username,
 		Level:         util.FromPtr(channel.Level),
 		Balance:       channel.Balance,
 		Score:         util.FromPtr(channel.Score),

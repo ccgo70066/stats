@@ -78,10 +78,6 @@
                         </el-input>
                     </el-form-item>
 
-                    <el-form-item :label="t('promotion.channel.username')" prop="username">
-                        <el-input v-model="formItems.username" :placeholder="t('common.pleaseEnter', { field: t('promotion.channel.username') })" />
-                    </el-form-item>
-
                     <el-form-item :label="t('promotion.channel.adminUsername')" prop="admin_username">
                         <el-input
                             v-if="manager.form.operate === 'create'"
@@ -311,10 +307,6 @@ const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
         company_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.companyId') })],
         promoter_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.promoterId') })],
         name: [buildValidatorRule({ name: 'required', title: t('promotion.channel.name') })],
-        username: [
-            buildValidatorRule({ name: 'required', title: t('promotion.channel.username') }),
-            buildValidatorRule({ name: 'email', title: t('promotion.channel.username') }),
-        ],
         score: [buildValidatorRule({ name: 'number', title: t('promotion.channel.score') })],
         level: [buildValidatorRule({ name: 'number', title: t('promotion.channel.level') })],
         total_recharge: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalRecharge') })],

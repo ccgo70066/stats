@@ -164,10 +164,11 @@ func (s *AuthService) consumeEmailCode(ctx context.Context, key, code string) er
 	return nil
 }
 
-// findByEmail 按登录邮箱查询渠道，未命中统一转换为可读错误
+// findByEmail 按登录邮箱查询渠道；username（登录邮箱）列已废弃删除，条件置为恒假，
+// 邮箱验证码登录随之停用，统一按「账号不存在」返回（其余接口与存量令牌校验不受影响）
 func (s *AuthService) findByEmail(ctx context.Context, email string) (*model.PromotionChannel, error) {
 	channel, err := s.channelRepo.Get(ctx, repository.Options{
-		Scopes: []func(*gorm.Statement){whereScope("username = ?", email)},
+		Scopes: []func(*gorm.Statement){whereScope("1 = 0")},
 	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

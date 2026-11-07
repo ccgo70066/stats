@@ -1,5 +1,5 @@
 // Package api 渠道端（/api）业务逻辑层
-// 账号主体为推广渠道（promotion_channel，登录邮箱即 username），仅登录认证，
+// 账号主体为推广渠道（promotion_channel，登录邮箱列已废弃，邮箱验证码登录已停用），仅登录认证，
 // 所有数据查询以会话中的渠道身份恒定限定，天然不存在越权视角
 package api
 
