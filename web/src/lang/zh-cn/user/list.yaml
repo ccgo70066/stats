@@ -5,7 +5,7 @@ userTypeAnchor: 主播
 userTypeRobot: 机器人
 channelCode: 渠道号
 channelName: 渠道
-promoterName: 业务员
+promoterName: 业务部门
 companyName: 公司
 totalRecharge: 历史总充值
 balance: 余额
@@ -16,9 +16,9 @@ statusBanned: 已封禁
 id: 用户ID
 anchorSetting: 主播设置
 updateChannel: 修改渠道
-updateChannelTip: 将用户转移至所选渠道，其全部下级用户将同步迁往该渠道；仅可选择数据权限范围内的公司 / 业务员 / 渠道
+updateChannelTip: 将用户转移至所选渠道，其全部下级用户将同步迁往该渠道；仅可选择数据权限范围内的公司 / 业务部门 / 渠道
 selectCompanyFirst: 请先选择公司
-selectPromoterFirst: 请先选择业务员
+selectPromoterFirst: 请先选择业务部门
 setAnchor: 设置主播
 setAnchorTip: 设置为主播的同时可调整以下主播权限
 anchorPowers: 主播权限
