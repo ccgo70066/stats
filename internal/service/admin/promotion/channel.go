@@ -37,22 +37,18 @@ const (
 // PromotionChannelService 推广渠道服务
 type PromotionChannelService struct {
 	service.IService[model.PromotionChannel]
-	repo *repoPromotion.PromotionChannelRepository
-	// 两类变动记录服务：渠道页需要按渠道展示自身的收益 / 积分变动，仅用于只读查询
-	balanceLogSvc service.IService[model.PromotionBalancelog]
+	repo          *repoPromotion.PromotionChannelRepository
+	balanceLogSvc service.IService[model.PromotionBalancelog] // 两类变动记录服务：渠道页需要按渠道展示自身的收益 / 积分变动，仅用于只读查询
 	scoreLogSvc   service.IService[model.PromotionScoreLog]
-	// 业务库用户仓储：删除渠道前用于校验渠道名下是否仍有用户
-	userRepo *repoUser.UserRepository
-	// 配置仓储：读取推广分组的 prefix_url 以拼接渠道推广链接
-	configRepo *repoCommon.ConfigRepository
+	userRepo      *repoUser.UserRepository     // 业务库用户仓储：删除渠道前用于校验渠道名下是否仍有用户
+	configRepo    *repoCommon.ConfigRepository // 配置仓储：读取推广分组的 prefix_url 以拼接渠道推广链接
 }
 
 // NewPromotionChannelService 创建推广渠道服务实例
 func NewPromotionChannelService(repo *repoPromotion.PromotionChannelRepository) *PromotionChannelService {
 	return &PromotionChannelService{
-		IService: service.NewService(repo),
-		repo:     repo,
-		// 变动记录仓储无状态（统一基于全局 db），在构造内自行装配，避免调用点为只读查询多份依赖
+		IService:      service.NewService(repo),
+		repo:          repo,
 		balanceLogSvc: service.NewService[model.PromotionBalancelog](repoPromotion.NewPromotionBalancelogRepository()),
 		scoreLogSvc:   service.NewService[model.PromotionScoreLog](repoScore.NewPromotionScoreLogRepository()),
 		userRepo:      repoUser.NewUserRepository(),
@@ -73,7 +69,7 @@ func (s *PromotionChannelService) ScoreLogs(ctx context.Context, pk string, opts
 	return channelLogs(ctx, s, pk, adminID, opts, s.scoreLogSvc)
 }
 
-// channelLogs 变动记录的共用查询流程（T 为以 channel_id 关联渠道的日志模型）：
+// 变动记录的共用查询流程（T 为以 channel_id 关联渠道的日志模型）：
 // 渠道 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人渠道的记录
 func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk string, adminID uint, opts service.Options, svc service.IService[T]) ([]T, int64, error) {
 	if strings.TrimSpace(pk) == "" {
