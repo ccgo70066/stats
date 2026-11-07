@@ -1,0 +1,13 @@
+agentId: 代理
+agentCode: 所属渠道
+date: 日期
+shareRate: 分成比例
+totalAmount: 总分成
+amount: 剩余分成
+todayRecharge: 今日团队充值
+yesterdayRecharge: 昨日团队充值
+count: 下级总人数
+todayCount: 今日新增
+yesterdayCount: 昨日新增
+monthCount: 本月新增
+lastMonthCount: 上月新增
