@@ -125,9 +125,9 @@ func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname s
 	return nil
 }
 
-// SyncNicknameToPromotionRecords 将 admin 账号的昵称回写至其绑定的推广公司/业务员记录的 name（setAdminNickname 的反向同步）
-// 公司/业务员用户在个人中心或管理员管理中修改昵称时，同步到公司表/业务员表；
-// 仅更新绑定了该账号且名称与昵称不一致的记录，未绑定时两张表均命中 0 行自然跳过
+// SyncNicknameToPromotionRecords 将 admin 账号的昵称回写至其绑定的推广公司/业务员/渠道记录的 name（setAdminNickname 的反向同步）
+// 公司/业务员/渠道用户在个人中心或管理员管理中修改昵称时，同步到公司表/业务员表/渠道表；
+// 仅更新绑定了该账号且名称与昵称不一致的记录，未绑定时三张表均命中 0 行自然跳过
 func SyncNicknameToPromotionRecords(ctx context.Context, db *gorm.DB, adminID uint, nickname string) error {
 	if adminID == 0 || nickname == "" {
 		return nil
@@ -137,6 +137,9 @@ func SyncNicknameToPromotionRecords(ctx context.Context, db *gorm.DB, adminID ui
 	}
 	if _, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
 		return fmt.Errorf("同步业务员名称失败: %w", err)
+	}
+	if _, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
+		return fmt.Errorf("同步推广渠道名称失败: %w", err)
 	}
 	return nil
 }

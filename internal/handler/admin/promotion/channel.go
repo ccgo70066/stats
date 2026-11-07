@@ -63,9 +63,10 @@ func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *Prom
 		handler.WithPreloads([]repository.Preload{
 			{Association: "PromotionCompany"},
 			{Association: "PromotionPromoter"},
+			{Association: "Admin"},
 		}),
 		handler.WithOmitFields(handler.ActionFields{
-			Update: []string{"id", "link_url", "promotion_company", "promotion_promoter"},
+			Update: []string{"id", "link_url", "admin", "promotion_company", "promotion_promoter"},
 		}),
 		// 数据权限（口径对齐用户列表）：超管看全部，业务员沿 promotion_promoter.pid 树看自身与下级，
 		// 公司账号看公司名下全部业务员对接的渠道，未绑定推广体系的账号无可见数据；写操作额外校验目标行归属

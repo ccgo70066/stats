@@ -484,7 +484,11 @@ func uniqPrimaryKey(pks []string) []string {
 // channelCodeLength 渠道编码长度：6 位大写字母 + 数字
 const channelCodeLength = 6
 
-// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录邮箱校验格式并判重；等级未提交时默认 1 级
+// channelAdminGroupID 新增推广渠道时自动创建的后台登录账号所属角色组 ID（推广渠道组）
+const channelAdminGroupID = uint(5)
+
+// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；登录邮箱校验格式并判重；等级未提交时默认 1 级；
+// 并在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取渠道名称，角色组为推广渠道），回填 admin_id
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
 	if err != nil {
@@ -504,15 +508,41 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 		tri.Model.Level = &level
 	}
 
-	return s.IService.Create(ctx, tri, opts)
+	m := &tri.Model
+	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 与推广公司一致：先在同一事务内创建 admin 登录账号并回填 admin_id，保证账号与渠道记录原子创建
+		adminID, err := createAdminAccount(ctx, tx, m.AdminUsername, m.Name, m.AdminPassword, channelAdminGroupID)
+		if err != nil {
+			return err
+		}
+		m.AdminID = int64(adminID)
+		m.AdminUsername = ""
+		m.AdminPassword = ""
+
+		var q gorm.CreateInterface[model.PromotionChannel] = gorm.G[model.PromotionChannel](tx)
+		if len(opts.SelectFields) > 0 {
+			q = q.Select(opts.SelectFields[0], opts.SelectFields[1:])
+		}
+		if len(opts.OmitFields) > 0 {
+			q = q.Omit(opts.OmitFields...)
+		}
+		return q.Create(ctx, m)
+	})
 }
 
-// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录邮箱判重（排除自身）；密码字段已废弃，丢弃提交值避免旧客户端携 password 更新不存在的列
+// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录邮箱判重（排除自身）；密码字段已废弃，丢弃提交值避免旧客户端携 password 更新不存在的列；
+// 同时剔除 transient 后台登录账号字段，改名时同步更新绑定 admin 账号的昵称，密码非空时同步修改绑定 admin 账号的密码（与推广公司一致）
 func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	// 编码在新增时生成后固定不变，编辑时无论提交什么都直接丢弃，维持库内原值
 	delete(tri.Map, "code")
 	// 登录密码列已从库中删除，丢弃历史客户端可能提交的明文密码，不再参与更新
 	delete(tri.Map, "password")
+
+	// 后台登录账号名与密码为 transient 字段不入库，需在更新前剔除；密码与名称用于改后同步绑定 admin 账号
+	adminPassword, _ := tri.Map["admin_password"].(string)
+	name, _ := tri.Map["name"].(string)
+	delete(tri.Map, "admin_password")
+	delete(tri.Map, "admin_username")
 
 	// 登录邮箱仅在提交时判重（未提交则不校，遵循 map 更新的所见即所得），排除自身避免原邮箱回显时误判重复
 	if submitted, ok := tri.Map["username"].(string); ok {
@@ -523,11 +553,27 @@ func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[mod
 		tri.Map["username"] = email
 	}
 
-	return s.IService.Update(ctx, tri, opts)
+	if err := s.IService.Update(ctx, tri, opts); err != nil {
+		return err
+	}
+
+	// 昵称与密码均只在有变更时同步，两者皆未变更则无需定位绑定账号
+	if name == "" && adminPassword == "" {
+		return nil
+	}
+	rec, err := gorm.G[model.PromotionChannel](s.repo.DB()).Where("id = ?", opts.PrimaryKeyValue).First(ctx)
+	if err != nil {
+		return err
+	}
+	if err := setAdminNickname(ctx, s.repo.DB(), uint(rec.AdminID), name); err != nil {
+		return err
+	}
+	return setAdminPassword(ctx, s.repo.DB(), uint(rec.AdminID), adminPassword)
 }
 
-// Delete 覆写通用删除: 渠道名下仍存有正常状态用户时拒绝删除
-// 无法确认口径（业务库未连接 / 查询失败）同样拒绝，避免误删仍有用户的渠道
+// Delete 覆写通用删除: 渠道名下仍存有正常状态用户时拒绝删除；
+// 无法确认口径（业务库未连接 / 查询失败）同样拒绝，避免误删仍有用户的渠道；
+// 删除时在同一事务内一并删除渠道关联的 admin 登录账号（与推广公司一致）
 func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Options) error {
 	occupied, err := s.occupiedChannels(ctx, opts.PrimaryKeyValues)
 	if err != nil {
@@ -536,7 +582,20 @@ func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Optio
 	if len(occupied) > 0 {
 		return fmt.Errorf("渠道 %s 名下仍有用户，不允许删除", strings.Join(occupied, "、"))
 	}
-	return s.IService.Delete(ctx, opts)
+	if len(opts.PrimaryKeyValues) == 0 {
+		return errors.New("请选择要删除的记录")
+	}
+	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 先查出待删渠道绑定的 admin_id，供删记录后同步删除账号
+		var adminIDs []int64
+		if err := tx.Model(new(model.PromotionChannel)).Where("id IN ?", opts.PrimaryKeyValues).Pluck("admin_id", &adminIDs).Error; err != nil {
+			return err
+		}
+		if _, err := gorm.G[model.PromotionChannel](tx).Where("id IN ?", opts.PrimaryKeyValues).Delete(ctx); err != nil {
+			return err
+		}
+		return deleteAdminAccounts(ctx, tx, adminIDs)
+	})
 }
 
 // occupiedChannels 返回目标渠道中仍存有正常状态用户的描述列表（形如「渠道名(编码) 有 N 个用户」），

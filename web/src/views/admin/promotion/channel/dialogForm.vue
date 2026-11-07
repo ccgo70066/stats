@@ -82,6 +82,28 @@
                         <el-input v-model="formItems.username" :placeholder="t('common.pleaseEnter', { field: t('promotion.channel.username') })" />
                     </el-form-item>
 
+                    <el-form-item :label="t('promotion.channel.adminUsername')" prop="admin_username">
+                        <el-input
+                            v-if="manager.form.operate === 'create'"
+                            v-model="formItems.admin_username"
+                            :placeholder="t('common.pleaseEnter', { field: t('promotion.channel.adminUsername') })"
+                        />
+                        <el-input v-else :model-value="formItems.admin?.username" disabled />
+                    </el-form-item>
+
+                    <el-form-item :label="t('promotion.channel.adminPassword')" prop="admin_password">
+                        <el-input
+                            v-model="formItems.admin_password"
+                            type="password"
+                            show-password
+                            :placeholder="
+                                manager.form.operate === 'create'
+                                    ? t('common.pleaseEnter', { field: t('promotion.channel.adminPassword') })
+                                    : t('promotion.channel.adminPasswordHint')
+                            "
+                        />
+                    </el-form-item>
+
 <!--                     <el-form-item :label="t('promotion.channel.score')" prop="score"> -->
 <!--                         <el-input-number -->
 <!--                             class="w100" -->
@@ -277,20 +299,42 @@ watch(
     { immediate: true }
 )
 
-const rules: Partial<Record<string, FormItemRule[]>> = {
-    company_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.companyId') })],
-    promoter_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.promoterId') })],
-    name: [buildValidatorRule({ name: 'required', title: t('promotion.channel.name') })],
-    username: [
-        buildValidatorRule({ name: 'required', title: t('promotion.channel.username') }),
-        buildValidatorRule({ name: 'email', title: t('promotion.channel.username') }),
-    ],
-    score: [buildValidatorRule({ name: 'number', title: t('promotion.channel.score') })],
-    level: [buildValidatorRule({ name: 'number', title: t('promotion.channel.level') })],
-    total_recharge: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalRecharge') })],
-    total_count: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalCount') })],
-    user_id: [buildValidatorRule({ name: 'number', title: t('promotion.channel.userId') })],
-}
+// 后台登录账号名与密码仅新增时必填；编辑时账号名为只读展示、密码留空则不修改
+// 两者长度均需 >= 6 位（编辑态密码留空不校验，填了才校验长度）
+const minLenRule = (field: string): FormItemRule => ({
+    min: 6,
+    message: t('common.minLength', { field, min: 6 }),
+    trigger: 'blur',
+})
+const rules = computed<Partial<Record<string, FormItemRule[]>>>(() => {
+    const base: Partial<Record<string, FormItemRule[]>> = {
+        company_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.companyId') })],
+        promoter_id: [buildValidatorRule({ name: 'required', title: t('promotion.channel.promoterId') })],
+        name: [buildValidatorRule({ name: 'required', title: t('promotion.channel.name') })],
+        username: [
+            buildValidatorRule({ name: 'required', title: t('promotion.channel.username') }),
+            buildValidatorRule({ name: 'email', title: t('promotion.channel.username') }),
+        ],
+        score: [buildValidatorRule({ name: 'number', title: t('promotion.channel.score') })],
+        level: [buildValidatorRule({ name: 'number', title: t('promotion.channel.level') })],
+        total_recharge: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalRecharge') })],
+        total_count: [buildValidatorRule({ name: 'number', title: t('promotion.channel.totalCount') })],
+        user_id: [buildValidatorRule({ name: 'number', title: t('promotion.channel.userId') })],
+    }
+    if (props.manager.form.operate === 'create') {
+        base.admin_username = [
+            buildValidatorRule({ name: 'required', title: t('promotion.channel.adminUsername') }),
+            minLenRule(t('promotion.channel.adminUsername')),
+        ]
+        base.admin_password = [
+            buildValidatorRule({ name: 'required', title: t('promotion.channel.adminPassword') }),
+            minLenRule(t('promotion.channel.adminPassword')),
+        ]
+    } else {
+        base.admin_password = [minLenRule(t('promotion.channel.adminPassword'))]
+    }
+    return base
+})
 </script>
 
 <style scoped lang="scss"></style>
