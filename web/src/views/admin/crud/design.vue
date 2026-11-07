@@ -193,7 +193,7 @@
                                 <Icon color="var(--el-color-white)" size="15" name="lucide-pencil" />
                             </el-button>
                             <el-button v-blur @click.stop="onDelField(index)" type="danger" size="small" circle>
-                                <Icon color="var(--el-color-white)" size="15" name="lucide-trash'" />
+                                <Icon color="var(--el-color-white)" size="15" name="lucide-trash" />
                             </el-button>
                         </div>
                     </div>

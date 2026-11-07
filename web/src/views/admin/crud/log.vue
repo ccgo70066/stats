@@ -156,6 +156,9 @@ const tableManager = useTableManager({
         },
         dblClickNotEditColumn: ['all'],
     },
+    // 「CRUD代码生成」为内置菜单，不在菜单规则表内，没有 crud/crud/* 权限节点可供表格鉴权，
+    // 而该模块整体仅对超级管理员开放（接口侧另有验权兜底），故此处放行表格内部鉴权
+    auth: () => true,
 })
 
 tableManager.initCtx()
