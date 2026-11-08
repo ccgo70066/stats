@@ -14,7 +14,9 @@ func init() {
 		subGroup := group.Group("/promotion/agent")
 
 		repo := repoPromotion.NewPromotionAgentRepository()
-		svc := svcPromotion.NewPromotionAgentService(repo)
+		// 渠道服务仅用于复用渠道的数据权限口径（业务员集合），与代理列表查询无耦合
+		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
+		svc := svcPromotion.NewPromotionAgentService(repo, channelSvc)
 		h := handlerPromotion.NewPromotionAgentHandler(svc)
 
 		h.RegisterRoutes(subGroup)

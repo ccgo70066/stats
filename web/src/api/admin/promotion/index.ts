@@ -4,6 +4,9 @@ import request from '@/utils/request'
 // 渠道变动记录接口挂在渠道控制器下（权限节点 promotion/channel/{balance_log,score_log}），渠道 ID 以路径参数限定
 const channelControllerURL = '/admin/promotion/channel/'
 
+// 代理变动记录、收款账号、设置积分接口挂在代理控制器下（权限节点 promotion/agent/{balance_log,score_log,payment,set_score}），口径对齐渠道
+const agentControllerURL = '/admin/promotion/agent/'
+
 /**
  * 渠道变动记录类型：收益变动 / 积分变动
  */
@@ -182,6 +185,101 @@ export class ChannelLogAPI extends TableManagerAPI {
     list<T = TableManagerListAPIDefaultData>(filter: TableInterface['filter'] = {}) {
         return request<T>({
             url: `${this.controllerURL}${this.logType}/${this.channelId}`,
+            method: 'POST',
+            data: filter,
+        })
+    }
+}
+
+/**
+ * 代理变动记录类型：收益变动 / 积分变动（口径对齐渠道）
+ */
+export type AgentLogType = 'balance_log' | 'score_log'
+
+/**
+ * 代理收款账号记录（后端返回，按 type 区分 bank / wallet）
+ */
+export interface AgentPaymentRow {
+    id: number
+    agent_id: number
+    type: 'bank' | 'wallet'
+    payee_name: string
+    account: string
+    bank_name: string
+    currency: string
+    address: string
+}
+
+/**
+ * 设置推广代理经验
+ * 经验将被设为所选等级的充值门槛，代理等级由后端按等级表门槛自动重算，变更原因记入积分变动日志
+ * @param pk 代理 ID
+ * @param data level_id=目标等级 ID，memo=调整原因
+ */
+export function setAgentScore(pk: string | number, data: { level_id: number; memo: string }) {
+    return request(
+        {
+            url: `${agentControllerURL}set_score/` + pk,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 获取指定代理的收款账号（银行卡 / 钱包各最多一条）
+ * @param pk 代理 ID
+ */
+export function getAgentPayments(pk: string | number) {
+    return request<{ list: AgentPaymentRow[] }>({
+        url: `${agentControllerURL}payment/${pk}`,
+        method: 'GET',
+    })
+}
+
+/**
+ * 保存指定代理的收款账号：bank / wallet 任一为空对象表示清空该方式，后端按 (agent_id, type) 幂等写入
+ * @param pk 代理 ID
+ * @param data bank=银行卡信息，wallet=钱包信息
+ */
+export function saveAgentPayments(pk: string | number, data: { bank: ChannelPaymentBank; wallet: ChannelPaymentWallet }) {
+    return request(
+        {
+            url: `${agentControllerURL}payment/${pk}`,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 代理变动记录请求 API
+ * 记录以路径参数限定代理（后端据此校验代理数据权限），表格的筛选、分页、排序条件仍走标准 wheres
+ */
+export class AgentLogAPI extends TableManagerAPI {
+    // 当前查询的代理 ID，由变动记录弹窗在打开时写入
+    public agentId: string | number = ''
+
+    // 当前查询的记录类型，决定请求哪个代理子接口，同样由弹窗在打开时写入
+    public logType: AgentLogType = 'balance_log'
+
+    constructor() {
+        super(agentControllerURL)
+    }
+
+    /**
+     * 指定代理的变动记录列表
+     * @param filter 数据过滤条件
+     */
+    list<T = TableManagerListAPIDefaultData>(filter: TableInterface['filter'] = {}) {
+        return request<T>({
+            url: `${this.controllerURL}${this.logType}/${this.agentId}`,
             method: 'POST',
             data: filter,
         })

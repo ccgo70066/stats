@@ -54,6 +54,33 @@ type ChannelPaymentSaveRequest struct {
 	Wallet *ChannelPaymentWallet `json:"wallet"`
 }
 
+// AgentSetScoreRequest 设置代理经验请求参数，口径与渠道一致
+type AgentSetScoreRequest struct {
+	LevelID uint   `json:"level_id" binding:"required"`     // 目标等级 ID，以该等级的充值门槛作为代理经验值
+	Memo    string `json:"memo" binding:"required,max=255"` // 调整原因，必填并记入积分变动日志
+}
+
+// AgentPaymentBank 代理银行卡收款信息：收款人姓名、收款账号、收款银行名称
+type AgentPaymentBank struct {
+	PayeeName string `json:"payee_name"`
+	Account   string `json:"account"`
+	BankName  string `json:"bank_name"`
+}
+
+// AgentPaymentWallet 代理钱包收款信息：币种（如 USDT）、交易地址
+type AgentPaymentWallet struct {
+	Currency string `json:"currency"`
+	Address  string `json:"address"`
+}
+
+// AgentPaymentSaveRequest 保存代理收款账号请求
+// bank / wallet 任一为 nil 表示本次不改动该方式；非 nil 时按其内容新增或更新，
+// 字段全部为空（trim 后）则删除该方式已存在的记录，实现每种方式最多一条
+type AgentPaymentSaveRequest struct {
+	Bank   *AgentPaymentBank   `json:"bank"`
+	Wallet *AgentPaymentWallet `json:"wallet"`
+}
+
 // WithdrawAuditRequest 提现单审核请求
 // action: approve=通过（银行卡 / 钱包直接置为已到账，平台币执行加币到账）；
 // reject=驳回（冻结金额原路退回渠道余额）；retry=重发到账（仅平台币且状态为到账异常或处理中时可用）

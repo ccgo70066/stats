@@ -13,6 +13,7 @@
 import { TableManagerAPI } from '@/api/table'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
 import { useI18n } from 'vue-i18n'
 
@@ -22,6 +23,49 @@ const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/agent/'),
     table: {
         column: [
+            // 公司 / 业务员仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务员）：
+            // 经关联字段 promotion_agent.* 下发子查询，与数据权限口径天然取交集
+            {
+                show: false,
+                label: t('stats.agent.companyName'),
+                prop: 'promotion_agent.company_id',
+                operator: 'eq',
+                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.companyHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/options',
+                    pk: 'id',
+                    field: 'name',
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                label: t('stats.agent.promoterName'),
+                prop: 'promotion_agent.promoter_id',
+                operator: 'eq',
+                get comSearchHidden() {
+                    return cascade.promoterHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/options',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
             { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
             { label: t('stats.agent.agentId'), prop: 'agent_id', align: 'center', operator: false, render: 'tags', width: 100 },
             // 代理表以 code 记录所属渠道，名称筛选经归属关联下发子查询，无需额外授予代理列表权限
@@ -62,6 +106,12 @@ const tableManager = useTableManager({
             order: 'desc',
         },
     },
+})
+
+// 公司 → 业务员 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+const cascade = usePromotionCascade(tableManager, {
+    company: 'promotion_agent.company_id',
+    promoter: 'promotion_agent.promoter_id',
 })
 
 tableManager.initCtx()

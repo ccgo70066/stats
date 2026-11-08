@@ -1,5 +1,7 @@
 agentId: 代理
 agentCode: 所属渠道
+companyName: 公司
+promoterName: 业务部门
 date: 日期
 shareRate: 分成比例
 totalAmount: 总分成

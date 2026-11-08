@@ -7,3 +7,18 @@ level: level
 totalRecharge: total_recharge
 totalCount: total_count
 remark: remark
+setScore: Set experience
+setScoreTip: Experience will be set to the recharge threshold of the selected level, and the level will be recalculated automatically
+setLevel: Target level
+reason: Reason
+currentScore: Current experience/Level
+balanceLog: Balance changes
+scoreLog: Score changes
+payment: Payment account
+bankInfo: Bank card
+walletInfo: Wallet
+payeeName: Payee name
+account: Account number
+bankName: Bank name
+currency: Currency
+txAddress: Transaction address

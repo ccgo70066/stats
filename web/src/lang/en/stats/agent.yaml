@@ -1,5 +1,7 @@
 agentId: agent_id
-agentName: agent
+agentCode: channel
+companyName: company
+promoterName: promoter
 date: date
 shareRate: share_rate
 totalAmount: total_amount

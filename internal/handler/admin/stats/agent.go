@@ -1,9 +1,13 @@
 package stats
 
 import (
+	"context"
+
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
+	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 
 	"github.com/gin-gonic/gin"
@@ -15,12 +19,27 @@ type StatsAgentHandler struct {
 }
 
 // NewStatsAgentHandler 创建代理统计控制器实例
-// 代理自身不挂公司 / 业务员（与推广代理列表口径一致），故统计仅按代理维度展示，不下发数据权限过滤
-func NewStatsAgentHandler(svc *svcStats.StatsAgentService) *StatsAgentHandler {
+// channelSvc 提供与推广统计一致的数据权限口径：统计表只存 agent_id，可见范围需沿所属代理的业务员判定，
+// 代理已补充 company_id / promoter_id 归属，超管不受限、业务员看自身与下级、公司看名下业务员、其余账号零可见
+func NewStatsAgentHandler(svc *svcStats.StatsAgentService, channelSvc *svcPromotion.PromotionChannelService) *StatsAgentHandler {
 	h := &StatsAgentHandler{}
 	h.Handler = handler.NewHandler(svc,
+		handler.WithAdapter(handler.Adapter{
+			// 筛选条件预处理：业务员条件展开为「自身与全部下级」（沿 pid 树），
+			// 选中部门节点时才能命中其下级业务员的代理明细，与推广统计口径一致
+			// 泛型 List 在数据权限条件追加之前调用本钩子：权限集合按账号绑定直取，不可再下钻扩大可见范围
+			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+				return svcPromotion.ExpandPromoterWheres(ctx, "promotion_agent.promoter_id", groups)
+			},
+		}),
 		handler.WithPreloads([]repository.Preload{
 			{Association: "PromotionAgent"},
+		}),
+		// 后台只读（数据由统计写入），读路径经关联字段下发子查询过滤
+		handler.WithDataLimit(handler.DataLimitConfig{
+			Mode:         handler.DataLimitAuth,
+			Field:        "promotion_agent.promoter_id",
+			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
 		}))
 	return h
 }
