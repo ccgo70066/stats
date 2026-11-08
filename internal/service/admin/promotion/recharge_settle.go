@@ -43,7 +43,7 @@ func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRep
 	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo, statsAgentRepo: statsAgentRepo}
 }
 
-// Settle 结算一条充值消息，渠道号未匹配到渠道、带 agent_id 但未匹配到代理、日期非法均返回错误，交由队列驱动重试
+// Settle 结算一条充值消息，渠道号未匹配到渠道、带 agent_id 但主键与绑定用户 ID 均未匹配到代理、日期非法均返回错误，交由队列驱动重试
 func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
@@ -104,7 +104,7 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 			return err
 		}
 
-		// 消息带 agent_id 时在同事务内结算代理侧，任一环节失败与渠道侧一并回滚
+		// 消息带 agent_id 时在同事务内结算代理侧（主键或绑定用户 ID 均可），任一环节失败与渠道侧一并回滚
 		if msg.AgentID != nil && *msg.AgentID > 0 {
 			if err := s.settleAgent(ctx, tx, *msg.AgentID, day, msg.Amount); err != nil {
 				return err
@@ -175,19 +175,25 @@ func reachLevel(ctx context.Context, tx *gorm.DB, score float64) (int64, error) 
 	return reached.Level, nil
 }
 
-// settleAgent 代理侧充值结算：total_amount 累加充值流水并按其对照等级门槛重算 level，
+// settleAgent 代理侧充值结算：消息中的 agent_id 兼容两种口径，优先按主键 id、未命中再按绑定用户 ID（user_id）定位推广代理，
+// total_amount 累加充值流水并按其对照等级门槛重算 level，
 // 按充值前等级的赠送比例把收益累加到 balance，写入代理积分与收益变动日志各一条，
-// 并把充值金额累加到 stats_agent 当日行（无行则新建），全部复用调用方事务
+// 并把充值金额累加到 stats_agent 当日行（无行则新建）；日志与统计的 agent_id 均取代理主键，全部复用调用方事务
 func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID int64, day time.Time, amount float64) error {
-	// 行锁读取代理：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位
+	// 行锁读取代理：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位；
+	// 主键未命中再按绑定用户 ID 查一轮，兼容生产者两种投递口径（主键为小自增数、user_id 为大位数，实际不会互撞）
 	var agent model.PromotionAgent
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-		First(&agent, "id = ?", agentID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("代理 ID %d 未匹配到推广代理", agentID)
-		}
-		return fmt.Errorf("锁定代理 %d: %w", agentID, err)
+	find := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&agent, "id = ?", agentID).Error
+	if errors.Is(find, gorm.ErrRecordNotFound) {
+		find = tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&agent, "user_id = ?", agentID).Error
 	}
+	if errors.Is(find, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("代理 ID %d 未按主键或绑定用户 ID 匹配到推广代理", agentID)
+	}
+	if find != nil {
+		return fmt.Errorf("锁定代理 %d: %w", agentID, find)
+	}
+	agentID = int64(agent.ID)
 
 	rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(agent.Level)))
 	if err != nil {
@@ -210,8 +216,8 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 		clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", income)},
 		clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
 	}
-	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agent.ID).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("结算代理 %d 充值收益: %w", agent.ID, err)
+	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agentID).Set(asgs...).Update(ctx); err != nil {
+		return fmt.Errorf("结算代理 %d 充值收益: %w", agentID, err)
 	}
 
 	memo := fmt.Sprintf("代理充值%.2f", amount)
