@@ -1,6 +1,9 @@
 package dto
 
-import "github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+import (
+	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+)
 
 // PromocodeRow 促销码列表行
 // 取业务库 aa_payx_promocode 联查 aa_user 得到所属用户昵称与渠道编码，
@@ -79,6 +82,33 @@ type AgentPaymentWallet struct {
 type AgentPaymentSaveRequest struct {
 	Bank   *AgentPaymentBank   `json:"bank"`
 	Wallet *AgentPaymentWallet `json:"wallet"`
+}
+
+// AgentWithdrawCreateRequest 后台代代理发起收益提现请求
+// 与渠道端申请口径一致，但提现主体由后台管理员指定（agent_id），并须在管理员数据权限可见范围内；
+// type: bank=银行卡、wallet=钱包、coin=平台币；bank / wallet 取该代理已维护的收款账号快照，
+// coin 必须提交目标用户 ID（状态正常的普通用户或主播，不限归属）
+type AgentWithdrawCreateRequest struct {
+	AgentID uint    `json:"agent_id" binding:"required"`                    // 提现代理 ID
+	Type    string  `json:"type" binding:"required,oneof=bank wallet coin"` // 提现方式
+	Amount  float64 `json:"amount" binding:"required,gt=0"`                 // 申请金额
+	UserID  int64   `json:"user_id"`                                        // 平台币到账用户 ID，仅 coin 方式使用
+	Memo    string  `json:"memo" binding:"max=255"`                         // 申请备注
+}
+
+// AgentWithdrawRule 后台代操作提现须知：代理可提现余额与各项限额、免审核额度、已维护的收款账号
+// 额度均取自推广配置，未配置时按零值下发（min_amount=0 表示不设下限，fee_rate=0 表示不收手续费，
+// 免审核额度=0 表示该方式不免审核）；CoinUserID 为代理绑定的平台用户 ID，0 表示未绑定
+type AgentWithdrawRule struct {
+	AgentID         uint                          `json:"agent_id"`
+	AgentName       string                        `json:"agent_name"`
+	Balance         float64                       `json:"balance"`
+	MinAmount       float64                       `json:"min_amount"`
+	FeeRate         float64                       `json:"fee_rate"`
+	AuditFreeAmount float64                       `json:"audit_free_amount"`
+	AuditFreeCoin   float64                       `json:"audit_free_coin"`
+	Payments        []model.PromotionAgentPayment `json:"payments"`
+	CoinUserID      int64                         `json:"coin_user_id"`
 }
 
 // WithdrawAuditRequest 提现单审核请求

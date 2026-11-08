@@ -34,6 +34,9 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 func (h *PromotionAgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
+	// 下拉选项数据源（只验登录不验节点）：供收益提现等跨模块表单选代理，口径对齐渠道
+	handler.RegisterDropdownRoute(h, group)
+
 	// 设置代理经验（独立权限节点 promotion/agent/set_score），口径对齐渠道
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
 

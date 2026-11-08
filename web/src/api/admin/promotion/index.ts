@@ -7,6 +7,9 @@ const channelControllerURL = '/admin/promotion/channel/'
 // 代理变动记录、收款账号、设置积分接口挂在代理控制器下（权限节点 promotion/agent/{balance_log,score_log,payment,set_score}），口径对齐渠道
 const agentControllerURL = '/admin/promotion/agent/'
 
+// 代理收益提现接口挂在独立的提现控制器下（权限节点 promotion/agentwithdraw/{read,add,audit}），资金口径对齐渠道提现
+const agentWithdrawControllerURL = '/admin/promotion/agentwithdraw/'
+
 /**
  * 渠道变动记录类型：收益变动 / 积分变动
  */
@@ -284,4 +287,89 @@ export class AgentLogAPI extends TableManagerAPI {
             data: filter,
         })
     }
+}
+
+/**
+ * 后台代代理发起收益提现的请求体（字段为后端 snake_case，请求未开启大小写转换）
+ * type=bank/wallet/coin；coin 需传 user_id（平台币到账用户）
+ */
+export interface AgentWithdrawCreatePayload {
+    agent_id: number
+    type: 'bank' | 'wallet' | 'coin'
+    amount: number
+    user_id: number
+    memo: string
+}
+
+/**
+ * 代理提现须知（后端 GET /rule/:pk 返回）：余额 + 限额 + 免审核额度 + 已维护收款账号 + 绑定用户
+ */
+export interface AgentWithdrawRule {
+    agent_id: number
+    agent_name: string
+    balance: number
+    min_amount: number
+    fee_rate: number
+    audit_free_amount: number
+    audit_free_coin: number
+    payments: AgentPaymentRow[]
+    coin_user_id: number
+}
+
+/**
+ * 获取指定代理的提现须知（供新增提现弹窗展示余额 / 限额 / 收款账号）
+ * @param pk 代理 ID
+ */
+export function getAgentWithdrawRule(pk: string | number) {
+    return request<AgentWithdrawRule>({
+        url: `${agentWithdrawControllerURL}rule/${pk}`,
+        method: 'GET',
+    })
+}
+
+/**
+ * 后台代代理发起收益提现（同事务冻结扣减代理余额并落单，命中免审核额度直接到账）
+ * @param data 提现代理、方式、金额、备注等
+ */
+export function createAgentWithdraw(data: AgentWithdrawCreatePayload) {
+    return request(
+        {
+            url: `${agentWithdrawControllerURL}add`,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 审核代理提现单：通过 / 驳回 / 重发到账，口径与渠道 auditWithdraw 一致
+ * @param pk 提现单 ID
+ * @param data action=审核动作，remark=审核备注（驳回必填原因）
+ */
+export function auditAgentWithdraw(pk: string | number, data: { action: WithdrawAuditAction; remark?: string }) {
+    return request(
+        {
+            url: `${agentWithdrawControllerURL}audit/${pk}`,
+            method: 'POST',
+            data,
+        },
+        {
+            showSuccessMessage: true,
+        }
+    )
+}
+
+/**
+ * 平台币提现的目标用户检索（状态正常的普通用户与主播）
+ * @param keyword 用户 ID 或昵称关键词
+ */
+export function searchAgentCoinUsers(keyword: string) {
+    return request<{ list: { id: number; nickname: string }[] }>({
+        url: `${agentWithdrawControllerURL}coin_users`,
+        method: 'POST',
+        data: { keyword },
+    })
 }

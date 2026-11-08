@@ -1,0 +1,45 @@
+create: 新增提现
+withdrawNo: 提现单号
+agent: 代理
+selectAgent: 请选择代理
+agentName: 代理名称
+companyId: 公司
+promoterId: 业务部门
+promotionCompanyName: 所属公司
+promotionPromoterName: 所属业务部门
+type: 提现方式
+typeBank: 银行卡
+typeWallet: 钱包
+typeCoin: 平台币
+amount: 提现金额
+fee: 手续费
+realAmount: 实际到账
+payeeInfo: 收款信息
+balance: 可提现余额
+minAmountTip: 单笔提现金额不得低于 {amount}
+feeRateTip: 手续费率 {rate}%，实际到账将扣除手续费
+noPayee: 该代理尚未维护{type}收款账号，请先在推广代理中添加
+coinUser: 平台币到账用户
+coinUserTip: 输入用户 ID 或昵称检索
+memo: 申请备注
+status: 状态
+statusPending: 待审核
+statusPaid: 已到账
+statusRejected: 已驳回
+statusFailed: 到账异常
+statusProcessing: 处理中
+auditFree: 免审核
+auditFreeYes: 免审核
+auditFreeNo: 正常
+auditRemark: 审核备注
+rejectReason: 驳回原因
+adminUsername: 审核人
+auditedAt: 审核时间
+approve: 通过
+reject: 驳回
+retry: 重发到账
+approveTip: 通过后单据将置为已到账，银行卡 / 钱包打款需在线下完成，请务必先核对收款账号
+approveCoinTip: 通过后将立即为目标用户发放平台币 {amount}，发放结果写入业务库资金明细，请勿重复操作
+rejectTip: 驳回后将把冻结金额 {amount} 原额退回代理余额，并写一条收益变动日志
+retryTip: 该单平台币发放失败，重发将按提现单号幂等执行，已发放成功的单不会二次加币
+processingTip: 该单处于处理中（上一次发放未完成或请求超时），继续操作会按提现单号核对实际发放结果，已发放成功的单不会二次加币
