@@ -21,26 +21,29 @@ import (
 
 // RechargeSettle 渠道充值结算：按「渠道号 + 日期」把新增充值金额累加到运营统计，
 // 并为渠道累计充值流水与经验、按等级赠送比例结算收益到余额与总收益，
-// 同时留下收益变动与积分变动两条日志
+// 同时留下收益变动与积分变动两条日志；消息带 agent_id 时在同一事务内同构结算代理侧
 //
 // 口径（与运营侧约定一致）：
 //   - 经验（score）即累计充值流水，与 total_recharge 同步累加本次金额；
 //   - 收益 = 本次充值金额 × 充值前等级的赠送比例 ÷ 100，比例取 promotion_level.give_rate（百分数）；
 //     本笔收益不随本次充值导致的升级而上浮；
 //   - 等级按累加后的经验对照等级门槛重算，口径与 SetScore 一致（取启用等级中门槛不超过经验的最大等级，无匹配归 0）；
+//   - 代理侧以 total_amount 累计本次充值流水，积分日志记其前后变化，
+//     等级按累加后的 total_amount 对照 promotion_level.score 门槛重算；
 //   - 全部写库动作在同一事务内完成，任一环节失败整体回滚，重试时不会留下半笔账
 type RechargeSettle struct {
-	statsRepo   *repoStats.StatsOperationRepository
-	channelRepo *repoPromotion.PromotionChannelRepository
+	statsRepo      *repoStats.StatsOperationRepository
+	channelRepo    *repoPromotion.PromotionChannelRepository
+	statsAgentRepo *repoStats.StatsAgentRepository
 }
 
 // NewRechargeSettle 创建渠道充值结算实例
 // 仓储由调用方注入以保持分层依赖方向
-func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRepo *repoPromotion.PromotionChannelRepository) *RechargeSettle {
-	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo}
+func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRepo *repoPromotion.PromotionChannelRepository, statsAgentRepo *repoStats.StatsAgentRepository) *RechargeSettle {
+	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo, statsAgentRepo: statsAgentRepo}
 }
 
-// Settle 结算一条充值消息，渠道号未匹配到渠道、日期非法均返回错误，交由队列驱动重试
+// Settle 结算一条充值消息，渠道号未匹配到渠道、带 agent_id 但未匹配到代理、日期非法均返回错误，交由队列驱动重试
 func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
@@ -99,6 +102,13 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 		if err := createSettleLogs(ctx, tx, int64(channel.ID), msg.Amount, income,
 			scoreBefore, scoreAfter, balanceBefore, balanceAfter); err != nil {
 			return err
+		}
+
+		// 消息带 agent_id 时在同事务内结算代理侧，任一环节失败与渠道侧一并回滚
+		if msg.AgentID != nil && *msg.AgentID > 0 {
+			if err := s.settleAgent(ctx, tx, *msg.AgentID, day, msg.Amount); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -160,9 +170,78 @@ func reachLevel(ctx context.Context, tx *gorm.DB, score float64) (int64, error) 
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("重算渠道等级: %w", err)
+		return 0, fmt.Errorf("重算等级: %w", err)
 	}
 	return reached.Level, nil
+}
+
+// settleAgent 代理侧充值结算：total_amount 累加充值流水并按其对照等级门槛重算 level，
+// 按充值前等级的赠送比例把收益累加到 balance，写入代理积分与收益变动日志各一条，
+// 并把充值金额累加到 stats_agent 当日行（无行则新建），全部复用调用方事务
+func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID int64, day time.Time, amount float64) error {
+	// 行锁读取代理：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位
+	var agent model.PromotionAgent
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		First(&agent, "id = ?", agentID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("代理 ID %d 未匹配到推广代理", agentID)
+		}
+		return fmt.Errorf("锁定代理 %d: %w", agentID, err)
+	}
+
+	rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(agent.Level)))
+	if err != nil {
+		return err
+	}
+	income := roundMoney(amount * rate / 100)
+
+	totalBefore := agent.TotalAmount
+	totalAfter := totalBefore + amount
+	balanceBefore, balanceAfter := agent.Balance, agent.Balance+income
+
+	// 等级按累加后的 total_amount 对照 promotion_level.score 门槛重算，本笔收益仍按充值前等级比例（rate 已取）
+	newLevel, err := reachLevel(ctx, tx, totalAfter)
+	if err != nil {
+		return err
+	}
+
+	asgs := []clause.Assigner{
+		clause.Assignment{Column: clause.Column{Name: "total_amount"}, Value: gorm.Expr("COALESCE(total_amount, 0) + ?", amount)},
+		clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", income)},
+		clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
+	}
+	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agent.ID).Set(asgs...).Update(ctx); err != nil {
+		return fmt.Errorf("结算代理 %d 充值收益: %w", agent.ID, err)
+	}
+
+	memo := fmt.Sprintf("代理充值%.2f", amount)
+	now := time.Now().Unix()
+
+	scoreLog := model.PromotionAgentScoreLog{
+		AgentID:    agentID,
+		Score:      amount,
+		Before:     totalBefore,
+		After:      totalAfter,
+		Memo:       &memo,
+		Createtime: &now,
+	}
+	if err := gorm.G[model.PromotionAgentScoreLog](tx).Create(ctx, &scoreLog); err != nil {
+		return fmt.Errorf("写入代理积分变动日志: %w", err)
+	}
+
+	balanceLog := model.PromotionAgentBalancelog{
+		AgentID:    agentID,
+		Amount:     income,
+		Before:     balanceBefore,
+		After:      balanceAfter,
+		Memo:       &memo,
+		Createtime: &now,
+	}
+	if err := gorm.G[model.PromotionAgentBalancelog](tx).Create(ctx, &balanceLog); err != nil {
+		return fmt.Errorf("写入代理收益变动日志: %w", err)
+	}
+
+	return s.statsAgentRepo.AccumulateRechargeTx(ctx, tx, day, agentID, amount)
 }
 
 // roundMoney 金额按两位小数四舍五入，与收益 / 余额列的 decimal(10,2) 精度对齐

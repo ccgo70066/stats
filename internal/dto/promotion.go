@@ -122,12 +122,13 @@ type WithdrawAuditRequest struct {
 
 // RechargeSettleMessage 渠道充值结算消息体
 // 由外部生产者投递到队列，消费者按「渠道号 + 日期」累加运营统计的充值金额，
-// 并为渠道结算收益与累计充值流水 / 经验
+// 并为渠道结算收益与累计充值流水 / 经验；agent_id 有值时同事务结算代理侧
 // 日期格式约定为 2006-01-02，金额可为负（如退款冲销）
 type RechargeSettleMessage struct {
 	ChannelCode string  `json:"channel_code"` // 渠道号（推广渠道编码）
 	Date        string  `json:"date"`         // 日期，格式 2006-01-02
 	Amount      float64 `json:"amount"`       // 新增充值金额
+	AgentID     *int64  `json:"agent_id"`     // 代理 ID，有值时同步结算代理收益与统计
 }
 
 // RechargeOrderMessage 后台充值订单消息体，由后台「奖惩-后台充值」投递到订单队列，

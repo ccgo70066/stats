@@ -27,13 +27,15 @@ func init() {
 }
 
 // newRechargeSettle 构造渠道充值结算消费者：
-// 消息体为 JSON（渠道号、日期、新增充值金额），收到后在同一事务内累加运营统计的当日充值金额，
+// 消息体为 JSON（渠道号、日期、新增充值金额、可选代理 ID），收到后在同一事务内累加运营统计的当日充值金额，
 // 为渠道累计充值流水与经验并按门槛重算等级、按充值前等级赠送比例把收益累加到余额与总收益，
-// 并写入收益变动与积分变动日志；处理失败交由丢弃器计数，连续失败达到上限时记录日志后丢弃消息
+// 并写入收益变动与积分变动日志；消息带 agent_id 时同事务结算代理侧；
+// 处理失败交由丢弃器计数，连续失败达到上限时记录日志后丢弃消息
 func newRechargeSettle() (registry.Handler, error) {
 	settle := svcPromotion.NewRechargeSettle(
 		repoStats.NewStatsOperationRepository(),
 		repoPromotion.NewPromotionChannelRepository(),
+		repoStats.NewStatsAgentRepository(),
 	)
 
 	handle := func(ctx context.Context, body []byte) error {
