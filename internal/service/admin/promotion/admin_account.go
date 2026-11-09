@@ -14,10 +14,6 @@ import (
 // minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、业务员创建账号及改密均需满足
 const minAdminAccountFieldLen = 6
 
-// createAdminAccount 在事务 tx 内创建一个管理员登录账号，并回填指定角色组 groupID（0 表示不分配）
-// username 为前端输入的登录账号名，nickname 为展示昵称（取公司名/业务员名），
-// password 为明文（内部 bcrypt 加密），返回新账号主键 ID
-// 与推广记录共用同一事务，保证账号与记录的创建原子一致
 func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, password string, groupID uint) (uint, error) {
 	if username == "" {
 		return 0, errors.New("登录账号名不能为空")
