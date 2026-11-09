@@ -27,8 +27,8 @@ func NewOperationAccumulate(repo *repoStats.StatsOperationRepository) *Operation
 }
 
 // Handle 处理一条累加消息：解析渠道与日期后按列累加，当日无行则新建；
-// 消息含新增人数时同步累加渠道表的累计人数（total_count），
-// 两处写库在同一事务内完成，避免两张表错账
+// 消息含新增人数时同步累加渠道表的累计人数（total_count），且 agent_id 非 0 时同口径累加代理表累计人数，
+// 多处写库在同一事务内完成，避免错账
 // 渠道编码未匹配到渠道、日期非法均返回错误，交由队列驱动重试（redis 重新入队 / amqp nack requeue）
 func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccumulateMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
@@ -68,6 +68,12 @@ func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccum
 			}
 			if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
 				return fmt.Errorf("累加渠道 %d 累计人数: %w", channel.ID, err)
+			}
+			// agent_id 非 0 且含新增人数时，同口径累加代理表累计人数；
+			if msg.AgentID != 0 {
+				if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", msg.AgentID).Set(asgs...).Update(ctx); err != nil {
+					return fmt.Errorf("累加代理 %d 累计人数: %w", msg.AgentID, err)
+				}
 			}
 		}
 		return nil

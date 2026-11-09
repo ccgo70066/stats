@@ -11,4 +11,5 @@ type OperationAccumulateMessage struct {
 	Share       int     `json:"share"`        // 新增裂变
 	Active      int     `json:"active"`       // 新增活跃用户
 	Amount      float64 `json:"amount"`       // 新增充值金额
+	AgentID     int64   `json:"agent_id"`     // 代理 ID，非 0 且 Count 非 0 时同步累加代理累计人数（total_count）
 }

@@ -22,7 +22,7 @@ type StatsOperationService struct {
 // NewStatsOperationService 创建运营统计服务实例
 func NewStatsOperationService(repo *repoStats.StatsOperationRepository) *StatsOperationService {
 	return &StatsOperationService{
-		IService: service.NewService(repo),
+		IService: service.NewService[model.StatsOperation](repo),
 		repo:     repo,
 	}
 }
