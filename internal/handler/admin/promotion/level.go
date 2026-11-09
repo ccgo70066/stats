@@ -8,13 +8,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// PromotionLevelHandler 渠道等级控制器
+// PromotionLevelHandler 业务员等级控制器
 type PromotionLevelHandler struct {
 	*handler.Handler[model.PromotionLevel]
 	svc *svcPromotion.PromotionLevelService
 }
 
-// NewPromotionLevelHandler 创建渠道等级控制器实例
+// NewPromotionLevelHandler 创建业务员等级控制器实例
 func NewPromotionLevelHandler(svc *svcPromotion.PromotionLevelService) *PromotionLevelHandler {
 	h := &PromotionLevelHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,

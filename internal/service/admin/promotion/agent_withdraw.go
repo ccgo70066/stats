@@ -26,19 +26,19 @@ import (
 )
 
 // coinLogCommentPrefixAgent 平台币到账写业务库资金明细的备注前缀（代理提现专用），内含提现单号；
-// 与渠道提现前缀区分，保证两类单据即便单号相同、目标用户相同也不会互相幂等命中
+// 与业务员提现前缀区分，保证两类单据即便单号相同、目标用户相同也不会互相幂等命中
 // 重发到账时据此判重，保证同一单不会二次加币
 const coinLogCommentPrefixAgent = "代理提现到账："
 
 // PromotionAgentWithdrawService 代理收益提现服务：后台代操作申请 + 列表 + 状态审核
 //
-// 资金口径完全对齐渠道提现：
+// 资金口径完全对齐业务员提现：
 //   - 申请即冻结：后台代提交时同事务扣减代理余额并写一条负数收益变动日志，驳回时原额退回；
 //   - 免审核：申请金额不超过对应方式的免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；
 //   - 平台币到账需写业务库，跨库无法与主库同事务，故先把单据占位为「处理中」再执行加币（按单号幂等），
 //     成功后置为已到账，失败落「到账异常」，后台可重发到账或驳回退回
 //
-// 数据权限口径复用渠道服务：提现单按申请时的业务员归属快照（promoter_id）判定，与代理列表一致
+// 数据权限口径复用业务员服务：提现单按申请时的业务部门归属快照（promoter_id）判定，与代理列表一致
 type PromotionAgentWithdrawService struct {
 	service.IService[model.PromotionAgentWithdraw]
 	repo        *repoPromotion.PromotionAgentWithdrawRepository
@@ -67,7 +67,7 @@ func NewPromotionAgentWithdrawService(
 	}
 }
 
-// loadRule 读取提现规则配置（与渠道共用同一组推广配置项），单项缺失或不可解析按零值处理
+// loadRule 读取提现规则配置（与业务员共用同一组推广配置项），单项缺失或不可解析按零值处理
 func (s *PromotionAgentWithdrawService) loadRule(ctx context.Context) (*withdrawRule, error) {
 	values, err := s.configRepo.GetConfigs(ctx, []string{
 		configKeyWithdrawMinAmount,
@@ -281,14 +281,14 @@ func (s *PromotionAgentWithdrawService) generateWithdrawNo(ctx context.Context) 
 	return "", errors.New("提现单号生成失败，请重试")
 }
 
-// AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（按 promotion_agent.promoter_id 判定），
-// 供后台代操作提现前拦截；口径复用渠道服务可见业务员集合，与代理列表完全一致
+// AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（代理以 code 列即业务员编码归属），
+// 供后台代操作提现前拦截；口径复用业务员服务的可见业务员集合，与代理列表完全一致
 func (s *PromotionAgentWithdrawService) AssertAgentsVisible(ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.channelSvc.visiblePromoterIDs(ctx, adminID)
+	codes, err := s.channelSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return err
 	}
-	if unrestricted {
+	if codes == nil {
 		return nil
 	}
 
@@ -296,12 +296,12 @@ func (s *PromotionAgentWithdrawService) AssertAgentsVisible(ctx context.Context,
 	if len(pks) == 0 {
 		return errors.New("缺少代理 ID")
 	}
-	if len(ids) == 0 {
+	if len(codes) == 0 {
 		return errors.New("无权操作代理")
 	}
 
 	count, err := gorm.G[model.PromotionAgent](s.agentRepo.DB()).
-		Where("id IN ?", pks).Where("promoter_id IN ?", ids).Count(ctx, "id")
+		Where("id IN ?", pks).Where("code IN ?", codes).Count(ctx, "id")
 	if err != nil {
 		return err
 	}
@@ -311,14 +311,14 @@ func (s *PromotionAgentWithdrawService) AssertAgentsVisible(ctx context.Context,
 	return nil
 }
 
-// AssertWithdrawsVisible 校验提现单是否全部在当前管理员可见范围内（按单内业务员快照 promoter_id 判定），
+// AssertWithdrawsVisible 校验提现单是否全部在当前管理员可见范围内（按单内代理标识快照 agent_name 即业务员编码判定），
 // 供后台审核前拦截；与列表的数据权限口径完全一致
 func (s *PromotionAgentWithdrawService) AssertWithdrawsVisible(ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.channelSvc.visiblePromoterIDs(ctx, adminID)
+	codes, err := s.channelSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return err
 	}
-	if unrestricted {
+	if codes == nil {
 		return nil
 	}
 
@@ -326,12 +326,12 @@ func (s *PromotionAgentWithdrawService) AssertWithdrawsVisible(ctx context.Conte
 	if len(pks) == 0 {
 		return errors.New("缺少提现单 ID")
 	}
-	if len(ids) == 0 {
+	if len(codes) == 0 {
 		return errors.New("无权操作提现单")
 	}
 
 	count, err := gorm.G[model.PromotionAgentWithdraw](s.repo.DB()).
-		Where("id IN ?", pks).Where("promoter_id IN ?", ids).Count(ctx, "id")
+		Where("id IN ?", pks).Where("agent_name IN ?", codes).Count(ctx, "id")
 	if err != nil {
 		return err
 	}
@@ -369,7 +369,7 @@ func (s *PromotionAgentWithdrawService) Audit(ctx context.Context, pk string, re
 
 // settle 执行到账：先在持锁事务内把单据占位为「处理中」，再执行资金动作，
 // 使同一单的并发审核在主库行锁上串行化，避免「一人加币、一人退余额」的双重支出。
-// 口径与渠道 settle 一致：approve 只从「待审核」进入，retry 只从「到账异常」进入，
+// 口径与业务员 settle 一致：approve 只从「待审核」进入，retry 只从「到账异常」进入，
 // 「处理中」仅在占位超时后才允许接手
 func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark string, adminID uint, retryOnly bool) error {
 	var row model.PromotionAgentWithdraw
@@ -549,7 +549,7 @@ func (s *PromotionAgentWithdrawService) freeze(ctx context.Context, row *model.P
 			return fmt.Errorf("扣减代理 %d 提现余额: %w", agent.ID, err)
 		}
 
-		// 归属与代理名称取扣减时的快照，代理后续改绑业务员不影响历史单据的数据权限归属；
+		// 归属与代理名称取扣减时的快照，代理后续改绑业务部门不影响历史单据的数据权限归属；
 		// agent.Code 即代理展示标识，同样落快照，使后台展示口径与按 ID 过滤的口径不会因代理改绑而分叉
 		row.AgentName = agent.Code
 		row.CompanyID = agent.CompanyID
@@ -721,7 +721,7 @@ func (s *PromotionAgentWithdrawService) coinCredited(ctx context.Context, row *m
 }
 
 // SearchCoinUsers 平台币提现的目标用户检索：返回状态正常的普通用户与主播，
-// 键值同时按用户 ID 与昵称模糊匹配，最多 coinSearchLimit 条（与渠道口径一致）
+// 键值同时按用户 ID 与昵称模糊匹配，最多 coinSearchLimit 条（与业务员口径一致）
 func (s *PromotionAgentWithdrawService) SearchCoinUsers(ctx context.Context, keyword string) ([]dto.WithdrawUserOption, error) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {

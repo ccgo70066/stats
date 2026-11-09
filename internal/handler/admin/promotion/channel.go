@@ -18,24 +18,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// PromotionChannelHandler 推广渠道控制器
+// PromotionChannelHandler 业务员控制器
 type PromotionChannelHandler struct {
 	*handler.Handler[model.PromotionChannel]
 	svc *svcPromotion.PromotionChannelService
 }
 
-// NewPromotionChannelHandler 创建推广渠道控制器实例
+// NewPromotionChannelHandler 创建业务员控制器实例
 func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *PromotionChannelHandler {
 	h := &PromotionChannelHandler{svc: svc}
 	h.Handler = handler.NewHandler[model.PromotionChannel](svc,
 		handler.WithAdapter(handler.Adapter{
-			// 筛选条件预处理：渠道挂在叶子业务员名下，选中部门节点（如官方推广业务部）时沿 pid 树
-			// 展开为「自身与全部下级」，才能列出其下级业务员名下的渠道
+			// 筛选条件预处理：业务员挂在叶子业务部门名下，选中部门节点（如官方推广业务部）时沿 pid 树
+			// 展开为「自身与全部下级」，才能列出其下级业务部门名下的业务员
 			// 泛型 List 在数据权限条件追加之前调用本钩子：权限集合按账号绑定直取（公司账号非子树闭包），不可再下钻扩大可见范围
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
 				return svcPromotion.ExpandPromoterWheres(ctx, "promoter_id", groups)
 			},
-			// 控制器层数据适配器：按 prefix_url 配置拼接渠道推广链接，供列表展示与复制
+			// 控制器层数据适配器：按 prefix_url 配置拼接业务员推广链接，供列表展示与复制
 			List: func(ctx context.Context, data any, opts service.Options) (any, error) {
 				channels, ok := data.([]model.PromotionChannel)
 				if !ok {
@@ -68,12 +68,12 @@ func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *Prom
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id", "link_url", "admin", "promotion_company", "promotion_promoter"},
 		}),
-		// 数据权限（口径对齐用户列表）：超管看全部，业务员沿 promotion_promoter.pid 树看自身与下级，
-		// 公司账号看公司名下全部业务员对接的渠道，未绑定推广体系的账号无可见数据；写操作额外校验目标行归属
+		// 数据权限（口径对齐用户列表）：超管看全部，业务员账号只看自身名下，业务部门沿 promotion_promoter.pid 树看自身与下级，
+		// 公司账号看公司名下全部业务部门对接的业务员，未绑定推广体系的账号无可见数据；写操作额外校验目标行归属
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
-			Field:        "promoter_id",
-			AdminIDsFunc: svc.VisiblePromoterIDs,
+			Field:        "id",
+			AdminIDsFunc: svc.VisibleChannelIDs,
 			WriteChecker: svc.AssertChannelsVisible,
 		}))
 	return h
@@ -83,26 +83,26 @@ func NewPromotionChannelHandler(svc *svcPromotion.PromotionChannelService) *Prom
 func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
-	// 渠道下拉数据源：仅登录验权，供权限受限账号在筛选项与表单下拉中取渠道选项（同样经数据权限收窄，并沿用业务员下钻展开）
+	// 业务员下拉数据源：仅登录验权，供权限受限账号在筛选项与表单下拉中取业务员选项（同样经数据权限收窄，并沿用业务部门下钻展开）
 	handler.RegisterDropdownRoute(h, group)
 
-	// 设置渠道经验（独立权限节点 promotion/channel/set_score）
+	// 设置业务员经验（独立权限节点 promotion/channel/set_score）
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
 
-	// 渠道变动记录（独立权限节点 promotion/channel/balance_log、promotion/channel/score_log）
-	// 挂在本控制器下，有渠道菜单权限的账号可单独获授，无需再授予日志菜单
+	// 业务员变动记录（独立权限节点 promotion/channel/balance_log、promotion/channel/score_log）
+	// 挂在本控制器下，有业务员菜单权限的账号可单独获授，无需再授予日志菜单
 	group.POST("/balance_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.BalanceLogs)
 	group.POST("/score_log/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.ScoreLogs)
 
-	// 渠道收款账号（独立权限节点 promotion/channel/payment）： GET 读取、POST 保存，均按渠道数据权限校验
+	// 业务员收款账号（独立权限节点 promotion/channel/payment）： GET 读取、POST 保存，均按业务员数据权限校验
 	group.GET("/payment/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.Payments)
 	group.POST("/payment/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SavePayments)
 
-	// 当前登录管理员绑定的推广公司与业务员：供前端新增/编辑渠道时锁定对应字段
+	// 当前登录管理员绑定的推广公司与业务部门：供前端新增/编辑业务员时锁定对应字段
 	group.GET("/identity", middleware.AdminAuth(), h.GetMyIdentity)
 }
 
-// BalanceLogs 指定渠道的收益变动记录
+// BalanceLogs 指定业务员的收益变动记录
 func (h *PromotionChannelHandler) BalanceLogs(c *gin.Context) {
 	opts, adminID, ok := h.bindLogListRequest(c)
 	if !ok {
@@ -118,7 +118,7 @@ func (h *PromotionChannelHandler) BalanceLogs(c *gin.Context) {
 	respondChannelLogs(c, list, total)
 }
 
-// ScoreLogs 指定渠道的积分变动记录
+// ScoreLogs 指定业务员的积分变动记录
 func (h *PromotionChannelHandler) ScoreLogs(c *gin.Context) {
 	opts, adminID, ok := h.bindLogListRequest(c)
 	if !ok {
@@ -160,7 +160,7 @@ func respondChannelLogs(c *gin.Context, list any, total int64) {
 	}))
 }
 
-// Payments 指定渠道的收款账号（银行卡 / 钱包各最多一条）
+// Payments 指定业务员的收款账号（银行卡 / 钱包各最多一条）
 func (h *PromotionChannelHandler) Payments(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
@@ -177,7 +177,7 @@ func (h *PromotionChannelHandler) Payments(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"list": list}))
 }
 
-// SavePayments 保存指定渠道的收款账号
+// SavePayments 保存指定业务员的收款账号
 func (h *PromotionChannelHandler) SavePayments(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
@@ -199,8 +199,8 @@ func (h *PromotionChannelHandler) SavePayments(c *gin.Context) {
 	httpx.Success(c)
 }
 
-// GetMyIdentity 返回当前登录管理员绑定的公司与业务员 ID
-// 超管或未绑定推广体系的管理员返回全 0，前端据此不锁定公司、业务员字段
+// GetMyIdentity 返回当前登录管理员绑定的公司与业务部门 ID
+// 超管或未绑定推广体系的管理员返回全 0，前端据此不锁定公司、业务部门字段
 func (h *PromotionChannelHandler) GetMyIdentity(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
@@ -217,7 +217,7 @@ func (h *PromotionChannelHandler) GetMyIdentity(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(identity))
 }
 
-// SetScore 设置渠道经验: 以所选等级的充值门槛覆盖渠道经验并重算等级，变更原因记入积分变动日志
+// SetScore 设置业务员经验: 以所选等级的充值门槛覆盖业务员经验并重算等级，变更原因记入积分变动日志
 func (h *PromotionChannelHandler) SetScore(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {

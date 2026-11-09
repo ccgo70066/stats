@@ -34,10 +34,10 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 func (h *PromotionAgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 	handler.RegisterBaseRoutes(h, group)
 
-	// 下拉选项数据源（只验登录不验节点）：供收益提现等跨模块表单选代理，口径对齐渠道
+	// 下拉选项数据源（只验登录不验节点）：供收益提现等跨模块表单选代理，口径对齐业务员
 	handler.RegisterDropdownRoute(h, group)
 
-	// 设置代理经验（独立权限节点 promotion/agent/set_score），口径对齐渠道
+	// 设置代理经验（独立权限节点 promotion/agent/set_score），口径对齐业务员
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
 
 	// 代理变动记录（独立权限节点 promotion/agent/balance_log、promotion/agent/score_log）
@@ -122,7 +122,7 @@ func (h *PromotionAgentHandler) bindLogListRequest(c *gin.Context) (service.Opti
 	return h.BuildSerOpts(c, "List", req.Request), admin.ID, true
 }
 
-// respondAgentLogs 变动记录的统一响应体，与渠道变动记录结构保持一致
+// respondAgentLogs 变动记录的统一响应体，与业务员变动记录结构保持一致
 func respondAgentLogs(c *gin.Context, list any, total int64) {
 	httpx.Success(c, httpx.WithData(gin.H{
 		"list":  list,

@@ -23,7 +23,7 @@ func NewStatsPromotionRepository() *StatsPromotionRepository {
 	}
 }
 
-// ReplaceDaily 整批重建指定统计日内给定渠道的统计行，用于定时任务重跑时保持幂等
+// ReplaceDaily 整批重建指定统计日内给定业务员的统计行，用于定时任务重跑时保持幂等
 // 删除与写入同处一个事务，避免出现「旧行已删、新行未写」的空档
 // 日期列为 date 类型，按「当日零点 ≤ date < 次日零点」的区间匹配，避开跨方言的日期等值比较差异
 func (r *StatsPromotionRepository) ReplaceDaily(ctx context.Context, day time.Time, channelIDs []int64, rows []model.StatsPromotion) error {

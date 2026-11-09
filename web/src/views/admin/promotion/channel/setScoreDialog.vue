@@ -1,5 +1,5 @@
 <template>
-    <!-- 设置渠道经验对话框 -->
+    <!-- 设置业务员经验对话框 -->
     <el-drawer
         class="ag-operate-dialog"
         :close-on-click-modal="false"
@@ -73,7 +73,7 @@ const { t } = useI18n()
 const formRef = useTemplateRef<FormInstance>('formRef')
 const submitting = ref(false)
 
-// 被设置的渠道行数据，由列表页在打开弹窗时写入表单扩展数据
+// 被设置的业务员行数据，由列表页在打开弹窗时写入表单扩展数据
 const row = computed(() => props.manager.form.extend!['set_score'] as TableRow | undefined)
 
 const form = reactive<{ level_id: number | null; memo: string }>({

@@ -20,7 +20,7 @@ import (
 )
 
 // PromocodeService 促销码服务
-// 数据位于外部业务库（aa_payx_promocode），所属用户的可见范围以渠道编码为准，
+// 数据位于外部业务库（aa_payx_promocode），所属用户的可见范围以业务员编码为准，
 // 数据权限口径与用户列表 / 充值记录完全一致，故复用用户服务的解析能力
 type PromocodeService struct {
 	service.IService[biz.PayxPromocode]
@@ -37,13 +37,13 @@ func NewPromocodeService(repo *repoPromotion.PromocodeRepository, userSvc *svcUs
 	}
 }
 
-// ListRows 促销码列表：按数据权限限定所属用户的可见渠道，再从主库补全渠道 / 业务员 / 公司名称
+// ListRows 促销码列表：按数据权限限定所属用户的可见业务员，再从主库补全业务员 / 业务部门 / 公司名称
 func (s *PromocodeService) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.PromocodeRow, int64, error) {
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return nil, 0, err
 	}
-	// 非超管且无任何可见渠道时直接返回空集，无需查询业务库
+	// 非超管且无任何可见业务员时直接返回空集，无需查询业务库
 	if !unrestricted && len(codes) == 0 {
 		return []dto.PromocodeRow{}, 0, nil
 	}
@@ -71,8 +71,8 @@ func (s *PromocodeService) ListRows(ctx context.Context, opts service.Options, a
 }
 
 // buildFilters 将前端筛选条件转换为仓储过滤条件
-// 伪字段 channel_id / promoter_id / company_id 解析为渠道编码 IN 条件，作用于联查用户的渠道列；
-// 数据权限的渠道白名单同样以渠道列过滤，与查询条件天然取交集；
+// 伪字段 channel_id / promoter_id / company_id 解析为业务员编码 IN 条件，作用于联查用户的业务员列；
+// 数据权限的业务员白名单同样以业务员列过滤，与查询条件天然取交集；
 // 整型列（如 user_id）的模糊条件原样下推，由仓储按方言转文本后 LIKE
 func (s *PromocodeService) buildFilters(ctx context.Context, wg []service.WhereGroup, permCodes []string, unrestricted bool) ([]repoPromotion.PromocodeFilterGroup, error) {
 	groups := make([]repoPromotion.PromocodeFilterGroup, 0, len(wg)+1)
@@ -150,7 +150,7 @@ func (s *PromocodeService) UpdateRow(ctx context.Context, adminID uint, pk strin
 		return errors.New("促销码不能为空")
 	}
 
-	// 目标记录本身须在可见范围内（以其当前所属用户的渠道判定）
+	// 目标记录本身须在可见范围内（以其当前所属用户的业务员判定）
 	if err := s.assertPromocodeVisible(ctx, adminID, pk); err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func (s *PromocodeService) ensureUniqueCode(ctx context.Context, code, excludePK
 	return nil
 }
 
-// fillPromotionInfo 按渠道编码从主库批量补全渠道 / 业务员 / 公司名称
+// fillPromotionInfo 按业务员编码从主库批量补全业务员 / 业务部门 / 公司名称
 func (s *PromocodeService) fillPromotionInfo(ctx context.Context, rows []dto.PromocodeRow) error {
 	if len(rows) == 0 {
 		return nil
@@ -348,8 +348,8 @@ func (s *PromocodeService) fillPromotionInfo(ctx context.Context, rows []dto.Pro
 	return nil
 }
 
-// lookupPromotionInfo 按渠道编码从主库查询「渠道编码 → 渠道/业务员/公司名」映射
-// 与用户列表口径一致：公司取业务员记录上的所属公司，未绑定公司时留空
+// lookupPromotionInfo 按业务员编码从主库查询「业务员编码 → 业务员/业务部门/公司名」映射
+// 与用户列表口径一致：公司取业务部门记录上的所属公司，未绑定公司时留空
 func lookupPromotionInfo(ctx context.Context, codes []string) (map[string]dto.PromotionInfo, error) {
 	result := make(map[string]dto.PromotionInfo)
 	// 去重

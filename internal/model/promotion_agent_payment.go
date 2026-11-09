@@ -4,7 +4,7 @@ import "time"
 
 // PromotionAgentPayment 代理收款账号
 // 以 (agent_id, type) 唯一约束，保证同一代理的银行卡、钱包各只有一条信息；
-// 银行卡使用 payee_name / account / bank_name，钱包使用 currency / address，口径与渠道收款账号一致
+// 银行卡使用 payee_name / account / bank_name，钱包使用 currency / address，口径与业务员收款账号一致
 type PromotionAgentPayment struct {
 	ID             uint            `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
 	AgentID        int64           `gorm:"comment:代理;type:bigint;not null;default:0;uniqueIndex:uk_agent_type" json:"agent_id"`

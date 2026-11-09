@@ -13,15 +13,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// 本文件提供「业务员筛选展开为自身与全部下级」的共用口径：
-// 业务员树以 promotion_promoter.pid 表达上下级（部门 → 业务员），
-// 渠道挂在叶子业务员名下，因此按业务员（含部门节点）筛选时须先沿树下钻展开 ID 集合，
-// 选中部门才能命中其名下全部业务员的渠道 / 明细，口径与数据权限（visiblePromoterIDs）完全一致
+// 本文件提供「业务部门筛选展开为自身与全部下级」的共用口径：
+// 业务部门树以 promotion_promoter.pid 表达上下级（部门 → 业务部门），
+// 业务员挂在叶子业务部门名下，因此按业务部门（含部门节点）筛选时须先沿树下钻展开 ID 集合，
+// 选中部门才能命中其名下全部业务部门的业务员 / 明细，口径与数据权限（visiblePromoterIDs）完全一致
 
-// ExpandPromoterWheres 将查询条件组中 field 字段（值为业务员 ID，单选标量或多选集合均可）的条件展开为「自身与全部下级」，
+// ExpandPromoterWheres 将查询条件组中 field 字段（值为业务部门 ID，单选标量或多选集合均可）的条件展开为「自身与全部下级」，
 // 其余字段的条件原样返回；返回全新的条件组副本，不修改入参
 // 展开后值变为集合，运算符统一改为 IN（eq + 集合值会生成非法 SQL）
-// 供渠道列表（field=promoter_id）与统计列表（field=promotion_channel.promoter_id）等读路径使用；
+// 供业务员列表（field=promoter_id）与统计列表（field=promotion_channel.promoter_id）等读路径使用；
 // 调用时序须在数据权限条件追加之前：权限集合按账号绑定直取（公司账号非子树闭包），不应被再次下钻展开
 func ExpandPromoterWheres(ctx context.Context, field string, groups []service.WhereGroup) ([]service.WhereGroup, error) {
 	e := &promoterExpander{}
@@ -51,7 +51,7 @@ func ExpandPromoterWheres(ctx context.Context, field string, groups []service.Wh
 	return out, nil
 }
 
-// promoterExpander 单次请求内的业务员子树展开器：多条业务员筛选条件共用一份业务员全量列表
+// promoterExpander 单次请求内的业务部门子树展开器：多条业务部门筛选条件共用一份业务部门全量列表
 type promoterExpander struct {
 	all    []model.PromotionPromoter
 	loaded bool

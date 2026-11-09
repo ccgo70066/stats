@@ -126,7 +126,7 @@ const tableManager = useTableManager({
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            // 公司 → 业务员 → 代理 筛选专用隐藏列（提现单内的归属快照字段），严格级联
+            // 公司 → 业务部门 → 代理 筛选专用隐藏列（提现单内的归属快照字段），严格级联
             {
                 show: false,
                 columnDisplayControl: false,
@@ -188,7 +188,7 @@ const tableManager = useTableManager({
                 },
             },
             {
-                // 公司与业务员名称为落单时快照列，与按 ID 过滤、数据权限同为一套归属口径
+                // 公司与业务部门名称为落单时快照列，与按 ID 过滤、数据权限同为一套归属口径
                 label: t('promotion.agentwithdraw.promotionCompanyName'),
                 prop: 'company_name',
                 align: 'center',
@@ -337,12 +337,14 @@ onMounted(() => {
     })
 })
 
-// 公司 → 业务员 → 代理 严格级联（提现单已冗余三级归属快照，直接按本表字段过滤；
+// 公司 → 业务部门 → 代理 严格级联（提现单已冗余三级归属快照，直接按本表字段过滤；
 // hook 的第三级即本表的 agent_id，代理下拉按 promoter_id 收窄）
+// 第三级为代理而非业务员记录，业务员 ID 并非 agent_id 的取值，故不按身份锁定/隐藏，可见范围由后端数据权限收口
 const cascade = usePromotionCascade(tableManager, {
     company: 'company_id',
     promoter: 'promoter_id',
     channel: 'agent_id',
+    lockChannelId: false,
 })
 </script>
 

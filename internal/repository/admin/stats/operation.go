@@ -34,8 +34,8 @@ type OperationAccumulate struct {
 	Amount float64
 }
 
-// AccumulateDaily 按渠道与统计日累加运营统计行的各项指标，当日无行则新建
-// 与 UpsertDailyActive 保持「每渠道每日一行」的既有语义；日期列为 date 类型，
+// AccumulateDaily 按业务员与统计日累加运营统计行的各项指标，当日无行则新建
+// 与 UpsertDailyActive 保持「每业务员每日一行」的既有语义；日期列为 date 类型，
 // 同样按「当日零点 ≤ date < 次日零点」的区间匹配避开跨方言的日期等值比较差异；
 // 累加用 COALESCE 兼容指标列为 NULL 的存量行，写法在 MySQL / PostgreSQL 均成立；
 // 沿用「先查后写」而不依赖冲突更新，以保证在未建 (channel_id, date) 唯一索引的库上行为一致；
@@ -46,7 +46,7 @@ func (r *StatsOperationRepository) AccumulateDaily(ctx context.Context, day time
 	})
 }
 
-// AccumulateDailyTx 在调用方已有的事务上执行累加，供跨表原子业务（如渠道充值结算）复用
+// AccumulateDailyTx 在调用方已有的事务上执行累加，供跨表原子业务（如业务员充值结算）复用
 // 与 AccumulateDaily 行为完全一致，只是不再自行开事务
 func (r *StatsOperationRepository) AccumulateDailyTx(ctx context.Context, tx *gorm.DB, day time.Time, channelID int64, acc OperationAccumulate) error {
 	return accumulateDaily(ctx, tx, day, channelID, acc)
@@ -97,16 +97,16 @@ func accumulateDaily(ctx context.Context, tx *gorm.DB, day time.Time, channelID 
 		})
 	}
 	if _, err := gorm.G[model.StatsOperation](tx).Where(where, args...).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("累加渠道 %d 运营统计: %w", channelID, err)
+		return fmt.Errorf("累加业务员 %d 运营统计: %w", channelID, err)
 	}
 	return nil
 }
 
-// UpsertDailyActive 按渠道更新指定统计日运营统计行的活跃人数（active），当日无行则新建
-// 供高频采样反复覆盖同一行，保持「每渠道每日一行」的既有语义
+// UpsertDailyActive 按业务员更新指定统计日运营统计行的活跃人数（active），当日无行则新建
+// 供高频采样反复覆盖同一行，保持「每业务员每日一行」的既有语义
 // 日期列为 date 类型，按「当日零点 ≤ date < 次日零点」的区间匹配，避开跨方言的日期等值比较差异
 // 表上无 (channel_id, date) 唯一索引，不能依赖冲突更新；MySQL 默认只返回实际改变的行数
-// （新旧值相同时为 0），也不能用影响行数判断行是否存在，故先查出当日已有行的渠道再分流写入
+// （新旧值相同时为 0），也不能用影响行数判断行是否存在，故先查出当日已有行的业务员再分流写入
 func (r *StatsOperationRepository) UpsertDailyActive(ctx context.Context, day time.Time, actives map[int64]int) error {
 	if len(actives) == 0 {
 		return nil
@@ -131,7 +131,7 @@ func (r *StatsOperationRepository) UpsertDailyActive(ctx context.Context, day ti
 			}
 		}
 
-		// 已有行的渠道按活跃人数分组，同值渠道合并为一条更新；无行的渠道整批新建
+		// 已有行的业务员按活跃人数分组，同值业务员合并为一条更新；无行的业务员整批新建
 		byActive := make(map[int][]int64, len(present))
 		missing := make([]model.StatsOperation, 0, len(actives)-len(present))
 		for id, active := range actives {
@@ -151,7 +151,7 @@ func (r *StatsOperationRepository) UpsertDailyActive(ctx context.Context, day ti
 			if _, err := gorm.G[model.StatsOperation](tx).
 				Where("date >= ? AND date < ? AND channel_id IN ?", day, next, ids).
 				Update(ctx, "active", active); err != nil {
-				return fmt.Errorf("更新渠道 %v 活跃人数: %w", ids, err)
+				return fmt.Errorf("更新业务员 %v 活跃人数: %w", ids, err)
 			}
 		}
 		if len(missing) > 0 {

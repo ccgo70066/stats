@@ -15,9 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// DailyPromotion 每日推广统计：把各渠道的分成与团队数据汇总成一行写入推广统计表
-// 渠道与等级位于主库，用户与充值订单位于外部业务库，跨库无法直接 JOIN，
-// 故业务库按渠道编码先聚合，再在内存中与渠道记录对齐（对账口径与用户 / 充值列表一致）
+// DailyPromotion 每日推广统计：把各业务员的分成与团队数据汇总成一行写入推广统计表
+// 业务员与等级位于主库，用户与充值订单位于外部业务库，跨库无法直接 JOIN，
+// 故业务库按业务员编码先聚合，再在内存中与业务员记录对齐（对账口径与用户 / 充值列表一致）
 type DailyPromotion struct {
 	repo         *repoStats.StatsPromotionRepository
 	userRepo     *repoUser.UserRepository
@@ -41,19 +41,19 @@ func (d *DailyPromotion) Collect(ctx context.Context, now time.Time) error {
 }
 
 // CollectDate 重跑指定统计日的推广统计，供补算历史天调用
-// day 为统计日（自动归一到当日零点）；落库幂等，先清理该日给定渠道旧行再整批写入
+// day 为统计日（自动归一到当日零点）；落库幂等，先清理该日给定业务员旧行再整批写入
 func (d *DailyPromotion) CollectDate(ctx context.Context, day time.Time) error {
 	return d.collectWindow(ctx, newDayWindowFromDay(dayStart(day)))
 }
 
-// collectWindow 按给定统计窗口汇总各渠道的分成与团队数据并落库
+// collectWindow 按给定统计窗口汇总各业务员的分成与团队数据并落库
 // 模型中「今日 / 昨日」的相对口径以统计日为基准：今日 = 统计日当天，昨日 = 统计日前一天；
 // 本月 = 统计日所在月份截至统计日结束，上月 = 上一个自然月整月；人数为截至统计日结束的全量在册用户；
-// 总分成与剩余分成直接取渠道累计（总收益 / 余额），分成比例取渠道启用等级配置的赠送比例
+// 总分成与剩余分成直接取业务员累计（总收益 / 余额），分成比例取业务员启用等级配置的赠送比例
 func (d *DailyPromotion) collectWindow(ctx context.Context, w dayWindow) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询推广渠道: %w", err)
+		return fmt.Errorf("查询业务员: %w", err)
 	}
 	if len(channels) == 0 {
 		return nil
@@ -131,7 +131,7 @@ const (
 	idxLastMonth
 )
 
-// channelData 单个渠道在业务库侧的聚合结果
+// channelData 单个业务员在业务库侧的聚合结果
 type channelData struct {
 	total             int64   // 在册用户数
 	today             int64   // 统计日新增
@@ -142,12 +142,12 @@ type channelData struct {
 	rechargeYesterday float64 // 统计日前一天团队充值
 }
 
-// loadChannelData 按渠道编码聚合业务库的用户与充值数据
-// 仓储已剔除未挂渠道（编码为空）的散客，避免无编码的渠道误取其数据
+// loadChannelData 按业务员编码聚合业务库的用户与充值数据
+// 仓储已剔除未挂业务员（编码为空）的散客，避免无编码的业务员误取其数据
 func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[string]channelData, error) {
 	totals, err := d.userRepo.CountUsersByChannel(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计渠道在册用户: %w", err)
+		return nil, fmt.Errorf("统计业务员在册用户: %w", err)
 	}
 
 	userPeriods := w.userPeriods()
@@ -155,7 +155,7 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	for i := range userPeriods {
 		counts, err := d.userRepo.CountUsersByChannel(ctx, &userPeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计渠道新增用户: %w", err)
+			return nil, fmt.Errorf("统计业务员新增用户: %w", err)
 		}
 		newUsers = append(newUsers, counts)
 	}
@@ -165,12 +165,12 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	for i := range rechargePeriods {
 		amounts, err := d.rechargeRepo.SumRechargeByChannel(ctx, rechargePeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计渠道团队充值: %w", err)
+			return nil, fmt.Errorf("统计业务员团队充值: %w", err)
 		}
 		recharges = append(recharges, amounts)
 	}
 
-	// 渠道编码取各窗口聚合结果的并集，某渠道在某个窗口内无数据时按零值补齐
+	// 业务员编码取各窗口聚合结果的并集，某业务员在某个窗口内无数据时按零值补齐
 	codes := make(map[string]struct{}, len(totals))
 	for code := range totals {
 		codes[code] = struct{}{}
@@ -201,8 +201,8 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	return result, nil
 }
 
-// buildDailyRow 汇总单个渠道的统计行
-// 团队数据按渠道编码匹配，编码为空或业务库无对应数据时各项取零值
+// buildDailyRow 汇总单个业务员的统计行
+// 团队数据按业务员编码匹配，编码为空或业务库无对应数据时各项取零值
 func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float64, team map[string]channelData) model.StatsPromotion {
 	code := strings.TrimSpace(util.FromPtr(ch.Code))
 	data := team[code]
@@ -223,14 +223,14 @@ func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float
 	}
 }
 
-// giveRateByLevel 渠道等级 → 分成比例，取自等级配置的赠送比例
+// giveRateByLevel 业务员等级 → 分成比例，取自等级配置的赠送比例
 // 仅取启用（status=true）的等级，与充值结算 giveRateOfLevel 口径保持一致；
 // 等级未在配置表内或已禁用（含未定级）时取不到比例，由调用方按零值处理
 func giveRateByLevel(ctx context.Context) (map[int64]float64, error) {
 	levels, err := gorm.G[model.PromotionLevel](database.DB().WithContext(ctx)).
 		Where("status = ?", true).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询渠道等级: %w", err)
+		return nil, fmt.Errorf("查询业务员等级: %w", err)
 	}
 
 	rates := make(map[int64]float64, len(levels))

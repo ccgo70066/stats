@@ -1,6 +1,6 @@
 companyId: company_id
 promoterId: promoter_id
-channel: Channel
+channel: Salesperson
 promoterDisabledTip: Please select a company first
 name: name
 code: code
@@ -19,7 +19,7 @@ totalCount: total_count
 userId: user_id
 remark: remark
 promotionCompanyName: CompanyName
-promotionPromoterName: PromoterName
+promotionPromoterName: DepartmentName
 setScore: Set experience
 setScoreTip: Experience will be set to the recharge threshold of the selected level, and the level will be recalculated automatically
 setLevel: Target level

@@ -8,13 +8,13 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
 )
 
-// Period 左闭右开的统计时间窗口，供按渠道聚合的统计口径使用
+// Period 左闭右开的统计时间窗口，供按业务员聚合的统计口径使用
 type Period struct {
 	From time.Time
 	To   time.Time
 }
 
-// CountUsersByChannel 按渠道编码统计用户数，返回「渠道编码 → 人数」
+// CountUsersByChannel 按业务员编码统计用户数，返回「业务员编码 → 人数」
 // period 为 nil 时统计全量在册用户，否则只统计该窗口内注册（join_time）的用户
 func (r *UserRepository) CountUsersByChannel(ctx context.Context, period *Period) (map[string]int64, error) {
 	// count 是 MySQL 保留字，聚合列统一别名为 cnt
@@ -41,8 +41,8 @@ func (r *UserRepository) CountUsersByChannel(ctx context.Context, period *Period
 	return result, nil
 }
 
-// CountNormalUsersByCodes 按渠道编码统计正常状态（status=1）的用户数，返回「渠道编码 → 人数」
-// 仅统计入参编码命中的渠道，未出现在结果中的编码表示其名下无正常状态用户，供渠道删除前的占用校验使用
+// CountNormalUsersByCodes 按业务员编码统计正常状态（status=1）的用户数，返回「业务员编码 → 人数」
+// 仅统计入参编码命中的业务员，未出现在结果中的编码表示其名下无正常状态用户，供业务员删除前的占用校验使用
 func (r *UserRepository) CountNormalUsersByCodes(ctx context.Context, codes []string) (map[string]int64, error) {
 	if len(codes) == 0 {
 		return map[string]int64{}, nil
@@ -71,15 +71,15 @@ func (r *UserRepository) CountNormalUsersByCodes(ctx context.Context, codes []st
 	return result, nil
 }
 
-// channelCountRow 渠道编码维度的计数行
+// channelCountRow 业务员编码维度的计数行
 type channelCountRow struct {
 	ChannelCode string
 	Cnt         int64
 }
 
-// CountOnlineUsersByChannel 按渠道编码统计当前在线人数（is_online=1），返回「渠道编码 → 在线人数」
+// CountOnlineUsersByChannel 按业务员编码统计当前在线人数（is_online=1），返回「业务员编码 → 在线人数」
 // 在线标记由业务系统的登录与心跳维护，此处直接取快照值，不做超时推算；
-// 无渠道编码的散客被剔除，未出现在结果中的渠道表示当前无人在线
+// 无业务员编码的散客被剔除，未出现在结果中的业务员表示当前无人在线
 func (r *UserRepository) CountOnlineUsersByChannel(ctx context.Context) (map[string]int64, error) {
 	var rows []channelCountRow
 	err := r.DB().WithContext(ctx).
@@ -103,9 +103,9 @@ func (r *UserRepository) CountOnlineUsersByChannel(ctx context.Context) (map[str
 	return result, nil
 }
 
-// SumRechargeByChannel 按渠道编码统计时间窗口内的充值金额合计，返回「渠道编码 → 金额」
+// SumRechargeByChannel 按业务员编码统计时间窗口内的充值金额合计，返回「业务员编码 → 金额」
 // 口径与充值记录列表一致：仅支付成功（status=1）的订单、按订单创建时间归入窗口；
-// 订单不直接携带渠道，归属取下单用户在用户表上的渠道编码
+// 订单不直接携带业务员，归属取下单用户在用户表上的业务员编码
 func (r *RechargeRepository) SumRechargeByChannel(ctx context.Context, period Period) (map[string]float64, error) {
 	var rows []channelAmountRow
 	err := r.DB().WithContext(ctx).
@@ -132,13 +132,13 @@ func (r *RechargeRepository) SumRechargeByChannel(ctx context.Context, period Pe
 	return result, nil
 }
 
-// channelAmountRow 渠道编码维度的金额行
+// channelAmountRow 业务员编码维度的金额行
 type channelAmountRow struct {
 	ChannelCode string
 	Amount      float64
 }
 
-// normalizeChannelCode 归一化业务库回传的渠道编码，去首尾空白以对齐主库渠道记录
+// normalizeChannelCode 归一化业务库回传的业务员编码，去首尾空白以对齐主库业务员记录
 func normalizeChannelCode(code string) string {
 	return strings.TrimSpace(code)
 }

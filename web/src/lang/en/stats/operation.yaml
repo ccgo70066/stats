@@ -5,5 +5,5 @@ share: share
 active: active
 amount: amount
 promotionChannelName: promotionChannelName
-promoterName: promoter
+promoterName: department
 companyName: company

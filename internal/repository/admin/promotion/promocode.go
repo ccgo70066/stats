@@ -57,8 +57,8 @@ type PromocodeFilterGroup struct {
 // PromocodeQuery 促销码列表联查参数
 type PromocodeQuery struct {
 	Groups []PromocodeFilterGroup
-	// ChannelCodes 渠道编码白名单（数据权限），非 nil 时追加用户渠道的 IN 过滤
-	// nil 表示不限制（超管），空切片表示无任何可见渠道
+	// ChannelCodes 业务员编码白名单（数据权限），非 nil 时追加用户业务员的 IN 过滤
+	// nil 表示不限制（超管），空切片表示无任何可见业务员
 	ChannelCodes []string
 	SortField    string
 	SortDesc     bool
@@ -67,8 +67,8 @@ type PromocodeQuery struct {
 }
 
 // PromocodeRepository 业务库促销码仓储
-// 数据位于外部业务库（aa_payx_promocode），所属用户与渠道编码联查 aa_user，
-// 数据权限口径与用户列表一致（按用户渠道编码限定）
+// 数据位于外部业务库（aa_payx_promocode），所属用户与业务员编码联查 aa_user，
+// 数据权限口径与用户列表一致（按用户业务员编码限定）
 type PromocodeRepository struct {
 	*repository.Repository[biz.PayxPromocode]
 }
@@ -123,7 +123,7 @@ func (r *PromocodeRepository) ListRows(ctx context.Context, q PromocodeQuery) ([
 			}
 		}
 
-		// 数据权限：按联查用户的渠道编码限定可见范围
+		// 数据权限：按联查用户的业务员编码限定可见范围
 		if q.ChannelCodes != nil {
 			tx = tx.Where(promocodeUser+".channel_code IN ?", q.ChannelCodes)
 		}
@@ -166,7 +166,7 @@ func (r *PromocodeRepository) MaxRatioLimit(ctx context.Context) (float64, bool,
 	return v, true, nil
 }
 
-// UserChannelCode 取指定业务库用户的渠道编码，用户不存在时返回 found=false
+// UserChannelCode 取指定业务库用户的业务员编码，用户不存在时返回 found=false
 func (r *PromocodeRepository) UserChannelCode(ctx context.Context, userID int) (string, bool, error) {
 	u, err := gorm.G[biz.User](r.DB().WithContext(ctx)).Where("id = ?", userID).First(ctx)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -212,7 +212,7 @@ func (r *PromocodeRepository) listJoins() string {
 		user, promocodeUser, promocodeUser, promocodeAlias)
 }
 
-// listSelect 促销码联查列，所属用户昵称 / 渠道编码以空串兜底（左连接可能缺行）
+// listSelect 促销码联查列，所属用户昵称 / 业务员编码以空串兜底（左连接可能缺行）
 // 关联表已被命名为别名，选择列只能引用别名（引用原表名会报 Unknown column）
 func (r *PromocodeRepository) listSelect() string {
 	parts := []string{

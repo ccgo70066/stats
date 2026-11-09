@@ -30,7 +30,7 @@
                     :rules="rules"
                     v-if="!manager.form.loading"
                 >
-                    <!-- 所属用户：远程下拉数据源经数据权限收窄，仅可选当前管理员可见渠道下的用户 -->
+                    <!-- 所属用户：远程下拉数据源经数据权限收窄，仅可选当前管理员可见业务员下的用户 -->
                     <el-form-item :label="t('promotion.promocode.userId')" prop="user_id">
                         <RemoteSelect
                             v-model="formItems.user_id"

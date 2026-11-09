@@ -48,10 +48,10 @@ type ReadConfig struct {
 type TokenExpireConfig struct {
 	Admin         int `mapstructure:"admin"`
 	AdminRemember int `mapstructure:"admin_remember"`
-	Channel       int `mapstructure:"channel"` // 渠道端 token 有效期，单位: 小时
+	Channel       int `mapstructure:"channel"` // 业务员端 token 有效期，单位: 小时
 }
 
-// 邮件发送配置（SMTP），用于渠道端邮箱验证码等场景
+// 邮件发送配置（SMTP），用于业务员端邮箱验证码等场景
 type MailConfig struct {
 	Host     string `mapstructure:"host"`
 	Port     int    `mapstructure:"port"`

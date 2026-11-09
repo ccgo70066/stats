@@ -9,9 +9,9 @@ import (
 
 // Swagger 通用信息与安全定义（不带 @Router 的注解块会被 swag 识别为文档头部信息）
 //
-// @title                         渠道端 API（/api）
+// @title                         业务员端 API（/api）
 // @version                       1.0
-// @description                   推广渠道端接口文档：邮箱验证码登录 / 注销 / 渠道资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
+// @description                   业务员端接口文档：邮箱验证码登录 / 注销 / 业务员资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
 // @description                   统一响应体 {code, message, time, data}，HTTP 恒为 200：code=0 成功、code=1 业务失败；
 // @description                   业务码 401 表示未登录（data.type=need_login），需携带 Authorization: Bearer <token> 访问受保护接口。
 // @BasePath                      /
@@ -34,7 +34,7 @@ type loginResp struct {
 	Data dto.ChannelLoginResponse `json:"data"`
 }
 
-// profileResp 渠道资料响应
+// profileResp 业务员资料响应
 type profileResp struct {
 	Envelope
 	Data dto.ChannelProfile `json:"data"`

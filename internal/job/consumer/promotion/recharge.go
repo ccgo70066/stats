@@ -15,7 +15,7 @@ import (
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 )
 
-// RechargeQueue 渠道充值结算队列名，全小写、下划线分隔
+// RechargeQueue 业务员充值结算队列名，全小写、下划线分隔
 const RechargeQueue = "promotion_recharge_settle"
 
 // maxRechargeFailures 同一条消息的连续失败次数上限，达到则丢弃，避免毒消息被驱动无限重投
@@ -26,9 +26,9 @@ func init() {
 	registry.Add(registry.Consumer{Name: RechargeQueue, Build: newRechargeSettle})
 }
 
-// newRechargeSettle 构造渠道充值结算消费者：
-// 消息体为 JSON（渠道号、日期、新增充值金额、可选代理 ID），收到后在同一事务内累加运营统计的当日充值金额，
-// 为渠道累计充值流水与经验并按门槛重算等级、按充值前等级赠送比例把收益累加到余额与总收益，
+// newRechargeSettle 构造业务员充值结算消费者：
+// 消息体为 JSON（业务员编码、日期、新增充值金额、可选代理 ID），收到后在同一事务内累加运营统计的当日充值金额，
+// 为业务员累计充值流水与经验并按门槛重算等级、按充值前等级赠送比例把收益累加到余额与总收益，
 // 并写入收益变动与积分变动日志；消息带 agent_id 时同事务结算代理侧；
 // 处理失败交由丢弃器计数，连续失败达到上限时记录日志后丢弃消息
 func newRechargeSettle() (registry.Handler, error) {
@@ -43,10 +43,10 @@ func newRechargeSettle() (registry.Handler, error) {
 
 		var msg dto.RechargeSettleMessage
 		if err := json.Unmarshal(body, &msg); err != nil {
-			return fmt.Errorf("解析渠道充值结算消息 %s: %w", string(body), err)
+			return fmt.Errorf("解析业务员充值结算消息 %s: %w", string(body), err)
 		}
 		if err := settle.Settle(ctx, msg); err != nil {
-			return fmt.Errorf("结算渠道充值 [%s %s]: %w", msg.ChannelCode, msg.Date, err)
+			return fmt.Errorf("结算业务员充值 [%s %s]: %w", msg.ChannelCode, msg.Date, err)
 		}
 		return nil
 	}

@@ -9,12 +9,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AuthHandler 渠道端认证控制器（发码 / 登录 / 注销）
+// AuthHandler 业务员端认证控制器（发码 / 登录 / 注销）
 type AuthHandler struct {
 	svc *svcAPI.AuthService
 }
 
-// NewAuthHandler 创建渠道端认证控制器实例
+// NewAuthHandler 创建业务员端认证控制器实例
 func NewAuthHandler(svc *svcAPI.AuthService) *AuthHandler {
 	return &AuthHandler{svc: svc}
 }
@@ -29,7 +29,7 @@ func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
 // SendCode 发送登录邮箱验证码
 //
 // @Summary       发送登录邮箱验证码
-// @Description   校验渠道登录邮箱后，向该邮箱下发 6 位数字验证码（有效期 10 分钟，同账号 60 秒重发冷却）
+// @Description   校验业务员登录邮箱后，向该邮箱下发 6 位数字验证码（有效期 10 分钟，同账号 60 秒重发冷却）
 // @Tags         auth
 // @Accept       json
 // @Produce      json
@@ -53,7 +53,7 @@ func (h *AuthHandler) SendCode(c *gin.Context) {
 // Login 邮箱验证码登录，成功后返回令牌
 //
 // @Summary       邮箱验证码登录
-// @Description   校验验证码（一次性消费）后签发渠道登录令牌，后续请求携带 Authorization: Bearer <token>
+// @Description   校验验证码（一次性消费）后签发业务员登录令牌，后续请求携带 Authorization: Bearer <token>
 // @Tags         auth
 // @Accept       json
 // @Produce      json

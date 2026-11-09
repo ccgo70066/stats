@@ -27,23 +27,23 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// 渠道推广链接前缀存于 configs 表的推广分组，变量名为 prefix_url
+// 业务员推广链接前缀存于 configs 表的推广分组，变量名为 prefix_url
 const (
 	promotionConfigGroup      = "promotion"
 	configKeyChannelPrefixURL = "prefix_url"
 )
 
-// PromotionChannelService 推广渠道服务
+// PromotionChannelService 业务员服务
 type PromotionChannelService struct {
 	service.IService[model.PromotionChannel]
 	repo          *repoPromotion.PromotionChannelRepository
-	balanceLogSvc service.IService[model.PromotionBalancelog] // 两类变动记录服务：渠道页需要按渠道展示自身的收益 / 积分变动，仅用于只读查询
+	balanceLogSvc service.IService[model.PromotionBalancelog] // 两类变动记录服务：业务员页需要按业务员展示自身的收益 / 积分变动，仅用于只读查询
 	scoreLogSvc   service.IService[model.PromotionScoreLog]
-	userRepo      *repoUser.UserRepository     // 业务库用户仓储：删除渠道前用于校验渠道名下是否仍有用户
-	configRepo    *repoCommon.ConfigRepository // 配置仓储：读取推广分组的 prefix_url 以拼接渠道推广链接
+	userRepo      *repoUser.UserRepository     // 业务库用户仓储：删除业务员前用于校验业务员名下是否仍有用户
+	configRepo    *repoCommon.ConfigRepository // 配置仓储：读取推广分组的 prefix_url 以拼接业务员推广链接
 }
 
-// NewPromotionChannelService 创建推广渠道服务实例
+// NewPromotionChannelService 创建业务员服务实例
 func NewPromotionChannelService(repo *repoPromotion.PromotionChannelRepository) *PromotionChannelService {
 	return &PromotionChannelService{
 		IService:      service.NewService(repo),
@@ -55,30 +55,30 @@ func NewPromotionChannelService(repo *repoPromotion.PromotionChannelRepository) 
 	}
 }
 
-// BalanceLogs 指定渠道的收益变动记录
+// BalanceLogs 指定业务员的收益变动记录
 func (s *PromotionChannelService) BalanceLogs(ctx context.Context, pk string, opts service.Options, adminID uint) ([]model.PromotionBalancelog, int64, error) {
-	// 所属渠道由路径参数限定，无需预加载渠道本身，只需操作人名称
+	// 所属业务员由路径参数限定，无需预加载业务员本身，只需操作人名称
 	opts.Preloads = []repository.Preload{{Association: "Admin"}}
 	return channelLogs(ctx, s, pk, adminID, opts, s.balanceLogSvc)
 }
 
-// ScoreLogs 指定渠道的积分变动记录
+// ScoreLogs 指定业务员的积分变动记录
 func (s *PromotionChannelService) ScoreLogs(ctx context.Context, pk string, opts service.Options, adminID uint) ([]model.PromotionScoreLog, int64, error) {
 	opts.Preloads = []repository.Preload{{Association: "Admin"}}
 	return channelLogs(ctx, s, pk, adminID, opts, s.scoreLogSvc)
 }
 
-// 变动记录的共用查询流程（T 为以 channel_id 关联渠道的日志模型）：
-// 渠道 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人渠道的记录
+// 变动记录的共用查询流程（T 为以 channel_id 关联业务员的日志模型）：
+// 业务员 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人业务员的记录
 func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk string, adminID uint, opts service.Options, svc service.IService[T]) ([]T, int64, error) {
 	if strings.TrimSpace(pk) == "" {
-		return nil, 0, errors.New("缺少渠道 ID")
+		return nil, 0, errors.New("缺少业务员 ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, 0, err
 	}
 
-	// 渠道条件恒定置于首位，前端的筛选、排序、分页条件仍走标准 wheres
+	// 业务员条件恒定置于首位，前端的筛选、排序、分页条件仍走标准 wheres
 	opts.Wheres = append([]service.WhereGroup{{
 		Wheres: []service.Where{{Field: "channel_id", Operator: "eq", Value: pk}},
 	}}, opts.Wheres...)
@@ -94,11 +94,11 @@ func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk stri
 	return list, total, nil
 }
 
-// ChannelPayments 指定渠道的收款账号列表（银行卡 / 钱包各最多一条），先校验渠道可见再按类型返回
+// ChannelPayments 指定业务员的收款账号列表（银行卡 / 钱包各最多一条），先校验业务员可见再按类型返回
 func (s *PromotionChannelService) ChannelPayments(ctx context.Context, pk string, adminID uint) ([]model.PromotionChannelPayment, error) {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return nil, errors.New("缺少渠道 ID")
+		return nil, errors.New("缺少业务员 ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, err
@@ -109,20 +109,20 @@ func (s *PromotionChannelService) ChannelPayments(ctx context.Context, pk string
 		Find(ctx)
 }
 
-// SaveChannelPayments 保存指定渠道的收款账号：bank / wallet 任一为 nil 表示不改动该方式；
+// SaveChannelPayments 保存指定业务员的收款账号：bank / wallet 任一为 nil 表示不改动该方式；
 // 提交内容全部为空则删除该方式已有记录，否则按 (channel_id, type) 新增或更新（每种方式仅一条，靠唯一索引保证）。
 // 两种方式在同一事务内写入，避免部分成功导致状态不一致
 func (s *PromotionChannelService) SaveChannelPayments(ctx context.Context, pk string, req dto.ChannelPaymentSaveRequest, adminID uint) error {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return errors.New("缺少渠道 ID")
+		return errors.New("缺少业务员 ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return err
 	}
 	channelID, err := strconv.ParseInt(pk, 10, 64)
 	if err != nil {
-		return errors.New("渠道 ID 格式错误")
+		return errors.New("业务员 ID 格式错误")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -186,7 +186,7 @@ func upsertPayment(ctx context.Context, tx *gorm.DB, row *model.PromotionChannel
 	}).Create(row).Error
 }
 
-// deletePayment 删除渠道某一种收款方式的已有记录（清空该方式），无记录时静默成功
+// deletePayment 删除业务员某一种收款方式的已有记录（清空该方式），无记录时静默成功
 func deletePayment(ctx context.Context, tx *gorm.DB, channelID, typ string) error {
 	_, err := gorm.G[model.PromotionChannelPayment](tx).
 		Where("channel_id = ? AND type = ?", channelID, typ).
@@ -194,44 +194,164 @@ func deletePayment(ctx context.Context, tx *gorm.DB, channelID, typ string) erro
 	return err
 }
 
-// ChannelIdentity 当前登录管理员在渠道模块的绑定身份，供前端新增/编辑渠道时
-// 隐藏并自动携带对应字段；两项均为 0 表示该账号未绑定推广体系，字段保持自由选择
+// ChannelIdentity 当前登录管理员在推广体系中的绑定身份，供前端把公司 / 业务部门 / 业务员三联筛选
+// 默认为自身并隐藏对应字段（新增 / 编辑表单同样据此锁定）；某项为 0 表示该层级不锁定，字段保持自由选择
 type ChannelIdentity struct {
 	CompanyID  int64 `json:"company_id"`
 	PromoterID int64 `json:"promoter_id"`
+	ChannelID  int64 `json:"channel_id"` // 仅当账号恰好绑定一条业务员记录时返回，绑定多条时无法用单值表达，交回自由选择
 }
 
-// MyIdentity 解析当前登录管理员绑定的推广公司与业务员:
-// 超管不受绑定限制；绑定业务员账号时，业务员为自身、公司取该业务员所属公司；
-// 仅绑定公司时只锁定公司。查不到绑定记录（ErrRecordNotFound）视为未绑定而非错误
+// MyIdentity 解析当前登录管理员绑定的推广公司、业务部门与业务员，口径见 binding（由窄到宽：业务员 → 业务部门 → 公司）
+// 超管与未绑定推广体系的账号各项均为 0；查不到绑定记录一律视为未绑定而非错误
 func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) (*ChannelIdentity, error) {
+	b, err := s.binding(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	return &ChannelIdentity{CompanyID: b.lockCompanyID, PromoterID: b.lockPromoterID, ChannelID: b.lockChannelID}, nil
+}
+
+// promotionBinding 当前管理员的推广体系绑定身份：可见集合 + 可用于前端锁定的单值绑定
+// unrestricted 为 true 表示超管不受限；集合为空切片表示无任何可见数据而非不受限
+type promotionBinding struct {
+	unrestricted   bool   // 超管不受限，两个集合均无意义
+	channelIDs     []uint // 可见业务员主键
+	promoterIDs    []uint // 可见业务部门主键
+	lockCompanyID  int64  // 锁定为自身的公司 ID，0 表示不锁定
+	lockPromoterID int64  // 锁定为自身的业务部门 ID，0 表示不锁定
+	lockChannelID  int64  // 锁定为自身的业务员 ID，0 表示不锁定
+}
+
+// binding 解析绑定身份与可见集合，命中即止（窄口径优先）：
+//   - 绑定业务员（promotion_channel.admin_id）：只可见自身名下的业务员记录，业务部门与公司取其归属
+//   - 绑定业务部门（promotion_promoter.admin_id）：沿 pid 树看自身与全部下级业务部门对接的业务员
+//   - 绑定公司（promotion_company.admin_id）：看公司名下全部业务部门（整棵树）对接的业务员
+//   - 三类绑定都没有：可见集合为空
+//
+// 单值锁定只在对应层级恰好绑定一条记录时给出，避免多单绑定时把筛选条件锁到其中一条上
+func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*promotionBinding, error) {
 	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
 		return nil, err
 	} else if super {
-		return new(ChannelIdentity), nil
+		return &promotionBinding{unrestricted: true}, nil
 	}
 
-	promoter, err := gorm.G[model.PromotionPromoter](s.repo.DB()).Where("admin_id = ?", adminID).First(ctx)
-	if err == nil {
-		return &ChannelIdentity{CompanyID: promoter.CompanyID, PromoterID: int64(promoter.ID)}, nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
-	}
+	db := s.repo.DB().WithContext(ctx)
+	b := &promotionBinding{channelIDs: []uint{}, promoterIDs: []uint{}}
 
-	company, err := gorm.G[model.PromotionCompany](s.repo.DB()).Where("admin_id = ?", adminID).First(ctx)
+	channels, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return new(ChannelIdentity), nil
+		return nil, fmt.Errorf("查询绑定业务员: %w", err)
+	}
+	if len(channels) > 0 {
+		b.channelIDs = channelIDsOf(channels)
+		b.promoterIDs = promoterIDsOf(channels)
+		if len(channels) == 1 {
+			b.lockChannelID = int64(channels[0].ID)
+			b.lockPromoterID = channels[0].PromoterID
+			b.lockCompanyID = channels[0].CompanyID
 		}
+		return b, nil
+	}
+
+	promoters, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("查询绑定业务部门: %w", err)
+	}
+	if len(promoters) > 0 {
+		if err := s.setPromoterScope(ctx, db, b, promoterRootIDs(promoters)); err != nil {
+			return nil, err
+		}
+		if len(promoters) == 1 {
+			b.lockPromoterID = int64(promoters[0].ID)
+			b.lockCompanyID = promoters[0].CompanyID
+		}
+		return b, nil
+	}
+
+	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("查询绑定公司: %w", err)
+	}
+	if len(companies) == 0 {
+		return b, nil
+	}
+	if len(companies) == 1 {
+		b.lockCompanyID = int64(companies[0].ID)
+	}
+	companyIDs := make([]int64, 0, len(companies))
+	for _, c := range companies {
+		companyIDs = append(companyIDs, int64(c.ID))
+	}
+	owned, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", companyIDs).Find(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("查询公司名下业务部门: %w", err)
+	}
+	if err := s.setPromoterScope(ctx, db, b, promoterRootIDs(owned)); err != nil {
 		return nil, err
 	}
-	return &ChannelIdentity{CompanyID: int64(company.ID)}, nil
+	return b, nil
 }
 
-// VisiblePromoterIDs 渠道数据权限的可见业务员范围，供控制器以 promoter_id IN 过滤（口径对齐用户列表）:
-// 超管返回 nil 表示不受限、可见全部渠道；绑定业务员时返回其沿 pid 树的自身与全部下级（部门 → 业务员）；
-// 仅绑定公司时返回该公司名下全部业务员（即公司业务员对接的所有渠道）；其余账号返回空切片，表示无任何可见数据而非不受限
+// setPromoterScope 以给定的业务部门集合为根，沿 pid 树展开为「自身与全部下级」，
+// 并据此收集这些业务部门对接的业务员集合（公司账号名下的部门已是整棵树，展开对下级无副作用）
+func (s *PromotionChannelService) setPromoterScope(ctx context.Context, db *gorm.DB, b *promotionBinding, roots []int64) error {
+	if len(roots) == 0 {
+		return nil
+	}
+	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
+	if err != nil {
+		return fmt.Errorf("查询业务部门树: %w", err)
+	}
+	b.promoterIDs = descendantIDs(all, roots)
+
+	channels, err := gorm.G[model.PromotionChannel](db).Where("promoter_id IN ?", b.promoterIDs).Find(ctx)
+	if err != nil {
+		return fmt.Errorf("查询可见业务员: %w", err)
+	}
+	b.channelIDs = channelIDsOf(channels)
+	return nil
+}
+
+// promoterRootIDs 提取业务部门记录的主键作为子树展开的根
+func promoterRootIDs(promoters []model.PromotionPromoter) []int64 {
+	roots := make([]int64, 0, len(promoters))
+	for _, p := range promoters {
+		roots = append(roots, int64(p.ID))
+	}
+	return roots
+}
+
+// channelIDsOf 提取业务员记录的主键集合
+func channelIDsOf(channels []model.PromotionChannel) []uint {
+	ids := make([]uint, 0, len(channels))
+	for _, ch := range channels {
+		ids = append(ids, ch.ID)
+	}
+	return ids
+}
+
+// promoterIDsOf 提取业务员记录上所属业务部门的主键集合（去重，跳过未归属的 0 值）
+func promoterIDsOf(channels []model.PromotionChannel) []uint {
+	seen := make(map[int64]struct{}, len(channels))
+	ids := make([]uint, 0, len(channels))
+	for _, ch := range channels {
+		if ch.PromoterID <= 0 {
+			continue
+		}
+		if _, ok := seen[ch.PromoterID]; ok {
+			continue
+		}
+		seen[ch.PromoterID] = struct{}{}
+		ids = append(ids, uint(ch.PromoterID))
+	}
+	return ids
+}
+
+// VisiblePromoterIDs 业务部门数据权限的可见集合，供控制器以 promoter_id / id IN 过滤：
+// 超管返回 nil 表示不受限；绑定业务员时返回其所属业务部门；绑定业务部门时返回自身沿 pid 树的全部下级；
+// 仅绑定公司时返回该公司名下全部业务部门；其余账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) VisiblePromoterIDs(ctx context.Context, adminID uint) ([]uint, error) {
 	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
 	if err != nil {
@@ -243,102 +363,114 @@ func (s *PromotionChannelService) VisiblePromoterIDs(ctx context.Context, adminI
 	return ids, nil
 }
 
-// AssertChannelsVisible 校验目标渠道是否全部在当前管理员的数据权限范围内，供更新 / 删除 / 排序等写操作使用
+// VisibleChannelIDs 业务员数据权限的可见业务员主键集合，口径见 binding：
+// 超管返回 nil 表示不受限；绑定业务员的账号只返回自身名下的业务员（不再包含同部门的其他业务员）；
+// 其余账号返回其可见业务部门对接的全部业务员；未绑定推广体系返回空切片，表示无任何可见数据而非不受限
+func (s *PromotionChannelService) VisibleChannelIDs(ctx context.Context, adminID uint) ([]uint, error) {
+	ids, unrestricted, err := s.visibleChannelIDs(ctx, adminID)
+	if err != nil || unrestricted {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// visibleChannelIDs 当前管理员可见的业务员主键集合与是否不受限，是 binding 的取值快捷方式
+func (s *PromotionChannelService) visibleChannelIDs(ctx context.Context, adminID uint) (ids []uint, unrestricted bool, err error) {
+	b, err := s.binding(ctx, adminID)
+	if err != nil {
+		return nil, false, err
+	}
+	return b.channelIDs, b.unrestricted, nil
+}
+
+// VisibleChannelCodes 可见业务员编码集合，供以「编码」作为归属键的表过滤（promotion_agent.code 存的就是所属业务员编码，
+// 与用户列表跨库过滤用的 channel_code 同源）。
+// 超管返回 nil 表示不受限；业务员编码唯一索引保证集合之间不会串号
+func (s *PromotionChannelService) VisibleChannelCodes(ctx context.Context, adminID uint) ([]string, error) {
+	ids, err := s.VisibleChannelIDs(ctx, adminID)
+	if err != nil || ids == nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []string{}, nil
+	}
+
+	channels, err := gorm.G[model.PromotionChannel](s.repo.DB().WithContext(ctx)).
+		Select("code").
+		Where("id IN ?", ids).
+		Find(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("查询可见业务员编码: %w", err)
+	}
+	return channelCodesOf(channels), nil
+}
+
+// channelCodesOf 提取业务员记录的编码集合（跳过空编码，编码本身唯一无需去重）
+func channelCodesOf(channels []model.PromotionChannel) []string {
+	codes := make([]string, 0, len(channels))
+	for _, ch := range channels {
+		code := strings.TrimSpace(util.FromPtr(ch.Code))
+		if code == "" {
+			continue
+		}
+		codes = append(codes, code)
+	}
+	return codes
+}
+
+// AssertChannelsVisible 校验目标业务员是否全部在当前管理员的数据权限范围内，供更新 / 删除 / 排序等写操作使用
 // 基类的写操作只按主键定位记录，不会附带读路径的过滤条件，故必须在执行前显式拦截
 func (s *PromotionChannelService) AssertChannelsVisible(ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	b, err := s.binding(ctx, adminID)
 	if err != nil {
 		return err
 	}
-	if unrestricted {
+	if b.unrestricted {
 		return nil
 	}
 
+	visible := make(map[uint]struct{}, len(b.channelIDs))
+	for _, id := range b.channelIDs {
+		visible[id] = struct{}{}
+	}
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少渠道 ID")
+		return errors.New("缺少业务员 ID")
 	}
-	if len(ids) == 0 {
-		return errors.New("无权操作渠道")
-	}
-
-	count, err := gorm.G[model.PromotionChannel](s.repo.DB()).
-		Where("id IN ?", pks).Where("promoter_id IN ?", ids).Count(ctx, "id")
-	if err != nil {
-		return err
-	}
-	// 数量对不上即为目标行不存在或不在可见范围，两种情形统一按无权处理，避免借报错探测他人数据是否存在
-	if count != int64(len(pks)) {
-		return errors.New("渠道不存在或无权操作")
+	for _, pk := range pks {
+		id, cerr := strconv.ParseUint(pk, 10, 64)
+		_, ok := visible[uint(id)]
+		// 解析失败、集合为空或目标不在可见范围，统一按无权处理，避免借报错探测他人数据是否存在
+		if cerr != nil || !ok {
+			return errors.New("业务员不存在或无权操作")
+		}
 	}
 	return nil
 }
 
-// visiblePromoterIDs 解析当前管理员可见的业务员 ID 集合，unrestricted 为 true 时表示不受限
+// visiblePromoterIDs 当前管理员可见的业务部门集合与是否不受限，是 binding 的取值快捷方式
 func (s *PromotionChannelService) visiblePromoterIDs(ctx context.Context, adminID uint) (ids []uint, unrestricted bool, err error) {
-	if super, err := permission.New().IsSuperAdmin(ctx, adminID); err != nil {
-		return nil, false, err
-	} else if super {
-		return nil, true, nil
-	}
-
-	db := s.repo.DB().WithContext(ctx)
-	own, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
+	b, err := s.binding(ctx, adminID)
 	if err != nil {
 		return nil, false, err
 	}
-	if len(own) == 0 {
-		// 未绑定业务员的账号：绑定公司时开放公司名下全部业务员对接的渠道，其余不开放渠道数据
-		return s.companyPromoterIDs(ctx, db, adminID)
-	}
-
-	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-
-	roots := make([]int64, 0, len(own))
-	for _, p := range own {
-		roots = append(roots, int64(p.ID))
-	}
-	return descendantIDs(all, roots), false, nil
+	return b.promoterIDs, b.unrestricted, nil
 }
 
-// companyPromoterIDs 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
-// 返回这些公司名下全部业务员 ID（渠道按 promoter_id IN 过滤，即公司业务员对接的全部渠道）；
-// 未绑定公司的账号返回空切片，表示无任何可见数据而非不受限
-func (s *PromotionChannelService) companyPromoterIDs(ctx context.Context, db *gorm.DB, adminID uint) (ids []uint, unrestricted bool, err error) {
-	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	if len(companies) == 0 {
-		return []uint{}, false, nil
-	}
-
-	companyIDs := make([]int64, 0, len(companies))
-	for _, c := range companies {
-		companyIDs = append(companyIDs, int64(c.ID))
-	}
-	promoters, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", companyIDs).Find(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-
-	ids = make([]uint, 0, len(promoters))
-	for _, p := range promoters {
-		ids = append(ids, p.ID)
-	}
-	return ids, false, nil
-}
-
-// VisibleCompanyIDs 公司数据权限的可见推广公司 ID 集合，供控制器以 id IN 过滤（口径对齐渠道列表）:
-// 超管返回 nil 表示不受限；公司账号返回其绑定的公司（即使名下暂无业务员也可见本公司）；
-// 业务员账号返回可见业务员（自身沿 pid 树的自身与下级）所属的公司（去重）；
+// VisibleCompanyIDs 公司数据权限的可见推广公司 ID 集合，供控制器以 id IN 过滤（口径对齐业务员列表）:
+// 超管返回 nil 表示不受限；公司账号返回其绑定的公司（即使名下暂无业务部门也可见本公司）；
+// 业务部门 / 业务员账号返回可见业务部门所属的公司（去重）；
 // 两类绑定都没有的账号返回空切片，表示无任何可见数据而非不受限
 func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID uint) ([]uint, error) {
-	db := s.repo.DB().WithContext(ctx)
+	b, err := s.binding(ctx, adminID)
+	if err != nil {
+		return nil, err
+	}
+	if b.unrestricted {
+		return nil, nil
+	}
 
+	db := s.repo.DB().WithContext(ctx)
 	ids := make([]uint, 0)
 	seen := make(map[uint]struct{})
 	add := func(id uint) {
@@ -349,7 +481,7 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 		ids = append(ids, id)
 	}
 
-	// 直接绑定的公司：与是否名下有业务员无关，保证公司账号始终可见自身公司
+	// 直接绑定的公司：与是否名下有业务部门无关，保证公司账号始终可见自身公司
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
 		return nil, err
@@ -358,16 +490,9 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 		add(c.ID)
 	}
 
-	// 沿业务员身份推导的公司：复用渠道口径的可见业务员集合（超管在此直接短路）
-	promoterIDs, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
-	if err != nil {
-		return nil, err
-	}
-	if unrestricted {
-		return nil, nil
-	}
-	if len(promoterIDs) > 0 {
-		promoters, err := gorm.G[model.PromotionPromoter](db).Where("id IN ?", promoterIDs).Find(ctx)
+	// 沿业务部门身份推导的公司：复用 binding 的可见业务部门集合（业务员账号已收窄到自身归属）
+	if len(b.promoterIDs) > 0 {
+		promoters, err := gorm.G[model.PromotionPromoter](db).Where("id IN ?", b.promoterIDs).Find(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -380,7 +505,7 @@ func (s *PromotionChannelService) VisibleCompanyIDs(ctx context.Context, adminID
 	return ids, nil
 }
 
-// descendantIDs 自给定的根节点向下收集自身与全部下级业务员 ID（沿 promotion_promoter.pid）
+// descendantIDs 自给定的根节点向下收集自身与全部下级业务部门 ID（沿 promotion_promoter.pid）
 // pid 指向自身或形成环路的节点会被跳过，避免异常数据导致死循环
 func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {
 	childrenByPid := make(map[int64][]int64, len(all))
@@ -407,37 +532,21 @@ func descendantIDs(all []model.PromotionPromoter, roots []int64) []uint {
 	return ids
 }
 
-// AssertChannelLinkedVisible 校验目标记录（T 为以 channel_id 关联渠道的模型，如收益 / 积分变动日志）
-// 是否全部落在当前管理员可见的渠道范围内，供各控制器写操作前拦截使用。
-// 记录自身不存归属字段，只能经由所属渠道判定，口径与渠道列表完全一致
+// AssertChannelLinkedVisible 校验目标记录（T 为以 channel_id 关联业务员的模型，如收益 / 积分变动日志）
+// 是否全部落在当前管理员可见的业务员范围内，供各控制器写操作前拦截使用。
+// 记录自身不存归属字段，只能经由所属业务员判定，口径与业务员列表完全一致
 func AssertChannelLinkedVisible[T any](s *PromotionChannelService, ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+	channelIDs, err := s.VisibleChannelIDs(ctx, adminID)
 	if err != nil {
 		return err
 	}
-	if unrestricted {
+	if channelIDs == nil {
 		return nil
 	}
 
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
 		return errors.New("缺少记录 ID")
-	}
-	if len(ids) == 0 {
-		return errors.New("无权操作该记录")
-	}
-
-	// 先取回可见渠道 ID 再比对，避免在泛型查询里拼接子查询
-	visibleChannels, err := gorm.G[model.PromotionChannel](s.repo.DB()).
-		Select("id").
-		Where("promoter_id IN ?", ids).
-		Find(ctx)
-	if err != nil {
-		return err
-	}
-	channelIDs := make([]uint, 0, len(visibleChannels))
-	for _, ch := range visibleChannels {
-		channelIDs = append(channelIDs, ch.ID)
 	}
 	if len(channelIDs) == 0 {
 		return errors.New("无权操作该记录")
@@ -475,12 +584,12 @@ func uniqPrimaryKey(pks []string) []string {
 	return out
 }
 
-// channelAdminGroupID 新增推广渠道时自动创建的后台登录账号所属角色组 ID（推广渠道组）
+// channelAdminGroupID 新增业务员时自动创建的后台登录账号所属角色组 ID（业务员组）
 const channelAdminGroupID = uint(5)
 
-// Create 覆写通用创建方法: 渠道编码在落库后按 sqids 方案以主键 id 生成（天然唯一，无需提交与判重）；
+// Create 覆写通用创建方法: 业务员编码在落库后按 sqids 方案以主键 id 生成（天然唯一，无需提交与判重）；
 // 等级未提交时默认 1 级；
-// 并在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取渠道名称，角色组为推广渠道），回填 admin_id
+// 并在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取业务员名称，角色组为业务员），回填 admin_id
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	// 编码不取提交值，统一在主键生成后由服务端编码回填
 	tri.Model.Code = nil
@@ -493,7 +602,7 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 
 	m := &tri.Model
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 与推广公司一致：先在同一事务内创建 admin 登录账号并回填 admin_id，保证账号与渠道记录原子创建
+		// 与推广公司一致：先在同一事务内创建 admin 登录账号并回填 admin_id，保证账号与业务员记录原子创建
 		adminID, err := createAdminAccount(ctx, tx, m.AdminUsername, m.Name, m.AdminPassword, channelAdminGroupID)
 		if err != nil {
 			return err
@@ -513,7 +622,7 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 			return err
 		}
 
-		// 主键生成后按 sqids 方案编码渠道编码并在同一事务内回填
+		// 主键生成后按 sqids 方案编码业务员编码并在同一事务内回填
 		code, err := encodeChannelCode(m.ID)
 		if err != nil {
 			return err
@@ -523,7 +632,7 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 	})
 }
 
-// Update 覆写通用更新方法: 渠道编码不允许修改（丢弃提交的 code）；登录邮箱与密码列已废弃删除，丢弃提交值避免旧客户端携对应字段更新不存在的列；
+// Update 覆写通用更新方法: 业务员编码不允许修改（丢弃提交的 code）；登录邮箱与密码列已废弃删除，丢弃提交值避免旧客户端携对应字段更新不存在的列；
 // 同时剔除 transient 后台登录账号字段，改名时同步更新绑定 admin 账号的昵称，密码非空时同步修改绑定 admin 账号的密码（与推广公司一致）
 func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
 	// 编码在新增时生成后固定不变，编辑时无论提交什么都直接丢弃，维持库内原值
@@ -556,22 +665,22 @@ func (s *PromotionChannelService) Update(ctx context.Context, tri *bindx.Tri[mod
 	return setAdminPassword(ctx, s.repo.DB(), uint(rec.AdminID), adminPassword)
 }
 
-// Delete 覆写通用删除: 渠道名下仍存有正常状态用户时拒绝删除；
-// 无法确认口径（业务库未连接 / 查询失败）同样拒绝，避免误删仍有用户的渠道；
-// 删除时在同一事务内一并删除渠道关联的 admin 登录账号（与推广公司一致）
+// Delete 覆写通用删除: 业务员名下仍存有正常状态用户时拒绝删除；
+// 无法确认口径（业务库未连接 / 查询失败）同样拒绝，避免误删仍有用户的业务员；
+// 删除时在同一事务内一并删除业务员关联的 admin 登录账号（与推广公司一致）
 func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Options) error {
 	occupied, err := s.occupiedChannels(ctx, opts.PrimaryKeyValues)
 	if err != nil {
 		return err
 	}
 	if len(occupied) > 0 {
-		return fmt.Errorf("渠道 %s 名下仍有用户，不允许删除", strings.Join(occupied, "、"))
+		return fmt.Errorf("业务员 %s 名下仍有用户，不允许删除", strings.Join(occupied, "、"))
 	}
 	if len(opts.PrimaryKeyValues) == 0 {
 		return errors.New("请选择要删除的记录")
 	}
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 先查出待删渠道绑定的 admin_id，供删记录后同步删除账号
+		// 先查出待删业务员绑定的 admin_id，供删记录后同步删除账号
 		var adminIDs []int64
 		if err := tx.Model(new(model.PromotionChannel)).Where("id IN ?", opts.PrimaryKeyValues).Pluck("admin_id", &adminIDs).Error; err != nil {
 			return err
@@ -583,8 +692,8 @@ func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Optio
 	})
 }
 
-// occupiedChannels 返回目标渠道中仍存有正常状态用户的描述列表（形如「渠道名(编码) 有 N 个用户」），
-// 无占用时返回空列表；编码为空的渠道在业务库不会有对应用户，直接跳过校验
+// occupiedChannels 返回目标业务员中仍存有正常状态用户的描述列表（形如「业务员名(编码) 有 N 个用户」），
+// 无占用时返回空列表；编码为空的业务员在业务库不会有对应用户，直接跳过校验
 func (s *PromotionChannelService) occupiedChannels(ctx context.Context, pks []string) ([]string, error) {
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
@@ -615,12 +724,12 @@ func (s *PromotionChannelService) occupiedChannels(ctx context.Context, pks []st
 
 	// 仓储实例的业务库未配置时会回落至主库，此处先拦截，避免把用户表查错库
 	if database.ExtraDB(repoUser.ExtraDBName) == nil {
-		return nil, fmt.Errorf("业务库 %s 未配置，无法校验渠道下用户，本次不执行删除", repoUser.ExtraDBName)
+		return nil, fmt.Errorf("业务库 %s 未配置，无法校验业务员下用户，本次不执行删除", repoUser.ExtraDBName)
 	}
 
 	counts, err := s.userRepo.CountNormalUsersByCodes(ctx, codes)
 	if err != nil {
-		return nil, fmt.Errorf("校验渠道用户失败: %w", err)
+		return nil, fmt.Errorf("校验业务员用户失败: %w", err)
 	}
 
 	occupied := make([]string, 0, len(counts))
@@ -636,7 +745,7 @@ func (s *PromotionChannelService) occupiedChannels(ctx context.Context, pks []st
 	return occupied, nil
 }
 
-// ChannelLinkPrefix 读取渠道推广链接前缀（推广分组的 prefix_url 配置），未配置时返回空串
+// ChannelLinkPrefix 读取业务员推广链接前缀（推广分组的 prefix_url 配置），未配置时返回空串
 func (s *PromotionChannelService) ChannelLinkPrefix(ctx context.Context) (string, error) {
 	cfg, err := s.configRepo.GetConfigsByGroup(ctx, promotionConfigGroup)
 	if err != nil {
@@ -645,35 +754,35 @@ func (s *PromotionChannelService) ChannelLinkPrefix(ctx context.Context) (string
 	return strings.TrimSpace(cfg[configKeyChannelPrefixURL]), nil
 }
 
-// SetScore 按所选等级设置渠道经验: 以该等级的充值门槛覆盖渠道积分，并按等级表门槛重算渠道等级，
-// 同时把本次变更写入积分变动日志表。整体在一个事务内完成，并对渠道行加锁，
+// SetScore 按所选等级设置业务员经验: 以该等级的充值门槛覆盖业务员积分，并按等级表门槛重算业务员等级，
+// 同时把本次变更写入积分变动日志表。整体在一个事务内完成，并对业务员行加锁，
 // 避免并发调整导致日志中的「变更前/变更后」与实际行数据错位
 func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, levelID uint, memo string, adminID uint) error {
 	memo = strings.TrimSpace(memo)
 	if pk == "" {
-		return errors.New("缺少渠道 ID")
+		return errors.New("缺少业务员 ID")
 	}
 	if memo == "" {
 		return errors.New("请填写调整原因")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 行锁读取待调整的渠道（泛型 API 未暴露 Clauses，此处使用传统 API）
+		// 行锁读取待调整的业务员（泛型 API 未暴露 Clauses，此处使用传统 API）
 		var channel model.PromotionChannel
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&channel, "id = ?", pk).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("渠道不存在")
+				return errors.New("业务员不存在")
 			}
 			return err
 		}
 
-		// 数据权限: 仅能调整可见业务员（自身及下级）名下的渠道，锁行后再判避免与并发改派错位
-		ids, unrestricted, err := s.visiblePromoterIDs(ctx, adminID)
+		// 数据权限: 仅能调整可见范围内的业务员，锁行后再判避免与并发改派错位
+		ids, unrestricted, err := s.visibleChannelIDs(ctx, adminID)
 		if err != nil {
 			return err
 		}
-		if !unrestricted && !slices.Contains(ids, uint(channel.PromoterID)) {
-			return errors.New("渠道不存在或无权操作")
+		if !unrestricted && !slices.Contains(ids, channel.ID) {
+			return errors.New("业务员不存在或无权操作")
 		}
 
 		level, err := gorm.G[model.PromotionLevel](tx).Where("id = ? AND status = ?", levelID, true).First(ctx)

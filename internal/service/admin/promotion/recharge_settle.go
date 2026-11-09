@@ -19,8 +19,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// RechargeSettle 渠道充值结算：按「渠道号 + 日期」把新增充值金额累加到运营统计，
-// 并为渠道累计充值流水与经验、按等级赠送比例结算收益到余额与总收益，
+// RechargeSettle 业务员充值结算：按「业务员编码 + 日期」把新增充值金额累加到运营统计，
+// 并为业务员累计充值流水与经验、按等级赠送比例结算收益到余额与总收益，
 // 同时留下收益变动与积分变动两条日志；消息带 agent_id 时在同一事务内同构结算代理侧
 //
 // 口径（与运营侧约定一致）：
@@ -37,17 +37,17 @@ type RechargeSettle struct {
 	statsAgentRepo *repoStats.StatsAgentRepository
 }
 
-// NewRechargeSettle 创建渠道充值结算实例
+// NewRechargeSettle 创建业务员充值结算实例
 // 仓储由调用方注入以保持分层依赖方向
 func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRepo *repoPromotion.PromotionChannelRepository, statsAgentRepo *repoStats.StatsAgentRepository) *RechargeSettle {
 	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo, statsAgentRepo: statsAgentRepo}
 }
 
-// Settle 结算一条充值消息，渠道号未匹配到渠道、带 agent_id 但主键与绑定用户 ID 均未匹配到代理、日期非法均返回错误，交由队列驱动重试
+// Settle 结算一条充值消息，业务员编码未匹配到业务员、带 agent_id 但主键与绑定用户 ID 均未匹配到代理、日期非法均返回错误，交由队列驱动重试
 func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
-		return errors.New("渠道号为空")
+		return errors.New("业务员编码为空")
 	}
 	day, err := svcStats.ParseStatDate(msg.Date)
 	if err != nil {
@@ -55,14 +55,14 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 	}
 
 	return s.channelRepo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 行锁读取渠道：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位
+		// 行锁读取业务员：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位
 		var channel model.PromotionChannel
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&channel, "code = ?", code).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("渠道号 %q 未匹配到推广渠道", code)
+				return fmt.Errorf("业务员编码 %q 未匹配到业务员", code)
 			}
-			return fmt.Errorf("锁定渠道 %q: %w", code, err)
+			return fmt.Errorf("锁定业务员 %q: %w", code, err)
 		}
 
 		rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(channel.Level)))
@@ -90,7 +90,7 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 			clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
 		}
 		if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
-			return fmt.Errorf("结算渠道 %d 充值收益: %w", channel.ID, err)
+			return fmt.Errorf("结算业务员 %d 充值收益: %w", channel.ID, err)
 		}
 
 		// 运营统计的当日充值金额，与本结算同事务保证两张表不错账
@@ -104,7 +104,7 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 			return err
 		}
 
-		// 消息带 agent_id 时在同事务内结算代理侧（主键或绑定用户 ID 均可），任一环节失败与渠道侧一并回滚
+		// 消息带 agent_id 时在同事务内结算代理侧（主键或绑定用户 ID 均可），任一环节失败与业务员侧一并回滚
 		if msg.AgentID != nil && *msg.AgentID > 0 {
 			if err := s.settleAgent(ctx, tx, *msg.AgentID, day, msg.Amount); err != nil {
 				return err
@@ -115,11 +115,11 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 }
 
 // createSettleLogs 写入本次结算的两条变动日志：
-// 积分变动记充值金额（经验即充值流水），收益变动记本次结算的收益并以渠道余额作为变更前/变更后；
+// 积分变动记充值金额（经验即充值流水），收益变动记本次结算的收益并以业务员余额作为变更前/变更后；
 // total_amount 为累计收益不单独记日志，与 balance 同增同一收益额
 func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount, income,
 	scoreBefore, scoreAfter, balanceBefore, balanceAfter float64) error {
-	memo := fmt.Sprintf("渠道充值%.2f", amount)
+	memo := fmt.Sprintf("业务员充值%.2f", amount)
 	now := time.Now().Unix()
 
 	scoreLog := model.PromotionScoreLog{
@@ -201,7 +201,7 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 	}
 	income := roundMoney(amount * rate / 100)
 
-	// 充值流水累加到 total_recharge，本笔收益分别累加到 balance 与 total_amount（与渠道口径一致）
+	// 充值流水累加到 total_recharge，本笔收益分别累加到 balance 与 total_amount（与业务员口径一致）
 	rechargeBefore := util.FromPtr(agent.TotalRecharge)
 	rechargeAfter := rechargeBefore + amount
 	balanceBefore, balanceAfter := agent.Balance, agent.Balance+income

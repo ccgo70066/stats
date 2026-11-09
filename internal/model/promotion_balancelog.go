@@ -3,7 +3,7 @@ package model
 // PromotionBalancelog 收益变动
 type PromotionBalancelog struct {
 	ID               uint              `gorm:"type:bigint;primarykey;autoIncrement" json:"id"`
-	ChannelID        int64             `gorm:"comment:渠道;type:bigint;not null;default:0;index:idx_promotion_balancelog_channel_id_createtime,priority:1" json:"channel_id"`
+	ChannelID        int64             `gorm:"comment:业务员;type:bigint;not null;default:0;index:idx_promotion_balancelog_channel_id_createtime,priority:1" json:"channel_id"`
 	PromotionChannel *PromotionChannel `gorm:"foreignKey:ChannelID;references:ID" json:"promotion_channel,omitempty"`
 	Amount           float64           `gorm:"comment:变更数;type:decimal(20,2);not null;default:0.00" json:"amount"`
 	Before           float64           `gorm:"comment:变更前;type:decimal(20,2);not null;default:0.00" json:"before"`

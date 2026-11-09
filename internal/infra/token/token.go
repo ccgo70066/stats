@@ -15,7 +15,7 @@ import (
 // 令牌类型标识
 const (
 	TypeAdminLogin   = "admin_login"   // 管理员登录令牌
-	TypeChannelLogin = "channel_login" // 渠道端登录令牌
+	TypeChannelLogin = "channel_login" // 业务员端登录令牌
 )
 
 // Driver 令牌存储驱动接口

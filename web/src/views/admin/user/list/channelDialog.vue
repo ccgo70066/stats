@@ -1,5 +1,5 @@
 <template>
-    <!-- 修改用户所属渠道：公司 → 业务员 → 渠道 严格级联，选项接口已按当前账号的数据权限收口 -->
+    <!-- 修改用户所属业务员：公司 → 业务部门 → 业务员 严格级联，选项接口已按当前账号的数据权限收口 -->
     <el-drawer
         class="ag-operate-dialog"
         :close-on-click-modal="false"
@@ -92,7 +92,7 @@ const emit = defineEmits<{ (e: 'refresh'): void }>()
 
 const { t } = useI18n()
 const submitting = ref(false)
-// 正在解析用户当前渠道（据渠道编码回显公司 / 业务员 / 渠道三级取值）
+// 正在解析用户当前业务员（据业务员编码回显公司 / 业务部门 / 业务员三级取值）
 const resolving = ref(false)
 
 // 被操作的用户行数据，由列表页在打开弹窗时写入表单扩展数据
@@ -100,10 +100,10 @@ const row = computed(() => props.manager.form.extend!['update_channel'] as Table
 
 const form = reactive({ companyId: 0, promoterId: 0, channelId: 0 })
 
-// 当前渠道的记录 ID，用于「目标渠道与当前渠道相同则不提交」判定；未能回显时为 0，任何选择都视为变更
+// 当前业务员的记录 ID，用于「目标业务员与当前业务员相同则不提交」判定；未能回显时为 0，任何选择都视为变更
 const origin = reactive({ channelId: 0 })
 
-// 绑定身份：公司账号锁定公司，业务员账号额外把业务员默认预填为自身（仍可切换为可见范围内的业务员）
+// 绑定身份：公司账号锁定公司，业务部门账号额外把业务部门默认预填为自身（仍可切换为可见范围内的业务部门）
 const lockedCompanyId = ref(0)
 const lockedPromoterId = ref(0)
 const companyDisabled = computed(() => lockedCompanyId.value > 0)
@@ -113,7 +113,7 @@ const placeholderOf = (field: string) => t('common.pleaseSelect', { field })
 const promoterPlaceholder = computed(() => (form.companyId ? placeholderOf(t('user.list.promoterName')) : t('user.list.selectCompanyFirst')))
 const channelPlaceholder = computed(() => (form.promoterId ? placeholderOf(t('user.list.channelName')) : t('user.list.selectPromoterFirst')))
 
-// 业务员仅可选已选公司名下的业务员，渠道仅可选已选业务员对接的启用渠道（仅启用渠道可转入，后端同样校验）
+// 业务部门仅可选已选公司名下的业务部门，业务员仅可选已选业务部门对接的启用业务员（仅启用业务员可转入，后端同样校验）
 // 与筛选框级联口径一致，上级未选时不下发条件
 const promoterWheres = computed<ComSearchData[]>(() => (form.companyId ? [{ field: 'company_id', value: form.companyId, operator: 'eq' }] : []))
 const channelWheres = computed<ComSearchData[]>(() =>
@@ -139,7 +139,7 @@ const onPromoterChange = () => {
     form.channelId = 0
 }
 
-// 按渠道编码取回渠道记录（选项接口同样经数据权限收窄，权限外的渠道取不到，此时三级取值留空由用户重选）
+// 按业务员编码取回业务员记录（选项接口同样经数据权限收窄，权限外的业务员取不到，此时三级取值留空由用户重选）
 const loadChannelByCode = async (code: string) => {
     resolving.value = true
     try {
@@ -167,7 +167,7 @@ const applyIdentity = () => {
     if (lockedPromoterId.value > 0) form.promoterId = lockedPromoterId.value
 }
 
-// 每次打开弹窗重新回显：先取绑定身份，再按当前渠道编码补齐三级取值
+// 每次打开弹窗重新回显：先取绑定身份，再按当前业务员编码补齐三级取值
 watch(
     () => props.manager.form.operate,
     async (operate) => {
@@ -193,7 +193,7 @@ watch(
     }
 )
 
-// 目标渠道未选或与当前渠道相同时不允许提交
+// 目标业务员未选或与当前业务员相同时不允许提交
 const submittable = computed(() => form.channelId > 0 && form.channelId != origin.channelId)
 
 const submit = () => {

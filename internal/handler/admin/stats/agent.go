@@ -19,14 +19,15 @@ type StatsAgentHandler struct {
 }
 
 // NewStatsAgentHandler 创建代理统计控制器实例
-// channelSvc 提供与推广统计一致的数据权限口径：统计表只存 agent_id，可见范围需沿所属代理的业务员判定，
-// 代理已补充 company_id / promoter_id 归属，超管不受限、业务员看自身与下级、公司看名下业务员、其余账号零可见
+// channelSvc 提供与推广统计一致的数据权限口径：统计表只存 agent_id，可见范围沿所属代理判定，
+// 代理无 channel 外键而以其 code 列（即业务员编码）归属，因此按可见业务员编码过滤，
+// 超管不受限、业务员账号只看自身、业务部门看自身与下级、公司看名下业务部门、其余账号零可见
 func NewStatsAgentHandler(svc *svcStats.StatsAgentService, channelSvc *svcPromotion.PromotionChannelService) *StatsAgentHandler {
 	h := &StatsAgentHandler{}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithAdapter(handler.Adapter{
-			// 筛选条件预处理：业务员条件展开为「自身与全部下级」（沿 pid 树），
-			// 选中部门节点时才能命中其下级业务员的代理明细，与推广统计口径一致
+			// 筛选条件预处理：业务部门条件展开为「自身与全部下级」（沿 pid 树），
+			// 选中部门节点时才能命中其下级业务部门的代理明细，与推广统计口径一致
 			// 泛型 List 在数据权限条件追加之前调用本钩子：权限集合按账号绑定直取，不可再下钻扩大可见范围
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
 				return svcPromotion.ExpandPromoterWheres(ctx, "promotion_agent.promoter_id", groups)
@@ -37,9 +38,9 @@ func NewStatsAgentHandler(svc *svcStats.StatsAgentService, channelSvc *svcPromot
 		}),
 		// 后台只读（数据由统计写入），读路径经关联字段下发子查询过滤
 		handler.WithDataLimit(handler.DataLimitConfig{
-			Mode:         handler.DataLimitAuth,
-			Field:        "promotion_agent.promoter_id",
-			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
+			Mode:            handler.DataLimitAuth,
+			Field:           "promotion_agent.code",
+			AdminValuesFunc: channelSvc.VisibleChannelCodes,
 		}))
 	return h
 }

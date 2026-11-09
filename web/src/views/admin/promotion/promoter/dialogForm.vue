@@ -143,7 +143,7 @@ const formRef = useTemplateRef('formRef')
 
 const { t } = useI18n()
 
-// 上级仅可选已选公司名下的业务员（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
+// 上级仅可选已选公司名下的业务部门（未选公司时下拉已禁用，此处以 0 兜底下发过滤条件）
 const parentWheres = computed<ComSearchData[]>(() => [
     {
         field: 'company_id',

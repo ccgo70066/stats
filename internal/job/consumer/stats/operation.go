@@ -26,8 +26,8 @@ func init() {
 }
 
 // newOperationAccumulate 构造运营统计累加消费者：
-// 消息体为 JSON（渠道号、日期、新增人数、新增付费、新增裂变、新增活跃用户、新增充值金额），
-// 收到后按「渠道号 + 日期」定位运营统计行并累加各项指标，当日无行则新建；
+// 消息体为 JSON（业务员编码、日期、新增人数、新增付费、新增裂变、新增活跃用户、新增充值金额），
+// 收到后按「业务员编码 + 日期」定位运营统计行并累加各项指标，当日无行则新建；
 // 处理失败交由丢弃器计数，连续失败达到上限时记录日志后丢弃消息
 func newOperationAccumulate() (registry.Handler, error) {
 	accumulate := svcStats.NewOperationAccumulate(repoStats.NewStatsOperationRepository())

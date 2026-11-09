@@ -8,7 +8,7 @@ import (
 
 // UserRow 业务用户列表行
 // 由业务库 aa_user 联查 aa_user_business 得到余额与累计充值，
-// 渠道 / 业务员 / 公司 取自主库推广数据，在服务层按渠道编码批量补全
+// 业务员 / 业务部门 / 公司 取自主库推广数据，在服务层按业务员编码批量补全
 type UserRow struct {
 	ID            uint      `json:"id"`
 	Nickname      string    `json:"nickname"`
@@ -21,7 +21,7 @@ type UserRow struct {
 	JoinTime      time.Time `json:"join_time"`
 	LoginTime     time.Time `json:"login_time"`
 
-	// PromotionInfo 渠道 / 业务员 / 公司，服务层跨库补全
+	// PromotionInfo 业务员 / 业务部门 / 公司，服务层跨库补全
 	PromotionInfo
 
 	// AnchorPowers 主播设置列，随列表一并查出，供「设置主播」弹窗回显当前的开关与档位
@@ -61,7 +61,7 @@ type UserBanRequest struct {
 	Banned bool `json:"banned"`
 }
 
-// UserUpdateChannelRequest 修改用户所属渠道请求
+// UserUpdateChannelRequest 修改用户所属业务员请求
 type UserUpdateChannelRequest struct {
-	ChannelID uint `json:"channel_id" binding:"required"` // 目标渠道 ID（promotion_channel.id），须在当前管理员数据权限可见范围内
+	ChannelID uint `json:"channel_id" binding:"required"` // 目标业务员 ID（promotion_channel.id），须在当前管理员数据权限可见范围内
 }

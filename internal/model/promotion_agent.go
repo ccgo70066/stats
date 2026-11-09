@@ -10,9 +10,9 @@ type PromotionAgent struct {
 	UserID            int64              `gorm:"comment:绑定用户;type:bigint;not null;default:0" json:"user_id"`
 	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id"`
 	PromotionCompany  *PromotionCompany  `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
-	PromoterID        int64              `gorm:"comment:业务员;type:bigint;not null;default:0;index" json:"promoter_id"`
+	PromoterID        int64              `gorm:"comment:业务部门;type:bigint;not null;default:0;index" json:"promoter_id"`
 	PromotionPromoter *PromotionPromoter `gorm:"foreignKey:PromoterID;references:ID" json:"promotion_promoter,omitempty"`
-	Code              string             `gorm:"comment:渠道编码;type:varchar(255);not null;default:''" json:"code" binding:"required"`
+	Code              string             `gorm:"comment:业务员编码;type:varchar(255);not null;default:''" json:"code" binding:"required"`
 	Balance           float64            `gorm:"comment:余额;type:decimal(10,2);not null;default:0.00" json:"balance"`
 	TotalAmount       float64            `gorm:"comment:总收益;type:decimal(10,2);not null;default:0.00" json:"total_amount"`
 	Score             *float64           `gorm:"comment:积分;type:decimal(20,2)" json:"score"`

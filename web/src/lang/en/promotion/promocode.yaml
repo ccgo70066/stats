@@ -9,8 +9,8 @@ ratioLimitTip: Ratio type is capped at {max}%
 useCount: Use count
 usedDeleteTip: Already used and cannot be deleted
 totalAmount: Total amount
-channelName: Channel name
-promoterName: Promoter name
+channelName: Salesperson name
+promoterName: Department name
 companyName: Company name
 statusEnabled: Enabled
 statusDisabled: Disabled

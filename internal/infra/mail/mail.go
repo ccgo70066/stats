@@ -1,5 +1,5 @@
 // Package mail 提供基于 SMTP 的邮件发送能力（配置项 mail）
-// 当前主要服务于渠道端邮箱验证码的下发
+// 当前主要服务于业务员端邮箱验证码的下发
 package mail
 
 import (

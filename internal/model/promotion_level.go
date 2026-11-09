@@ -4,7 +4,7 @@ import (
 	"time"
 )
 
-// PromotionLevel 渠道等级
+// PromotionLevel 业务员等级
 type PromotionLevel struct {
 	ID        uint       `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
 	Name      string     `gorm:"comment:等级名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`

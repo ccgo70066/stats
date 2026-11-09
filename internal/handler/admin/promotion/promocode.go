@@ -14,7 +14,7 @@ import (
 )
 
 // PromocodeHandler 促销码控制器
-// 数据位于外部业务库 aa_payx_promocode，列表按所属用户的渠道编码施加数据权限，
+// 数据位于外部业务库 aa_payx_promocode，列表按所属用户的业务员编码施加数据权限，
 // 新增/编辑选择用户时同样套用数据权限限制，比例类型受业务库 aa_config 的 promocode_max_limit 封顶
 type PromocodeHandler struct {
 	*handler.Handler[biz.PayxPromocode]

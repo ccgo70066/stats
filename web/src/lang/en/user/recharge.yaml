@@ -4,9 +4,9 @@ userTypeNormal: User
 userTypeAnchor: Anchor
 amount: Amount
 parentUserId: Parent fission user
-promoterName: Promoter
+promoterName: Department
 companyName: Company
-channelName: Channel
+channelName: Salesperson
 status: Status
 createdTime: Recharge time
 paidTime: Arrival time

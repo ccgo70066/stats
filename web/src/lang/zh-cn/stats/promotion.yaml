@@ -1,4 +1,4 @@
-channelId: 渠道
+channelId: 业务员
 date: 日期
 shareRate: 分成比例
 totalAmount: 总分成
@@ -10,7 +10,7 @@ todayCount: 今日新增
 yesterdayCount: 昨日新增
 monthCount: 本月新增
 lastMonthCount: 上月新增
-promotionChannelName: 渠道名称
+promotionChannelName: 业务员名称
 promoterName: 业务部门
 companyName: 公司
 summary: 合计

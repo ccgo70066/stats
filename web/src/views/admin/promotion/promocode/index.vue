@@ -92,7 +92,7 @@ const tableManager = useTableManager({
             { label: t('promotion.promocode.value'), prop: 'value', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             { label: t('promotion.promocode.useCount'), prop: 'use_count', align: 'center', operator: false, sortable: 'custom', width: 100 },
             { label: t('promotion.promocode.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
-            // 渠道 / 业务员 / 公司 由服务层跨库补全，仅展示；筛选交由下方隐藏列（远程下拉）完成
+            // 业务员 / 业务部门 / 公司 由服务层跨库补全，仅展示；筛选交由下方隐藏列（远程下拉）完成
             {
                 label: t('promotion.promocode.channelName'),
                 prop: 'channel_name',
@@ -117,7 +117,7 @@ const tableManager = useTableManager({
                 sortable: false,
                 showOverflowTooltip: true,
             },
-            // 公司 → 业务员 → 渠道 筛选专用隐藏列，严格级联；后端将这三个伪字段解析为渠道编码集合，
+            // 公司 → 业务部门 → 业务员 筛选专用隐藏列，严格级联；后端将这三个伪字段解析为业务员编码集合，
             // 并与数据权限白名单取交集（与用户列表 / 充值记录口径一致）
             {
                 show: false,
@@ -167,6 +167,10 @@ const tableManager = useTableManager({
                 prop: 'channel_id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
@@ -242,7 +246,7 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务员 → 渠道 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
 const cascade = usePromotionCascade(tableManager)
 
 onMounted(() => {

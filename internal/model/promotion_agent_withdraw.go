@@ -3,7 +3,7 @@ package model
 import "time"
 
 // PromotionAgentWithdraw 代理收益提现单
-// 结构与渠道提现单 PromotionWithdraw 对齐，只是把提现主体换成代理：
+// 结构与业务员提现单 PromotionWithdraw 对齐，只是把提现主体换成代理：
 // 收款信息为后台代操作申请时的快照（银行卡取 payee_name / account / bank_name，钱包取 currency / address，
 // 平台币取 user_id / user_nickname）；
 // company_id / company_name / promoter_id / promoter_name / agent_name 同样取自申请时的代理归属，
@@ -16,8 +16,8 @@ type PromotionAgentWithdraw struct {
 	AgentName      string          `gorm:"comment:代理名称;type:varchar(255);not null;default:''" json:"agent_name"`
 	CompanyID      int64           `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id"`
 	CompanyName    string          `gorm:"comment:公司名称;type:varchar(255);not null;default:''" json:"company_name"`
-	PromoterID     int64           `gorm:"comment:业务员;type:bigint;not null;default:0;index" json:"promoter_id"`
-	PromoterName   string          `gorm:"comment:业务员名称;type:varchar(255);not null;default:''" json:"promoter_name"`
+	PromoterID     int64           `gorm:"comment:业务部门;type:bigint;not null;default:0;index" json:"promoter_id"`
+	PromoterName   string          `gorm:"comment:业务部门名称;type:varchar(255);not null;default:''" json:"promoter_name"`
 	Type           string          `gorm:"comment:提现方式:bank=银行卡,wallet=钱包,coin=平台币;type:varchar(16);not null;default:''" json:"type"`
 	Amount         float64         `gorm:"comment:申请金额;type:decimal(20,2);not null;default:0.00" json:"amount"`
 	Fee            float64         `gorm:"comment:手续费;type:decimal(20,2);not null;default:0.00" json:"fee"`

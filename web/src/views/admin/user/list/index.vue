@@ -43,7 +43,7 @@ const userTypeDict: Record<string, string> = {
 
 // 参与快速搜索的列：id、nickname、channel_code，三者都是业务库 aa_user 的真实列
 // 其中 ID 为整型列，后端仅在关键词为纯数字时按 ID 等值匹配，其余关键词自动忽略 ID 条件
-// 渠道名 / 业务员名 / 公司名是服务层从主库补出的跨库字段，SQL 无法下推，加入快速搜索只会搜不到数据
+// 业务员名 / 业务部门名 / 公司名是服务层从主库补出的跨库字段，SQL 无法下推，加入快速搜索只会搜不到数据
 const quickSearchPlaceholder = t('user.list.quickSearchTip')
 
 // 用户状态字典：0=已封禁,1=正常
@@ -60,7 +60,7 @@ const openDialog = (operate: string, row: TableRow) => {
 }
 
 // 行操作按钮：均按独立权限节点鉴权，奖惩对用户类型不做限制（任何展示在列表的用户均可操作）
-// 修改渠道同样不限制用户类型，弹窗内由公司 → 业务员 → 渠道 三级联动下拉选定目标渠道，可见范围由后端数据权限收口
+// 修改业务员同样不限制用户类型，弹窗内由公司 → 业务部门 → 业务员 三级联动下拉选定目标业务员，可见范围由后端数据权限收口
 // 设置主播与修改主播权限共用同一入口（同一节点鉴权），弹窗内按用户类型区分标题与说明
 // 奖惩合并为单一入口，奖励 / 后台充值 / 惩罚方向在弹窗内选择，仍分别受 user/reward、user/punish 节点控制
 // 其中后台充值与奖励共用 user/reward 节点与奖励接口，仅在提交时以 type 区分
@@ -172,7 +172,7 @@ const tableManager = useTableManager({
                 dict: userTypeDict,
                 custom: { 1: 'info', 2: 'success', 3: 'warning' },
             },
-            // 渠道 / 业务员 / 公司 来自主库推广数据，仅展示，筛选交由下方的隐藏列（远程下拉）完成
+            // 业务员 / 业务部门 / 公司 来自主库推广数据，仅展示，筛选交由下方的隐藏列（远程下拉）完成
             // 这三列由服务层跨库补全，业务库 SQL 无法下推，故一律不参与快速搜索（quickSearch）
             { label: t('user.list.channelCode'), prop: 'channel_code', align: 'center', operator: 'ILIKE', sortable: false, quickSearch: true },
             {
@@ -199,14 +199,14 @@ const tableManager = useTableManager({
                 sortable: false,
                 showOverflowTooltip: true,
             },
-            // 公司 / 业务员 / 渠道字段 - 筛选专用（严格级联：先选公司才能选业务员，选了业务员才能选渠道）
-            // 后端将这三个伪字段解析为渠道编码集合，并与数据权限白名单取交集（公司解析为名下全部业务员的渠道）
+            // 公司 / 业务部门 / 业务员字段 - 筛选专用（严格级联：先选公司才能选业务部门，选了业务部门才能选业务员）
+            // 后端将这三个伪字段解析为业务员编码集合，并与数据权限白名单取交集（公司解析为名下全部业务部门的业务员）
             {
                 show: false,
                 label: t('user.list.companyName'),
                 prop: 'company_id',
                 operator: 'eq',
-                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.companyHidden.value
                 },
@@ -215,7 +215,7 @@ const tableManager = useTableManager({
                     remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务员的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
+                    // 绑定公司/业务部门的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
                     get disabled() {
                         return cascade.companyDisabled.value
                     },
@@ -226,7 +226,7 @@ const tableManager = useTableManager({
                 label: t('user.list.promoterName'),
                 prop: 'promoter_id',
                 operator: 'eq',
-                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                // 绑定业务部门的账号隐藏业务部门筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.promoterHidden.value
                 },
@@ -250,6 +250,10 @@ const tableManager = useTableManager({
                 prop: 'channel_id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
@@ -305,7 +309,7 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务员 → 渠道 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
 const cascade = usePromotionCascade(tableManager)
 
 onMounted(() => {

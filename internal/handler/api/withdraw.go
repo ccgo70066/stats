@@ -9,20 +9,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// WithdrawHandler 渠道提现控制器：提现须知 / 平台币目标用户检索 / 申请提现 / 提现历史
-// 渠道身份恒取登录会话，提现方式与金额由渠道提交，收款信息取后台已维护账号的快照，
+// WithdrawHandler 业务员提现控制器：提现须知 / 平台币目标用户检索 / 申请提现 / 提现历史
+// 业务员身份恒取登录会话，提现方式与金额由业务员提交，收款信息取后台已维护账号的快照，
 // 资金动作（冻结扣减、免审核直发）全部在服务层事务内完成
 type WithdrawHandler struct {
 	svc *svcPromotion.PromotionWithdrawService
 }
 
-// NewWithdrawHandler 创建渠道提现控制器实例
+// NewWithdrawHandler 创建业务员提现控制器实例
 // 服务与后台提现管理共用同一实例，保证两端的资金口径与状态机完全一致
 func NewWithdrawHandler(svc *svcPromotion.PromotionWithdrawService) *WithdrawHandler {
 	return &WithdrawHandler{svc: svc}
 }
 
-// RegisterRoutes 注册渠道提现路由（均需登录认证）
+// RegisterRoutes 注册业务员提现路由（均需登录认证）
 func (h *WithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 	authed := group.Group("", middleware.ChannelAuth())
 	authed.GET("/user/withdraw/rule", h.Rule)
@@ -34,7 +34,7 @@ func (h *WithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 // Rule 提现须知
 //
 // @Summary       提现须知
-// @Description   当前渠道的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、已维护的收款账号
+// @Description   当前业务员的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、已维护的收款账号
 // @Description   额度取自推广分组配置，未配置按零值下发（最低额 0 表示不设下限、费率 0 表示不收手续费、免审核额度 0 表示该方式一律人工审核）
 // @Tags         withdraw
 // @Produce      json
@@ -59,7 +59,7 @@ func (h *WithdrawHandler) Rule(c *gin.Context) {
 // Users 平台币提现的目标用户检索
 //
 // @Summary       提现用户检索
-// @Description   平台币提现时检索到账用户，返回全量用户中状态正常的普通用户与主播（不限归属渠道），最多 20 条
+// @Description   平台币提现时检索到账用户，返回全量用户中状态正常的普通用户与主播（不限归属业务员），最多 20 条
 // @Description   键值同时模糊匹配用户 ID 与昵称（整型 ID 先转文本再比较）
 // @Tags         withdraw
 // @Accept       json
@@ -92,7 +92,7 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 // Apply 申请提现
 //
 // @Summary       申请提现
-// @Description   提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡与钱包必须已在后台维护收款账号，平台币须提交状态正常的普通用户或主播 ID（不限归属渠道）
+// @Description   提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡与钱包必须已在后台维护收款账号，平台币须提交状态正常的普通用户或主播 ID（不限归属业务员）
 // @Description   提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；申请金额不超过对应方式的免审核额度时直接置为已到账
 // @Description   实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请
 // @Tags         withdraw
@@ -123,10 +123,10 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(result))
 }
 
-// List 本渠道提现历史
+// List 本业务员提现历史
 //
 // @Summary       提现历史
-// @Description   本渠道的提现单列表，按 ID 倒序分页；渠道身份取自登录会话，不接受前端指定
+// @Description   本业务员的提现单列表，按 ID 倒序分页；业务员身份取自登录会话，不接受前端指定
 // @Description   状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）
 // @Tags         withdraw
 // @Accept       json
@@ -164,7 +164,7 @@ func clampPage(page int) int {
 	return page
 }
 
-// clampLimit 归一每页条数，缺省 10、上限 100，口径与渠道中心其他列表一致
+// clampLimit 归一每页条数，缺省 10、上限 100，口径与业务员中心其他列表一致
 func clampLimit(limit int) int {
 	if limit < 1 {
 		return 10

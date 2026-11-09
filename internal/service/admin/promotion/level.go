@@ -6,13 +6,13 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 )
 
-// PromotionLevelService 渠道等级服务
+// PromotionLevelService 业务员等级服务
 type PromotionLevelService struct {
 	service.IService[model.PromotionLevel]
 	repo *repoPromotion.PromotionLevelRepository
 }
 
-// NewPromotionLevelService 创建渠道等级服务实例
+// NewPromotionLevelService 创建业务员等级服务实例
 func NewPromotionLevelService(repo *repoPromotion.PromotionLevelRepository) *PromotionLevelService {
 	return &PromotionLevelService{
 		IService: service.NewService(repo),

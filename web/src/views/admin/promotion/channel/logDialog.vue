@@ -1,5 +1,5 @@
 <template>
-    <!-- 渠道变动记录抽屉：收益变动与积分变动共用，按当前操作类型切换列与请求接口 -->
+    <!-- 业务员变动记录抽屉：收益变动与积分变动共用，按当前操作类型切换列与请求接口 -->
     <el-drawer
         class="ag-operate-dialog channel-log-dialog"
         direction="rtl"
@@ -36,7 +36,7 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
 
-// 被查看的渠道行数据，由列表页在打开弹窗时写入表单扩展数据
+// 被查看的业务员行数据，由列表页在打开弹窗时写入表单扩展数据
 const row = computed(() => props.manager.form.extend!['log'] as TableRow | undefined)
 
 // 当前记录类型，列表页以操作标识区分两类按钮
@@ -81,7 +81,7 @@ const logColumns = (type: ChannelLogType): TableColumn[] => {
     ]
 }
 
-// 记录按渠道 ID 请求，渠道 ID 与记录类型均由弹窗打开时写入请求实例
+// 记录按业务员 ID 请求，业务员 ID 与记录类型均由弹窗打开时写入请求实例
 const logApi = new ChannelLogAPI()
 
 const logManager = useTableManager({
@@ -94,14 +94,14 @@ const logManager = useTableManager({
             sort: 'id',
             order: 'desc',
         },
-        // 不读取列表页 URL 上的查询条件，避免渠道页的搜索词串到记录弹窗
+        // 不读取列表页 URL 上的查询条件，避免业务员页的搜索词串到记录弹窗
         acceptQuery: false,
         // 记录为只读数据，禁用双击编辑
         dblClickNotEditColumn: ['all'],
     },
 })
 
-// 弹窗内容在首次打开时才挂载，故每次打开重新绑定表格 ref 并按当前渠道请求数据
+// 弹窗内容在首次打开时才挂载，故每次打开重新绑定表格 ref 并按当前业务员请求数据
 watch(
     () => props.manager.form.operate,
     async () => {

@@ -27,7 +27,7 @@ func NewStatsOperationService(repo *repoStats.StatsOperationRepository) *StatsOp
 	}
 }
 
-// StatsOperationDailyRow 运营统计按日合计行：跨渠道合计各项指标，每日一行
+// StatsOperationDailyRow 运营统计按日合计行：跨业务员合计各项指标，每日一行
 type StatsOperationDailyRow struct {
 	Date   *time.Time `json:"date"`   // 统计日期
 	Count  int64      `json:"count"`  // 新增人数合计
@@ -41,8 +41,8 @@ type StatsOperationDailyRow struct {
 // count 是 MySQL 保留字，引用时必须经 Dialector 按方言包裹
 var dailyMetricColumns = []string{"date", "count", "paid", "share", "active", "amount"}
 
-// DailyAggregate 不区分渠道，把命中查询条件（含数据权限）的明细行按日分组求和
-// 明细仍按「每渠道每日一行」入库，仅在查询时聚合：业务员 / 渠道 / 日期等条件
+// DailyAggregate 不区分业务员，把命中查询条件（含数据权限）的明细行按日分组求和
+// 明细仍按「每业务员每日一行」入库，仅在查询时聚合：业务部门 / 业务员 / 日期等条件
 // 与数据权限子查询均以 WHERE 下发在分组前，合计天然收窄为命中明细的按日汇总
 func (s *StatsOperationService) DailyAggregate(ctx context.Context, opts service.Options) ([]StatsOperationDailyRow, error) {
 	quote := s.quoteColFunc()

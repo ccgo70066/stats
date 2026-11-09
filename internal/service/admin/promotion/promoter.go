@@ -12,13 +12,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// PromotionPromoterService 业务员服务
+// PromotionPromoterService 业务部门服务
 type PromotionPromoterService struct {
 	service.IService[model.PromotionPromoter]
 	repo *repoPromotion.PromotionPromoterRepository
 }
 
-// NewPromotionPromoterService 创建业务员服务实例
+// NewPromotionPromoterService 创建业务部门服务实例
 func NewPromotionPromoterService(repo *repoPromotion.PromotionPromoterRepository) *PromotionPromoterService {
 	return &PromotionPromoterService{
 		IService: service.NewService(repo),
@@ -26,10 +26,10 @@ func NewPromotionPromoterService(repo *repoPromotion.PromotionPromoterRepository
 	}
 }
 
-// promoterAdminGroupID 新增业务员时自动创建的登录账号所属角色组 ID
+// promoterAdminGroupID 新增业务部门时自动创建的登录账号所属角色组 ID
 const promoterAdminGroupID = uint(4)
 
-// Create 覆写通用创建方法: 在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取业务员渠道码），并回填 admin_id
+// Create 覆写通用创建方法: 在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取业务部门业务员码），并回填 admin_id
 func (s *PromotionPromoterService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionPromoter], opts service.Options) error {
 	m := &tri.Model
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -52,7 +52,7 @@ func (s *PromotionPromoterService) Create(ctx context.Context, tri *bindx.Tri[mo
 	})
 }
 
-// Delete 覆写通用删除方法: 在同一事务内删除业务员记录并一并删除其关联的 admin 登录账号
+// Delete 覆写通用删除方法: 在同一事务内删除业务部门记录并一并删除其关联的 admin 登录账号
 func (s *PromotionPromoterService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
 		return errors.New("请选择要删除的记录")

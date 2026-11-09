@@ -26,8 +26,8 @@ const (
 	configKeyPrefixURL    = "prefix_url"
 )
 
-// ChannelService 渠道中心服务：资料、收益 / 积分变动记录、名下用户充值记录
-// 全部查询以渠道 ID / 渠道编码恒定限定，身份取自认证中间件注入的会话，不接受前端指定
+// ChannelService 业务员中心服务：资料、收益 / 积分变动记录、名下用户充值记录
+// 全部查询以业务员 ID / 业务员编码恒定限定，身份取自认证中间件注入的会话，不接受前端指定
 type ChannelService struct {
 	channelRepo  *repoPromotion.PromotionChannelRepository
 	balanceRepo  *repoPromotion.PromotionBalancelogRepository
@@ -36,7 +36,7 @@ type ChannelService struct {
 	configRepo   *repoCommon.ConfigRepository
 }
 
-// NewChannelService 创建渠道中心服务实例
+// NewChannelService 创建业务员中心服务实例
 func NewChannelService(
 	channelRepo *repoPromotion.PromotionChannelRepository,
 	balanceRepo *repoPromotion.PromotionBalancelogRepository,
@@ -53,7 +53,7 @@ func NewChannelService(
 	}
 }
 
-// Profile 渠道资料：重新按主键取最新行（避免会话快照滞后），并补全公司 / 业务员名称与推广链接
+// Profile 业务员资料：重新按主键取最新行（避免会话快照滞后），并补全公司 / 业务部门名称与推广链接
 func (s *ChannelService) Profile(ctx context.Context, channelID uint) (*dto.ChannelProfile, error) {
 	channel, err := s.channelRepo.Get(ctx, repository.Options{
 		PrimaryKeyValue: strconv.FormatUint(uint64(channelID), 10),
@@ -88,14 +88,14 @@ func (s *ChannelService) Profile(ctx context.Context, channelID uint) (*dto.Chan
 		profile.PromoterName = channel.PromotionPromoter.Name
 	}
 
-	// 推广链接：与后台列表口径一致，按 prefix_url 配置 + 渠道编码拼接，配置缺失时为空
+	// 推广链接：与后台列表口径一致，按 prefix_url 配置 + 业务员编码拼接，配置缺失时为空
 	if prefix, err := s.linkPrefix(ctx); err == nil && prefix != "" && profile.Code != "" {
 		profile.LinkURL = prefix + profile.Code
 	}
 	return profile, nil
 }
 
-// BalanceLogs 本渠道收益变动记录，按 ID 倒序分页
+// BalanceLogs 本业务员收益变动记录，按 ID 倒序分页
 func (s *ChannelService) BalanceLogs(ctx context.Context, channelID uint, page, limit int) ([]model.PromotionBalancelog, int64, error) {
 	page, limit = normalizePage(page, limit)
 	scopes := []func(*gorm.Statement){whereScope("channel_id = ?", channelID)}
@@ -115,7 +115,7 @@ func (s *ChannelService) BalanceLogs(ctx context.Context, channelID uint, page, 
 	return list, total, nil
 }
 
-// ScoreLogs 本渠道积分变动记录，按 ID 倒序分页
+// ScoreLogs 本业务员积分变动记录，按 ID 倒序分页
 func (s *ChannelService) ScoreLogs(ctx context.Context, channelID uint, page, limit int) ([]model.PromotionScoreLog, int64, error) {
 	page, limit = normalizePage(page, limit)
 	scopes := []func(*gorm.Statement){whereScope("channel_id = ?", channelID)}
@@ -134,8 +134,8 @@ func (s *ChannelService) ScoreLogs(ctx context.Context, channelID uint, page, li
 	return list, total, nil
 }
 
-// Recharges 本渠道名下普通用户与主播的充值记录（仅支付成功），口径与后台充值列表一致
-// 数据在外部业务库，按本渠道编码限定下单用户归属
+// Recharges 本业务员名下普通用户与主播的充值记录（仅支付成功），口径与后台充值列表一致
+// 数据在外部业务库，按本业务员编码限定下单用户归属
 func (s *ChannelService) Recharges(ctx context.Context, code string, page, limit int) ([]dto.UserRechargeRow, int64, error) {
 	page, limit = normalizePage(page, limit)
 	if strings.TrimSpace(code) == "" {
@@ -157,7 +157,7 @@ func (s *ChannelService) Recharges(ctx context.Context, code string, page, limit
 	return rows, total, nil
 }
 
-// linkPrefix 读取渠道推广链接前缀（推广分组的 prefix_url 配置），未配置时返回空串
+// linkPrefix 读取业务员推广链接前缀（推广分组的 prefix_url 配置），未配置时返回空串
 func (s *ChannelService) linkPrefix(ctx context.Context) (string, error) {
 	cfg, err := s.configRepo.GetConfigsByGroup(ctx, promotionConfigGroup)
 	if err != nil {

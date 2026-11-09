@@ -4,31 +4,31 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 )
 
-// ChannelSession 渠道端会话信息，由渠道认证中间件注入到请求上下文
-// 渠道信息沿用 *model.PromotionChannel 并非 DTO，与 AdminSession 口径一致
+// ChannelSession 业务员端会话信息，由业务员认证中间件注入到请求上下文
+// 业务员信息沿用 *model.PromotionChannel 并非 DTO，与 AdminSession 口径一致
 type ChannelSession struct {
 	*model.PromotionChannel
 	Token string `json:"token"`
 }
 
-// ChannelSendCodeRequest 渠道端登录验证码发送请求
+// ChannelSendCodeRequest 业务员端登录验证码发送请求
 type ChannelSendCodeRequest struct {
 	Username string `json:"username" binding:"required,email" example:"test@example.com"` // 登录邮箱（promotion_channel.username）
 }
 
-// ChannelLoginRequest 渠道端登录请求，Code 为邮箱收到的 6 位数字验证码
+// ChannelLoginRequest 业务员端登录请求，Code 为邮箱收到的 6 位数字验证码
 type ChannelLoginRequest struct {
 	Username string `json:"username" binding:"required,email" example:"test@example.com"`
 	Code     string `json:"code" binding:"required,len=6,number" example:"123123"`
 }
 
-// ChannelLoginResponse 渠道端登录响应，前端持 Token 以后请求走 Authorization: Bearer
+// ChannelLoginResponse 业务员端登录响应，前端持 Token 以后请求走 Authorization: Bearer
 type ChannelLoginResponse struct {
 	Token     string `json:"token"`
 	ExpiredAt string `json:"expired_at"`
 }
 
-// ChannelProfile 渠道资料（渠道中心首页），指针字段已归一为零值，便于前端直接消费
+// ChannelProfile 业务员资料（业务员中心首页），指针字段已归一为零值，便于前端直接消费
 type ChannelProfile struct {
 	ID            uint    `json:"id"`
 	Name          string  `json:"name"`
@@ -47,13 +47,13 @@ type ChannelProfile struct {
 	CreatedAt     string  `json:"created_at"`
 }
 
-// ApiPageRequest 渠道端通用分页请求，排序与条件检索不对外放开
+// ApiPageRequest 业务员端通用分页请求，排序与条件检索不对外放开
 type ApiPageRequest struct {
 	Page  int `json:"page" example:"1"`
 	Limit int `json:"limit" example:"10"`
 }
 
-// WithdrawRule 渠道端提现须知：可提现余额与各项限额、免审核额度、已维护的收款账号
+// WithdrawRule 业务员端提现须知：可提现余额与各项限额、免审核额度、已维护的收款账号
 // 额度均取自推广配置，未配置时按零值下发（min_amount=0 表示不设下限，fee_rate=0 表示不收手续费，
 // 免审核额度=0 表示该方式不免审核）
 type WithdrawRule struct {
@@ -63,12 +63,12 @@ type WithdrawRule struct {
 	AuditFreeAmount float64                         `json:"audit_free_amount"` // 银行卡 / 钱包免审核额度
 	AuditFreeCoin   float64                         `json:"audit_free_coin"`   // 平台币免审核额度
 	Payments        []model.PromotionChannelPayment `json:"payments"`          // 已维护的收款账号
-	CoinUserID      int64                           `json:"coin_user_id"`      // 渠道绑定的平台用户 ID，0 表示未绑定
+	CoinUserID      int64                           `json:"coin_user_id"`      // 业务员绑定的平台用户 ID，0 表示未绑定
 }
 
-// WithdrawApplyRequest 渠道端提现申请请求
+// WithdrawApplyRequest 业务员端提现申请请求
 // type: bank=银行卡、wallet=钱包、coin=平台币；bank / wallet 使用后台已维护的收款账号，
-// coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属渠道）
+// coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属业务员）
 type WithdrawApplyRequest struct {
 	Type   string  `json:"type" binding:"required,oneof=bank wallet coin" example:"bank"`
 	Amount float64 `json:"amount" binding:"required,gt=0" example:"100"`

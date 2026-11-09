@@ -63,8 +63,8 @@ type RechargeQuery struct {
 	Groups []FilterGroup
 	// Statuses 订单状态白名单（本模块固定为支付成功），非 nil 时追加 status IN 过滤
 	Statuses []int
-	// ChannelCodes 渠道编码白名单，非 nil 时追加用户渠道的 IN 过滤
-	// nil 表示不限制（超管），空切片表示无任何可见渠道
+	// ChannelCodes 业务员编码白名单，非 nil 时追加用户业务员的 IN 过滤
+	// nil 表示不限制（超管），空切片表示无任何可见业务员
 	ChannelCodes []string
 	// Types 下单用户的类型白名单（如仅普通用户），非 nil 时追加用户类型的 IN 过滤
 	Types     []int

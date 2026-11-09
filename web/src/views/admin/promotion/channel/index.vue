@@ -113,14 +113,14 @@ const openSetScore = (row: TableRow) => {
     tableManager.form.operate = 'set_score'
 }
 
-// 打开变动记录弹窗：记录只读，无需克隆行数据，仅需渠道标识与名称
+// 打开变动记录弹窗：记录只读，无需克隆行数据，仅需业务员标识与名称
 const openLog = (row: TableRow, operate: ChannelLogType) => {
     if (!row) return
     tableManager.form.extend!['log'] = { id: row.id, name: row.name }
     tableManager.form.operate = operate
 }
 
-// 打开收款账号弹窗：仅需渠道标识与名称，具体收款账号由弹窗内部按渠道拉取
+// 打开收款账号弹窗：仅需业务员标识与名称，具体收款账号由弹窗内部按业务员拉取
 const openPayment = (row: TableRow) => {
     if (!row) return
     tableManager.form.extend!['payment'] = { id: row.id, name: row.name }
@@ -133,15 +133,15 @@ const tableManager = useTableManager({
         column: [
             { type: 'selection', align: 'center', operator: false },
             { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
-            // 公司 → 业务员 → 渠道 筛选专用隐藏列，严格级联：未选上级时下级禁用，上级变化自动清空下级
-            // 渠道下拉绑定主键 id（eq），即一个精确查询，因此上方可见的 ID 列不再参与搜索
+            // 公司 → 业务部门 → 业务员 筛选专用隐藏列，严格级联：未选上级时下级禁用，上级变化自动清空下级
+            // 业务员下拉绑定主键 id（eq），即一个精确查询，因此上方可见的 ID 列不再参与搜索
             {
                 show: false,
                 columnDisplayControl: false,
                 label: t('promotion.channel.companyId'),
                 prop: 'company_id',
                 operator: 'eq',
-                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.companyHidden.value
                 },
@@ -150,7 +150,7 @@ const tableManager = useTableManager({
                     remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务员的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
+                    // 绑定公司/业务部门的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
                     get disabled() {
                         return cascade.companyDisabled.value
                     },
@@ -162,7 +162,7 @@ const tableManager = useTableManager({
                 label: t('promotion.channel.promoterId'),
                 prop: 'promoter_id',
                 operator: 'eq',
-                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                // 绑定业务部门的账号隐藏业务部门筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.promoterHidden.value
                 },
@@ -187,6 +187,10 @@ const tableManager = useTableManager({
                 prop: 'id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
@@ -233,7 +237,7 @@ const tableManager = useTableManager({
                 // 仅作为搜索条件（公共搜索 / 快速搜索）参与查询，不在表格中展示该列
                 show: false,
             },
-            // 推广链接由后端按 prefix_url 配置与渠道编码拼接下发，仅展示不可搜索、不参与表单提交
+            // 推广链接由后端按 prefix_url 配置与业务员编码拼接下发，仅展示不可搜索、不参与表单提交
             {
                 label: t('promotion.channel.linkUrl'),
                 prop: 'link_url',
@@ -287,8 +291,8 @@ onMounted(() => {
     })
 })
 
-// 公司 → 业务员 → 渠道 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
-// 本页渠道的筛选字段即自身主键 id，故将 channel 指向 id
+// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 本页业务员的筛选字段即自身主键 id，故将 channel 指向 id
 const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'promoter_id', channel: 'id' })
 </script>
 

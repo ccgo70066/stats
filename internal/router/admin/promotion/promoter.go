@@ -15,7 +15,7 @@ func init() {
 
 		repo := repoPromotion.NewPromotionPromoterRepository()
 		svc := svcPromotion.NewPromotionPromoterService(repo)
-		// 渠道服务提供与渠道列表一致的业务员数据权限口径
+		// 业务员服务提供与业务员列表一致的业务部门数据权限口径
 		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
 		h := handlerPromotion.NewPromotionPromoterHandler(svc, channelSvc)
 

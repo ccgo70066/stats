@@ -7,7 +7,7 @@ import (
 	"github.com/sqids/sqids-go"
 )
 
-// 渠道编码 sqids 方案：编码渠道主键 id，天然唯一、无需查重重试。
+// 业务员编码 sqids 方案：编码业务员主键 id，天然唯一、无需查重重试。
 // channelCodeAlphabet 字母表：库默认字母表含大写字母，这里显式限定为小写字母 + 数字，
 // 避免链接/口述场景大小写混排易错；
 // channelCodeMinLength 编码最小长度：sqids 的 MinLength 是下限（不足时自动补齐），不是截断上限。
@@ -31,18 +31,18 @@ func channelSqids() *sqids.Sqids {
 		})
 		if err != nil {
 			// 字母表合法，此处不可能失败；失败属编码方案配置错误，直接崩溃暴露问题
-			panic(fmt.Sprintf("初始化渠道编码 sqids 失败: %v", err))
+			panic(fmt.Sprintf("初始化业务员编码 sqids 失败: %v", err))
 		}
 		channelSqidsIns = encoder
 	})
 	return channelSqidsIns
 }
 
-// encodeChannelCode 按 sqids 方案将渠道主键 id 编码为最小 4 位的渠道编码
+// encodeChannelCode 按 sqids 方案将业务员主键 id 编码为最小 4 位的业务员编码
 func encodeChannelCode(id uint) (string, error) {
 	code, err := channelSqids().Encode([]uint64{uint64(id)})
 	if err != nil {
-		return "", fmt.Errorf("渠道编码生成失败: %w", err)
+		return "", fmt.Errorf("业务员编码生成失败: %w", err)
 	}
 	return code, nil
 }

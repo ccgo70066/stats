@@ -2,7 +2,7 @@ package router
 
 import (
 	// 空白导入触发子目录 init() 自动注册路由
-	_ "github.com/ai-go-hub/ai-go-admin/docs" // swag init 生成的渠道端 Swagger 规格（注册 swagger 模板）
+	_ "github.com/ai-go-hub/ai-go-admin/docs" // swag init 生成的业务员端 Swagger 规格（注册 swagger 模板）
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin"
 	_ "github.com/ai-go-hub/ai-go-admin/internal/router/admin/auth"

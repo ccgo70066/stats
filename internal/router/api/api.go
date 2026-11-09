@@ -23,7 +23,7 @@ func init() {
 		authHandler := handlerAPI.NewAuthHandler(svcAPI.NewAuthService(channelRepo, captchaRepo))
 		authHandler.RegisterRoutes(group)
 
-		// 渠道中心：资料 / 收益变动 / 积分变动 / 名下用户充值记录
+		// 业务员中心：资料 / 收益变动 / 积分变动 / 名下用户充值记录
 		channelHandler := handlerAPI.NewChannelHandler(svcAPI.NewChannelService(
 			channelRepo,
 			repoPromotion.NewPromotionBalancelogRepository(),
@@ -33,7 +33,7 @@ func init() {
 		))
 		channelHandler.RegisterRoutes(group)
 
-		// 渠道提现：须知 / 目标用户检索 / 申请 / 历史
+		// 业务员提现：须知 / 目标用户检索 / 申请 / 历史
 		// 服务与后台提现管理同源，两端共用同一套资金口径与状态机
 		handlerAPI.NewWithdrawHandler(svcPromotion.NewPromotionWithdrawService(
 			repoPromotion.NewPromotionWithdrawRepository(),

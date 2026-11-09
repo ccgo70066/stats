@@ -42,7 +42,16 @@ const (
 
 // coinLogCommentPrefix 平台币到账写业务库资金明细的备注前缀，内含提现单号；
 // 重发到账时据此判重，保证同一单不会二次加币
-const coinLogCommentPrefix = "渠道提现到账："
+const coinLogCommentPrefix = "业务员提现到账："
+
+// coinLogCommentPrefixLegacy 术语改名前写入业务库的备注前缀（旧称「渠道」）。
+// 它是已落库的幂等键而非纯展示文案，历史单的判重与驳回前核对必须一并匹配，否则会重复加币
+const coinLogCommentPrefixLegacy = "渠道提现到账："
+
+// coinLogComments 组装同一提现单在业务库资金明细中可能出现的备注值（现称 + 旧称）
+func coinLogComments(withdrawNo string) []string {
+	return []string{coinLogCommentPrefix + withdrawNo, coinLogCommentPrefixLegacy + withdrawNo}
+}
 
 // withdrawNoPrefix 提现单号前缀，单号格式：TX + yyyyMMddHHmmss + 6 位数字
 const withdrawNoPrefix = "TX"
@@ -59,7 +68,7 @@ const withdrawProcessingStaleAfter = 3 * time.Minute
 const withdrawSettleTimeout = 30 * time.Second
 
 // withdrawCoinFailedRemark 回写到账异常时展示的原因，
-// 审核备注会随提现历史返回给渠道端，底层 SQL / 连接错误只能进服务端日志
+// 审核备注会随提现历史返回给业务员端，底层 SQL / 连接错误只能进服务端日志
 const withdrawCoinFailedRemark = "平台币发放异常，已转后台处理"
 
 // coinUserTypes 平台币提现允许的目标用户类型：普通用户与主播（剔除 robot）
@@ -68,10 +77,10 @@ var coinUserTypes = []int{biz.UserTypeUser, biz.UserTypeAnchor}
 // withdrawAuditableStatuses 仍可执行审核动作的状态，用于驳回前的状态校验与条件更新
 var withdrawAuditableStatuses = []int8{model.WithdrawStatusPending, model.WithdrawStatusFailed, model.WithdrawStatusProcessing}
 
-// PromotionWithdrawService 渠道提现服务：渠道端申请 / 历史，后台列表与状态审核
+// PromotionWithdrawService 业务员提现服务：业务员端申请 / 历史，后台列表与状态审核
 //
 // 资金口径：
-//   - 申请即冻结：提交时同事务扣减渠道余额并写一条负数收益变动日志，驳回时原额退回；
+//   - 申请即冻结：提交时同事务扣减业务员余额并写一条负数收益变动日志，驳回时原额退回；
 //   - 免审核：申请金额不超过对应方式的免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；
 //   - 平台币到账需写业务库，跨库无法与主库同事务，故先把单据占位为「处理中」再执行加币（按单号幂等），
 //     成功后置为已到账，失败落「到账异常」，后台可重发到账或驳回退回
@@ -86,11 +95,11 @@ type PromotionWithdrawService struct {
 	// 业务库仓储：平台币提现的目标用户校验与加币、写资金明细
 	userRepo    *repoUser.UserRepository
 	userLogRepo *repoUser.UserBusinessLogRepository
-	// 渠道服务提供数据权限口径：提现单归属沿渠道的业务员判定
+	// 业务员服务提供数据权限口径：提现单归属沿业务员的业务部门判定
 	channelSvc *PromotionChannelService
 }
 
-// NewPromotionWithdrawService 创建渠道提现服务实例
+// NewPromotionWithdrawService 创建业务员提现服务实例
 func NewPromotionWithdrawService(
 	repo *repoPromotion.PromotionWithdrawRepository,
 	channelRepo *repoPromotion.PromotionChannelRepository,
@@ -115,7 +124,7 @@ type withdrawRule struct {
 	AuditFreeCoin float64 // 平台币免审核额度
 }
 
-// Rule 渠道端提现须知：规则 + 当前可提现余额 + 已维护的收款账号 + 绑定的平台用户
+// Rule 业务员端提现须知：规则 + 当前可提现余额 + 已维护的收款账号 + 绑定的平台用户
 func (s *PromotionWithdrawService) Rule(ctx context.Context, channelID uint) (*dto.WithdrawRule, error) {
 	channel, err := s.channelRepo.Get(ctx, repository.Options{
 		PrimaryKeyValue: strconv.FormatUint(uint64(channelID), 10),
@@ -148,7 +157,7 @@ func (s *PromotionWithdrawService) Rule(ctx context.Context, channelID uint) (*d
 	}, nil
 }
 
-// Apply 渠道端提交提现申请：校验方式与额度、取收款信息快照，
+// Apply 业务员端提交提现申请：校验方式与额度、取收款信息快照，
 // 在同一事务内冻结扣减余额并落单，命中免审核额度时直接置为已到账（平台币随后执行加币）
 func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, req dto.WithdrawApplyRequest) (*dto.WithdrawApplyResponse, error) {
 	typ := strings.TrimSpace(req.Type)
@@ -237,7 +246,7 @@ func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, re
 	if auditFree && typ == model.WithdrawTypeCoin {
 		if cerr := s.creditCoin(ctx, &row, 0); cerr != nil {
 			// 单据与冻结金额已落库，本笔提现已被受理：失败只影响到账状态，照常返回受理成功并带上异常状态，
-			// 避免渠道端把「已受理」误读成「申请失败」而重新提交，导致同一笔资金被重复冻结
+			// 避免业务员端把「已受理」误读成「申请失败」而重新提交，导致同一笔资金被重复冻结
 			log.Printf("提现单 %s 免审核发放平台币失败: %v", row.WithdrawNo, cerr)
 			if markErr := s.markFailed(ctx, row.ID, withdrawCoinFailedRemark); markErr != nil {
 				log.Printf("提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
@@ -266,7 +275,7 @@ func (s *PromotionWithdrawService) Apply(ctx context.Context, channelID uint, re
 	}, nil
 }
 
-// ListByChannel 渠道端提现历史，渠道 ID 由登录会话恒定限定，按主键倒序分页
+// ListByChannel 业务员端提现历史，业务员 ID 由登录会话恒定限定，按主键倒序分页
 func (s *PromotionWithdrawService) ListByChannel(ctx context.Context, channelID uint, page, limit int) ([]model.PromotionWithdraw, int64, error) {
 	opts := service.Options{
 		Wheres: []service.WhereGroup{{
@@ -289,7 +298,7 @@ func (s *PromotionWithdrawService) ListByChannel(ctx context.Context, channelID 
 	return list, total, nil
 }
 
-// SearchCoinUsers 平台币提现的目标用户检索：返回状态正常的普通用户与主播（不限归属渠道），
+// SearchCoinUsers 平台币提现的目标用户检索：返回状态正常的普通用户与主播（不限归属业务员），
 // 键值同时按用户 ID 与昵称模糊匹配，最多 coinSearchLimit 条
 func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, keyword string) ([]dto.WithdrawUserOption, error) {
 	keyword = strings.TrimSpace(keyword)
@@ -328,10 +337,10 @@ func (s *PromotionWithdrawService) SearchCoinUsers(ctx context.Context, keyword 
 	return options, nil
 }
 
-// AssertWithdrawsVisible 校验提现单是否全部在当前管理员可见的渠道范围内（按单内业务员快照判定），
-// 供后台审核等写操作前拦截；与渠道列表口径一致
+// AssertWithdrawsVisible 校验提现单是否全部在当前管理员可见的业务员范围内（按单内业务员快照判定），
+// 供后台审核等写操作前拦截；与业务员列表口径一致
 func (s *PromotionWithdrawService) AssertWithdrawsVisible(ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.channelSvc.visiblePromoterIDs(ctx, adminID)
+	ids, unrestricted, err := s.channelSvc.visibleChannelIDs(ctx, adminID)
 	if err != nil {
 		return err
 	}
@@ -349,7 +358,7 @@ func (s *PromotionWithdrawService) AssertWithdrawsVisible(ctx context.Context, a
 
 	count, err := gorm.G[model.PromotionWithdraw](s.repo.DB()).
 		Where("id IN ?", pks).
-		Where("promoter_id IN ?", ids).
+		Where("channel_id IN ?", ids).
 		Count(ctx, "id")
 	if err != nil {
 		return err
@@ -433,7 +442,7 @@ func (s *PromotionWithdrawService) settle(ctx context.Context, pk, remark string
 	settleCtx, cancel := context.WithTimeout(ctx, withdrawSettleTimeout)
 	defer cancel()
 
-	// 平台币先写业务库加币（按单号幂等），失败即回落「到账异常」，不动渠道余额（申请时已冻结）；
+	// 平台币先写业务库加币（按单号幂等），失败即回落「到账异常」，不动业务员余额（申请时已冻结）；
 	// 银行卡 / 钱包无跨库动作，占位后直接推进状态
 	if row.Type == model.WithdrawTypeCoin {
 		if cerr := s.creditCoin(settleCtx, &row, adminID); cerr != nil {
@@ -470,7 +479,7 @@ func withdrawProcessingStale(updatedAt *time.Time) bool {
 	return time.Since(*updatedAt) > withdrawProcessingStaleAfter
 }
 
-// reject 驳回提现单：状态置为已驳回，并在同一事务内把冻结金额退回渠道余额、写一条正向收益变动日志
+// reject 驳回提现单：状态置为已驳回，并在同一事务内把冻结金额退回业务员余额、写一条正向收益变动日志
 // 允许从「待审核 / 到账异常 / 已超时的处理中」驳回；平台币一律先校验业务库是否已实际加币，
 // 已加币则拒绝驳回（避免既拿到平台币又退回余额），应改用重发到账收敛状态
 func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string, adminID uint) error {
@@ -517,14 +526,14 @@ func (s *PromotionWithdrawService) reject(ctx context.Context, pk, remark string
 	})
 }
 
-// refundWithdraw 驳回退回：渠道余额加回冻结金额并写一条正向收益变动日志
-// 与驳回状态更新同处一个事务，行锁渠道以保证日志中的「变更前/变更后」与真实余额一致
+// refundWithdraw 驳回退回：业务员余额加回冻结金额并写一条正向收益变动日志
+// 与驳回状态更新同处一个事务，行锁业务员以保证日志中的「变更前/变更后」与真实余额一致
 func refundWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionWithdraw, remark string, adminID uint) error {
 	var channel model.PromotionChannel
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		First(&channel, "id = ?", row.ChannelID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("所属渠道不存在，无法退回提现金额")
+			return errors.New("所属业务员不存在，无法退回提现金额")
 		}
 		return err
 	}
@@ -536,7 +545,7 @@ func refundWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionWithdr
 		clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", row.Amount)},
 	}
 	if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("退回渠道 %d 提现金额: %w", channel.ID, err)
+		return fmt.Errorf("退回业务员 %d 提现金额: %w", channel.ID, err)
 	}
 
 	operator := int64(adminID)
@@ -558,7 +567,7 @@ func refundWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionWithdr
 	return nil
 }
 
-// freeze 冻结扣减：行锁渠道校验状态与余额，扣减 balance、补齐单据归属快照并落单，
+// freeze 冻结扣减：行锁业务员校验状态与余额，扣减 balance、补齐单据归属快照并落单，
 // 同时写一条负数收益变动日志，全部在同一事务内完成；返回扣减后的余额
 func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.PromotionWithdraw, auditFree bool) (float64, error) {
 	var balanceAfter float64
@@ -567,12 +576,12 @@ func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.Promot
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&channel, "id = ?", row.ChannelID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("渠道不存在")
+				return errors.New("业务员不存在")
 			}
 			return err
 		}
 		if !channel.Status {
-			return errors.New("渠道已禁用，无法申请提现")
+			return errors.New("业务员已禁用，无法申请提现")
 		}
 		if channel.Balance < row.Amount {
 			return fmt.Errorf("可提现余额不足，当前余额 %.2f", channel.Balance)
@@ -583,11 +592,11 @@ func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.Promot
 			Where("id = ?", channel.ID).
 			Set(clause.Assignment{Column: clause.Column{Name: "balance"}, Value: balanceAfter}).
 			Update(ctx); err != nil {
-			return fmt.Errorf("扣减渠道 %d 提现余额: %w", channel.ID, err)
+			return fmt.Errorf("扣减业务员 %d 提现余额: %w", channel.ID, err)
 		}
 
-		// 归属与渠道名称取扣减时的快照，渠道后续改绑业务员不影响历史单据的数据权限归属；
-		// 名称同样落快照，使后台展示口径与按 ID 过滤的口径不会因渠道改绑 / 改名而分叉
+		// 归属与业务员名称取扣减时的快照，业务员后续改绑业务部门不影响历史单据的数据权限归属；
+		// 名称同样落快照，使后台展示口径与按 ID 过滤的口径不会因业务员改绑 / 改名而分叉
 		row.ChannelName = channel.Name
 		row.CompanyID = channel.CompanyID
 		row.PromoterID = channel.PromoterID
@@ -697,7 +706,7 @@ func (s *PromotionWithdrawService) creditCoin(ctx context.Context, row *model.Pr
 		var credited int64
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Model(&biz.UserBusinessLog{}).
-			Where("user_id = ? AND comment = ?", uint(row.UserID), comment).
+			Where("user_id = ? AND comment IN ?", uint(row.UserID), coinLogComments(row.WithdrawNo)).
 			Count(&credited).Error; err != nil {
 			return fmt.Errorf("校验平台币到账明细: %w", err)
 		}
@@ -749,7 +758,7 @@ func (s *PromotionWithdrawService) coinCredited(ctx context.Context, row *model.
 		return false, err
 	}
 	count, err := gorm.G[biz.UserBusinessLog](db.WithContext(ctx)).
-		Where("user_id = ? AND comment = ?", uint(row.UserID), coinLogCommentPrefix+row.WithdrawNo).
+		Where("user_id = ? AND comment IN ?", uint(row.UserID), coinLogComments(row.WithdrawNo)).
 		Count(ctx, "id")
 	if err != nil {
 		return false, fmt.Errorf("校验平台币到账明细: %w", err)
@@ -784,29 +793,29 @@ func (s *PromotionWithdrawService) loadRule(ctx context.Context) (*withdrawRule,
 	}, nil
 }
 
-// channelPayment 取渠道指定方式的收款账号，未维护或信息不完整时返回可读错误
+// channelPayment 取业务员指定方式的收款账号，未维护或信息不完整时返回可读错误
 func (s *PromotionWithdrawService) channelPayment(ctx context.Context, channelID uint, typ string) (*model.PromotionChannelPayment, error) {
 	payment, err := gorm.G[model.PromotionChannelPayment](s.paymentRepo.DB()).
 		Where("channel_id = ? AND type = ?", channelID, typ).
 		First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("尚未维护%s收款账号，请联系业务员添加后再申请提现", paymentTypeName(typ))
+			return nil, fmt.Errorf("尚未维护%s收款账号，请联系业务部门添加后再申请提现", paymentTypeName(typ))
 		}
 		return nil, err
 	}
 
 	if typ == model.PaymentTypeBank {
 		if strings.TrimSpace(payment.PayeeName) == "" || strings.TrimSpace(payment.Account) == "" || strings.TrimSpace(payment.BankName) == "" {
-			return nil, errors.New("银行卡收款账号信息不完整，请联系业务员补全后再申请提现")
+			return nil, errors.New("银行卡收款账号信息不完整，请联系业务部门补全后再申请提现")
 		}
 	} else if strings.TrimSpace(payment.Currency) == "" || strings.TrimSpace(payment.Address) == "" {
-		return nil, errors.New("钱包收款账号信息不完整，请联系业务员补全后再申请提现")
+		return nil, errors.New("钱包收款账号信息不完整，请联系业务部门补全后再申请提现")
 	}
 	return &payment, nil
 }
 
-// coinTargetUser 校验平台币提现的目标用户：状态正常的普通用户或主播，不限归属渠道
+// coinTargetUser 校验平台币提现的目标用户：状态正常的普通用户或主播，不限归属业务员
 func (s *PromotionWithdrawService) coinTargetUser(ctx context.Context, userID int64) (*biz.User, error) {
 	if userID <= 0 {
 		return nil, errors.New("请选择平台币到账用户")
@@ -903,7 +912,7 @@ func clampRunes(s string, max int) string {
 	return string(r[:max])
 }
 
-// promotionOwnerNames 取渠道所属公司与业务员的名称快照，与提现单同事务读取；
+// promotionOwnerNames 取业务员所属公司与业务部门的名称快照，与提现单同事务读取；
 // 记录缺失不阻断申请，名称置空即可（后台仍可按归属 ID 过滤）
 func promotionOwnerNames(ctx context.Context, tx *gorm.DB, companyID, promoterID int64) (string, string) {
 	companyName := ""

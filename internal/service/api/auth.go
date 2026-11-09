@@ -28,22 +28,22 @@ const (
 	emailCodeType             = "channel_email_code" // captchas 表中的验证码类型标识
 	emailCodeTTL              = 10 * time.Minute     // 验证码有效期
 	emailCodeInterval         = 60 * time.Second     // 同一账号重发冷却
-	defaultChannelExpireHours = 72                   // 渠道 token 默认有效期（小时），配置缺失时兜底
+	defaultChannelExpireHours = 72                   // 业务员 token 默认有效期（小时），配置缺失时兜底
 )
 
-// AuthService 渠道端认证服务（发码 / 登录 / 注销）
+// AuthService 业务员端认证服务（发码 / 登录 / 注销）
 type AuthService struct {
 	channelRepo *repoPromotion.PromotionChannelRepository
 	captchaRepo *repoCommon.CaptchaRepository
 }
 
-// NewAuthService 创建渠道端认证服务实例
+// NewAuthService 创建业务员端认证服务实例
 func NewAuthService(channelRepo *repoPromotion.PromotionChannelRepository, captchaRepo *repoCommon.CaptchaRepository) *AuthService {
 	return &AuthService{channelRepo: channelRepo, captchaRepo: captchaRepo}
 }
 
-// SendEmailCode 向渠道登录邮箱发送 6 位数字登录验证码
-// 账号不存在同样直接报错（渠道端账号有限，明确提示利于找回；如需防枚举可改为统一成功话术）
+// SendEmailCode 向业务员登录邮箱发送 6 位数字登录验证码
+// 账号不存在同样直接报错（业务员端账号有限，明确提示利于找回；如需防枚举可改为统一成功话术）
 func (s *AuthService) SendEmailCode(ctx context.Context, email string) error {
 	email = strings.TrimSpace(email)
 
@@ -96,7 +96,7 @@ func (s *AuthService) SendEmailCode(ctx context.Context, email string) error {
 	return nil
 }
 
-// Login 校验邮箱验证码，通过后签发渠道登录令牌（验证码一次性消费）；配置了万能码时跳过校验
+// Login 校验邮箱验证码，通过后签发业务员登录令牌（验证码一次性消费）；配置了万能码时跳过校验
 func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.ChannelLoginResponse, error) {
 	email = strings.TrimSpace(email)
 
@@ -138,7 +138,7 @@ func (s *AuthService) Login(ctx context.Context, email, code string) (*dto.Chann
 	}, nil
 }
 
-// Logout 注销当前渠道令牌
+// Logout 注销当前业务员令牌
 func (s *AuthService) Logout(ctx context.Context, tokenStr string) error {
 	return token.Manager().Delete(ctx, tokenStr)
 }
@@ -164,7 +164,7 @@ func (s *AuthService) consumeEmailCode(ctx context.Context, key, code string) er
 	return nil
 }
 
-// findByEmail 按登录邮箱查询渠道；username（登录邮箱）列已废弃删除，条件置为恒假，
+// findByEmail 按登录邮箱查询业务员；username（登录邮箱）列已废弃删除，条件置为恒假，
 // 邮箱验证码登录随之停用，统一按「账号不存在」返回（其余接口与存量令牌校验不受影响）
 func (s *AuthService) findByEmail(ctx context.Context, email string) (*model.PromotionChannel, error) {
 	channel, err := s.channelRepo.Get(ctx, repository.Options{

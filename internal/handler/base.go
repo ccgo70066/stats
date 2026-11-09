@@ -32,7 +32,7 @@ func RegisterListRoute(h IHandler, group *gin.RouterGroup) {
 
 // RegisterDropdownRoute 注册下拉选择器数据源路由（POST /options，复用列表实现）
 // 只校验登录、不校验权限节点：下拉选项属于「取候选值」而非「看业务数据」，
-// 权限受限的账号（如推广公司 / 业务员）通常没有对应模块的 list / read 节点，若走 /list 会在挂载时直接 403。
+// 权限受限的账号（如推广公司 / 业务部门）通常没有对应模块的 list / read 节点，若走 /list 会在挂载时直接 403。
 // 返回内容仍受控制器数据权限（WithDataLimit）约束，不会因此越权暴露他人数据
 func RegisterDropdownRoute(h IHandler, group *gin.RouterGroup) {
 	group.POST("/options", middleware.AdminAuth(), h.List)
@@ -62,7 +62,7 @@ type Adapter struct {
 	// Summary 全量汇总数据，与列表共用同一套查询条件（含数据权限过滤），返回值追加到列表响应的 summary 键
 	Summary func(context.Context, service.Options) (any, error)
 	// FilterWheres 列表筛选条件预处理，在数据权限条件追加之前调用，返回改写后的条件组
-	// 用于「筛选条件需要展开为更大范围」的场景，如按业务员树筛选时把选中的部门节点展开为自身与全部下级
+	// 用于「筛选条件需要展开为更大范围」的场景，如按业务部门树筛选时把选中的部门节点展开为自身与全部下级
 	// 时序约束：必须先于数据权限条件追加执行，以免权限集合（与业务筛选同字段时）被再次展开而意外扩大可见范围
 	// 泛型 List 自动执行本钩子；覆写 List 的自定义列表（如按日聚合的运营统计）需自行调用 ApplyFilterWheres
 	FilterWheres func(context.Context, []service.WhereGroup) ([]service.WhereGroup, error)
@@ -96,6 +96,9 @@ type DataLimitConfig struct {
 	// AdminIDsFunc 自定义 auth 模式下可见 ID 的获取逻辑（返回的 ID 集与 Field 匹配，以 IN 过滤）
 	// 为 nil 时使用默认实现 permission.GetDataLimitAdminIDs（按管理员分组树推导）
 	AdminIDsFunc func(ctx context.Context, adminID uint) ([]uint, error)
+	// AdminValuesFunc 同 AdminIDsFunc，但 Field 为文本列（如业务员编码）时以字符串集合过滤
+	// 两者同时配置时 AdminIDsFunc 优先；返回 nil 表示不受限
+	AdminValuesFunc func(ctx context.Context, adminID uint) ([]string, error)
 	// WriteChecker 写操作（Update / Delete / Sort）的目标行可见性校验，pks 为本次操作涉及的主键集合
 	// 读路径靠追加过滤条件天然受限，写路径只按主键定位，需要额外的目标行校验；为 nil 时写操作不限制
 	WriteChecker func(ctx context.Context, adminID uint, pks []string) error

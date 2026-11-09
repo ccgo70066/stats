@@ -32,7 +32,7 @@ func (h *RechargeHandler) RegisterRoutes(group *gin.RouterGroup) {
 	group.POST("/list", middleware.AdminAuth(), middleware.AdminPermission(), h.List)
 }
 
-// List 充值记录列表（仅支付成功，按数据权限限定可见渠道）
+// List 充值记录列表（仅支付成功，按数据权限限定可见业务员）
 func (h *RechargeHandler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -1,5 +1,5 @@
 <template>
-    <!-- 渠道收款账号对话框：银行卡与钱包两种方式，每种最多维护一条 -->
+    <!-- 业务员收款账号对话框：银行卡与钱包两种方式，每种最多维护一条 -->
     <el-drawer
         class="ag-operate-dialog"
         :close-on-click-modal="false"
@@ -73,7 +73,7 @@ const submitting = ref(false)
 // 币种下拉选项，后续新增币种只需在此追加（当前仅 USDT）
 const currencyOptions = [{ label: 'USDT', value: 'USDT' }]
 
-// 被维护的渠道行数据，由列表页在打开弹窗时写入表单扩展数据
+// 被维护的业务员行数据，由列表页在打开弹窗时写入表单扩展数据
 const row = computed(() => props.manager.form.extend!['payment'] as { id: number; name: string } | undefined)
 
 const emptyForm = () => ({
@@ -95,7 +95,7 @@ const fill = (list: ChannelPaymentRow[]) => {
     Object.assign(form, next)
 }
 
-// 每次打开弹窗重新拉取该渠道的收款账号，避免上次的输入残留
+// 每次打开弹窗重新拉取该业务员的收款账号，避免上次的输入残留
 watch(
     () => props.manager.form.operate,
     (operate) => {

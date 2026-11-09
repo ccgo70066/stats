@@ -18,7 +18,7 @@ func init() {
 			repoPromotion.NewPromotionWithdrawRepository(),
 			channelRepo,
 		)
-		// 渠道服务仅用于复用渠道的数据权限口径，与本控制器的列表查询无耦合
+		// 业务员服务仅用于复用业务员的数据权限口径，与本控制器的列表查询无耦合
 		h := handlerPromotion.NewPromotionWithdrawHandler(svc, svcPromotion.NewPromotionChannelService(channelRepo))
 
 		h.RegisterRoutes(subGroup)

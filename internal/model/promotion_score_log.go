@@ -3,7 +3,7 @@ package model
 // PromotionScoreLog 积分变动
 type PromotionScoreLog struct {
 	ID               uint              `gorm:"type:bigint;primarykey;autoIncrement" json:"id"`
-	ChannelID        int64             `gorm:"comment:渠道;type:bigint;not null;default:0;index:idx_promotion_score_log_channel_id_createtime,priority:1" json:"channel_id"`
+	ChannelID        int64             `gorm:"comment:业务员;type:bigint;not null;default:0;index:idx_promotion_score_log_channel_id_createtime,priority:1" json:"channel_id"`
 	PromotionChannel *PromotionChannel `gorm:"foreignKey:ChannelID;references:ID" json:"promotion_channel,omitempty"`
 	Score            float64           `gorm:"comment:变更积分;type:decimal(20,2);not null;default:0.00" json:"score"`
 	Before           float64           `gorm:"comment:变更前积分;type:decimal(20,2);not null;default:0.00" json:"before"`

@@ -3,9 +3,9 @@ type: User type
 userTypeNormal: User
 userTypeAnchor: Anchor
 userTypeRobot: Robot
-channelCode: Channel code
-channelName: Channel
-promoterName: Promoter
+channelCode: Salesperson code
+channelName: Salesperson
+promoterName: Department
 companyName: Company
 totalRecharge: Total recharge
 balance: Balance
@@ -15,10 +15,10 @@ statusNormal: Normal
 statusBanned: Banned
 id: User ID
 anchorSetting: Anchor settings
-updateChannel: Change channel
-updateChannelTip: Move the user to the selected channel; all of the user's downline users will be moved along; only companies / promoters / channels within your data scope are selectable
+updateChannel: Change salesperson
+updateChannelTip: Move the user to the selected salesperson; all of the user's downline users will be moved along; only companies / departments / salespersons within your data scope are selectable
 selectCompanyFirst: Select a company first
-selectPromoterFirst: Select a promoter first
+selectPromoterFirst: Select a department first
 setAnchor: Set anchor
 setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor
 anchorPowers: Anchor powers
@@ -89,4 +89,4 @@ changeAmount: Change amount
 afterAmount: Balance after
 adminId: Operator
 createTime: Change time
-quickSearchTip: Search user ID, nickname or channel code
+quickSearchTip: Search user ID, nickname or salesperson code

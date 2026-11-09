@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、业务员创建账号及改密均需满足
+// minAdminAccountFieldLen 登录账号名与密码的最小长度（字符数），推广公司、业务部门创建账号及改密均需满足
 const minAdminAccountFieldLen = 6
 
 func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, password string, groupID uint) (uint, error) {
@@ -109,7 +109,7 @@ func setAdminPassword(ctx context.Context, db *gorm.DB, adminID uint, password s
 	return nil
 }
 
-// setAdminNickname 更新指定 admin 账号的昵称（用于推广公司/业务员改名时同步绑定账号的展示昵称）
+// setAdminNickname 更新指定 admin 账号的昵称（用于推广公司/业务部门改名时同步绑定账号的展示昵称）
 // adminID 为 0 或 nickname 为空时不执行任何操作（未改名或未绑定账号时保持原状）
 func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname string) error {
 	if adminID == 0 || nickname == "" {
@@ -121,8 +121,8 @@ func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname s
 	return nil
 }
 
-// SyncNicknameToPromotionRecords 将 admin 账号的昵称回写至其绑定的推广公司/业务员/渠道记录的 name（setAdminNickname 的反向同步）
-// 公司/业务员/渠道用户在个人中心或管理员管理中修改昵称时，同步到公司表/业务员表/渠道表；
+// SyncNicknameToPromotionRecords 将 admin 账号的昵称回写至其绑定的推广公司/业务部门/业务员记录的 name（setAdminNickname 的反向同步）
+// 公司/业务部门/业务员用户在个人中心或管理员管理中修改昵称时，同步到公司表/业务部门表/业务员表；
 // 仅更新绑定了该账号且名称与昵称不一致的记录，未绑定时三张表均命中 0 行自然跳过
 func SyncNicknameToPromotionRecords(ctx context.Context, db *gorm.DB, adminID uint, nickname string) error {
 	if adminID == 0 || nickname == "" {
@@ -132,10 +132,10 @@ func SyncNicknameToPromotionRecords(ctx context.Context, db *gorm.DB, adminID ui
 		return fmt.Errorf("同步推广公司名称失败: %w", err)
 	}
 	if _, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
-		return fmt.Errorf("同步业务员名称失败: %w", err)
+		return fmt.Errorf("同步业务部门名称失败: %w", err)
 	}
 	if _, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
-		return fmt.Errorf("同步推广渠道名称失败: %w", err)
+		return fmt.Errorf("同步业务员名称失败: %w", err)
 	}
 	return nil
 }

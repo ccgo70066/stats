@@ -3,8 +3,8 @@ type: 用户类型
 userTypeNormal: 用户
 userTypeAnchor: 主播
 userTypeRobot: 机器人
-channelCode: 渠道号
-channelName: 渠道
+channelCode: 业务员编码
+channelName: 业务员
 promoterName: 业务部门
 companyName: 公司
 totalRecharge: 历史总充值
@@ -15,8 +15,8 @@ statusNormal: 正常
 statusBanned: 已封禁
 id: 用户ID
 anchorSetting: 主播设置
-updateChannel: 修改渠道
-updateChannelTip: 将用户转移至所选渠道，其全部下级用户将同步迁往该渠道；仅可选择数据权限范围内的公司 / 业务部门 / 渠道
+updateChannel: 修改业务员
+updateChannelTip: 将用户转移至所选业务员，其全部下级用户将同步迁往该业务员；仅可选择数据权限范围内的公司 / 业务部门 / 业务员
 selectCompanyFirst: 请先选择公司
 selectPromoterFirst: 请先选择业务部门
 setAnchor: 设置主播
@@ -89,4 +89,4 @@ changeAmount: 变动数额
 afterAmount: 变更后余额
 adminId: 操作管理员
 createTime: 变动时间
-quickSearchTip: 搜索用户ID、昵称或渠道号
+quickSearchTip: 搜索用户ID、昵称或业务员编码

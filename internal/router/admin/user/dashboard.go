@@ -13,7 +13,7 @@ func init() {
 	registry.RegisterAdmin(func(group *gin.RouterGroup) {
 		subGroup := group.Group("/user/dashboard")
 
-		// 控制台 KPI 复用用户服务的数据权限解析（可见渠道口径与用户 / 充值记录列表一致）
+		// 控制台 KPI 复用用户服务的数据权限解析（可见业务员口径与用户 / 充值记录列表一致）
 		userRepo := repoUser.NewUserRepository()
 		userSvc := svcUser.NewService(userRepo, repoUser.NewUserBusinessLogRepository())
 		svc := svcUser.NewDashboardService(userSvc, userRepo, repoUser.NewRechargeRepository())

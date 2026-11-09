@@ -22,7 +22,7 @@ func init() {
 	})
 }
 
-// newOnlineOperation 构造在线人数采样任务，每 10 分钟把各渠道在线人数写入当日运营统计的活跃人数
+// newOnlineOperation 构造在线人数采样任务，每 10 分钟把各业务员在线人数写入当日运营统计的活跃人数
 func newOnlineOperation() (registry.Job, error) {
 	online := svcStats.NewOnlineOperation(
 		repoStats.NewStatsOperationRepository(),

@@ -25,8 +25,8 @@ type PromotionAgentService struct {
 	balanceLogSvc service.IService[model.PromotionAgentBalancelog] // 代理收益 / 积分变动记录服务：仅用于只读查询
 	scoreLogSvc   service.IService[model.PromotionAgentScoreLog]
 	paymentRepo   *repoPromotion.PromotionAgentPaymentRepository // 代理收款账号仓储
-	// 数据权限口径复用渠道服务：代理已按 code 回填 company_id / promoter_id，
-	// 可见范围与渠道列表完全一致（超管不受限，业务员沿 pid 树看自身与下级，公司看名下业务员，其余零可见）
+	// 数据权限口径复用业务员服务：代理已按 code 回填 company_id / promoter_id，
+	// 可见范围与业务员列表完全一致（超管不受限，业务部门沿 pid 树看自身与下级，公司看名下业务部门，其余零可见）
 	channelSvc *PromotionChannelService
 }
 
@@ -42,14 +42,14 @@ func NewPromotionAgentService(repo *repoPromotion.PromotionAgentRepository, chan
 	}
 }
 
-// AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内，供各写操作前拦截使用。
-// 口径复用渠道服务可见业务员集合，按 promotion_agent.promoter_id 判定
+// AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（代理以 code 列即业务员编码归属），
+// 口径复用业务员服务的可见业务员集合，与代理列表完全一致
 func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID uint, pks []string) error {
-	ids, unrestricted, err := s.channelSvc.visiblePromoterIDs(ctx, adminID)
+	codes, err := s.channelSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return err
 	}
-	if unrestricted {
+	if codes == nil {
 		return nil
 	}
 
@@ -57,12 +57,12 @@ func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID
 	if len(pks) == 0 {
 		return errors.New("缺少代理 ID")
 	}
-	if len(ids) == 0 {
+	if len(codes) == 0 {
 		return errors.New("无权操作代理")
 	}
 
 	count, err := gorm.G[model.PromotionAgent](s.repo.DB()).
-		Where("id IN ?", pks).Where("promoter_id IN ?", ids).Count(ctx, "id")
+		Where("id IN ?", pks).Where("code IN ?", codes).Count(ctx, "id")
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func deleteAgentPayment(ctx context.Context, tx *gorm.DB, agentID, typ string) e
 
 // SetScore 按所选等级设置代理经验: 以该等级的充值门槛覆盖代理积分，并按等级表门槛重算代理等级，
 // 同时把本次变更写入积分变动日志表。整体在一个事务内完成，并对代理行加锁，
-// 避免并发调整导致日志中的「变更前/变更后」与实际行数据错位。口径与渠道 SetScore 一致
+// 避免并发调整导致日志中的「变更前/变更后」与实际行数据错位。口径与业务员 SetScore 一致
 func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID uint, memo string, adminID uint) error {
 	memo = strings.TrimSpace(memo)
 	if pk == "" {
@@ -234,12 +234,12 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 			return err
 		}
 
-		// 数据权限: 仅能调整可见业务员（自身及下级）名下的代理，锁行后再判避免与并发改派错位
-		ids, unrestricted, err := s.channelSvc.visiblePromoterIDs(ctx, adminID)
+		// 数据权限: 代理以 code 列（即业务员编码）归属，只能调整可见业务员名下的代理，锁行后再判避免与并发改派错位
+		codes, err := s.channelSvc.VisibleChannelCodes(ctx, adminID)
 		if err != nil {
 			return err
 		}
-		if !unrestricted && !slices.Contains(ids, uint(agent.PromoterID)) {
+		if codes != nil && !slices.Contains(codes, agent.Code) {
 			return errors.New("代理不存在或无权操作")
 		}
 

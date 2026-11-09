@@ -23,14 +23,14 @@ const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/agent/'),
     table: {
         column: [
-            // 公司 / 业务员仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务员）：
+            // 公司 / 业务部门仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务部门）：
             // 经关联字段 promotion_agent.* 下发子查询，与数据权限口径天然取交集
             {
                 show: false,
                 label: t('stats.agent.companyName'),
                 prop: 'promotion_agent.company_id',
                 operator: 'eq',
-                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.companyHidden.value
                 },
@@ -68,7 +68,7 @@ const tableManager = useTableManager({
             },
             { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
             { label: t('stats.agent.agentId'), prop: 'agent_id', align: 'center', operator: false, render: 'tags', width: 100 },
-            // 代理表以 code 记录所属渠道，名称筛选经归属关联下发子查询，无需额外授予代理列表权限
+            // 代理表以 code 记录所属业务员，名称筛选经归属关联下发子查询，无需额外授予代理列表权限
             {
                 label: t('stats.agent.agentCode'),
                 prop: 'promotion_agent.code',
@@ -108,10 +108,12 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务员 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+// 公司 → 业务部门 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+// 本页无业务员筛选字段（代理以 code 即业务员编码归属），不按身份锁定/隐藏第三级，可见范围由后端数据权限收口
 const cascade = usePromotionCascade(tableManager, {
     company: 'promotion_agent.company_id',
     promoter: 'promotion_agent.promoter_id',
+    lockChannelId: false,
 })
 
 tableManager.initCtx()

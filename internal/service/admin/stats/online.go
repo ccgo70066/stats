@@ -15,9 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// OnlineOperation 在线人数采样：统计各渠道当前在线用户数，写入当日运营统计行的活跃人数
-// 渠道位于主库，在线标记位于外部业务库，跨库无法直接 JOIN，
-// 故业务库先按渠道编码聚合，再在内存中与渠道记录对齐
+// OnlineOperation 在线人数采样：统计各业务员当前在线用户数，写入当日运营统计行的活跃人数
+// 业务员位于主库，在线标记位于外部业务库，跨库无法直接 JOIN，
+// 故业务库先按业务员编码聚合，再在内存中与业务员记录对齐
 type OnlineOperation struct {
 	repo     *repoStats.StatsOperationRepository
 	userRepo *repoUser.UserRepository
@@ -34,12 +34,12 @@ func (o *OnlineOperation) Run(ctx context.Context) error {
 	return o.Sample(ctx, time.Now())
 }
 
-// Sample 采样 now 所在统计日各渠道的在线人数并覆盖写入运营统计
-// 只覆盖 active 一列，运营统计行的其余指标仍由运营侧维护；未挂渠道的散客不计入任何渠道
+// Sample 采样 now 所在统计日各业务员的在线人数并覆盖写入运营统计
+// 只覆盖 active 一列，运营统计行的其余指标仍由运营侧维护；未挂业务员的散客不计入任何业务员
 func (o *OnlineOperation) Sample(ctx context.Context, now time.Time) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询推广渠道: %w", err)
+		return fmt.Errorf("查询业务员: %w", err)
 	}
 	if len(channels) == 0 {
 		return nil
@@ -47,10 +47,10 @@ func (o *OnlineOperation) Sample(ctx context.Context, now time.Time) error {
 
 	online, err := o.userRepo.CountOnlineUsersByChannel(ctx)
 	if err != nil {
-		return fmt.Errorf("统计渠道在线人数: %w", err)
+		return fmt.Errorf("统计业务员在线人数: %w", err)
 	}
 
-	// 以渠道为主线，业务库无在线记录的渠道写 0，避免残留上一次采样值
+	// 以业务员为主线，业务库无在线记录的业务员写 0，避免残留上一次采样值
 	actives := make(map[int64]int, len(channels))
 	for _, ch := range channels {
 		code := strings.TrimSpace(util.FromPtr(ch.Code))

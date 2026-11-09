@@ -5,12 +5,12 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 )
 
-// PromotionPromoterRepository 业务员仓储
+// PromotionPromoterRepository 业务部门仓储
 type PromotionPromoterRepository struct {
 	*repository.Repository[model.PromotionPromoter]
 }
 
-// NewPromotionPromoterRepository 创建业务员仓储实例
+// NewPromotionPromoterRepository 创建业务部门仓储实例
 func NewPromotionPromoterRepository() *PromotionPromoterRepository {
 	return &PromotionPromoterRepository{
 		Repository: repository.NewRepository[model.PromotionPromoter](),

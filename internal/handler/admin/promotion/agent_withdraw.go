@@ -22,20 +22,20 @@ type PromotionAgentWithdrawHandler struct {
 }
 
 // NewPromotionAgentWithdrawHandler 创建代理收益提现控制器实例
-// 数据权限沿用渠道口径（超管不受限，业务员看自身与下级，公司账号看名下业务员全部代理），
-// 判定依据为提现单内的业务员归属快照，无需跨表关联代理
+// 数据权限沿用业务员口径（超管不受限，业务员账号只看自身，业务部门看自身与下级，公司账号看名下业务部门全部代理），
+// 代理归属于业务库且无 channel 外键，改以单内的代理标识快照（即申请时的业务员编码）判定，与展示口径同源
 func NewPromotionAgentWithdrawHandler(svc *svcPromotion.PromotionAgentWithdrawService, channelSvc *svcPromotion.PromotionChannelService) *PromotionAgentWithdrawHandler {
 	h := &PromotionAgentWithdrawHandler{svc: svc}
 	h.Handler = handler.NewHandler[model.PromotionAgentWithdraw](svc,
 		handler.WithPreloads([]repository.Preload{
-			// 只预加载审核人；公司 / 业务员 / 代理名称均取单内快照列，
+			// 只预加载审核人；公司 / 业务部门 / 代理名称均取单内快照列，
 			// 避免展示走实时关联、数据权限走快照造成同一行两套归属口径
 			{Association: "Admin"},
 		}),
 		handler.WithDataLimit(handler.DataLimitConfig{
-			Mode:         handler.DataLimitAuth,
-			Field:        "promoter_id",
-			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
+			Mode:            handler.DataLimitAuth,
+			Field:           "agent_name",
+			AdminValuesFunc: channelSvc.VisibleChannelCodes,
 		}))
 	return h
 }

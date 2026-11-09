@@ -18,13 +18,13 @@ token:
   expire:
     admin: 72           # 管理员 token 有效期，单位: 小时（3 天）
     admin_remember: 720 # 管理员 token 有效期（记住登录），单位: 小时（30 天）
-    channel: 168        # 渠道端 token 有效期，单位: 小时（7 天）
+    channel: 168        # 业务员端 token 有效期，单位: 小时（7 天）
 
 # CRUD 代码生成模块（开发工具）
 crud:
   enabled: false
 
-# 邮件发送配置（SMTP），用于渠道端邮箱验证码
+# 邮件发送配置（SMTP），用于业务员端邮箱验证码
 # 465 端口自动走 SSL，其余端口优先 STARTTLS；真实密钥请写在 .env.yaml（不入库）
 mail:
   host: ""

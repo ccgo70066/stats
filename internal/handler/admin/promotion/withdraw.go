@@ -14,28 +14,28 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// PromotionWithdrawHandler 渠道提现控制器：提现单列表 + 状态审核
-// 提现单由渠道端接口写入，后台不提供增删改，只有通过 / 驳回 / 重发到账三种审核动作
+// PromotionWithdrawHandler 业务员提现控制器：提现单列表 + 状态审核
+// 提现单由业务员端接口写入，后台不提供增删改，只有通过 / 驳回 / 重发到账三种审核动作
 type PromotionWithdrawHandler struct {
 	*handler.Handler[model.PromotionWithdraw]
 	svc *svcPromotion.PromotionWithdrawService
 }
 
-// NewPromotionWithdrawHandler 创建渠道提现控制器实例
-// 数据权限沿用渠道口径（超管不受限，业务员看自身与下级，公司账号看名下业务员全部渠道），
-// 判定依据为提现单内的业务员归属快照，无需跨表关联渠道
+// NewPromotionWithdrawHandler 创建业务员提现控制器实例
+// 数据权限沿用业务员口径（超管不受限，业务员账号只看自身，业务部门看自身与下级，公司账号看名下业务部门全部业务员），
+// 判定依据为提现单内的业务员归属快照，无需跨表关联业务员
 func NewPromotionWithdrawHandler(svc *svcPromotion.PromotionWithdrawService, channelSvc *svcPromotion.PromotionChannelService) *PromotionWithdrawHandler {
 	h := &PromotionWithdrawHandler{svc: svc}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithPreloads([]repository.Preload{
-			// 只预加载审核人；公司 / 业务员 / 渠道名称均取单内快照列，
+			// 只预加载审核人；公司 / 业务部门 / 业务员名称均取单内快照列，
 			// 避免展示走实时关联、数据权限走快照造成同一行两套归属口径
 			{Association: "Admin"},
 		}),
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:         handler.DataLimitAuth,
-			Field:        "promoter_id",
-			AdminIDsFunc: channelSvc.VisiblePromoterIDs,
+			Field:        "channel_id",
+			AdminIDsFunc: channelSvc.VisibleChannelIDs,
 		}))
 	return h
 }

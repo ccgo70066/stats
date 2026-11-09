@@ -2,8 +2,8 @@ package dto
 
 import "time"
 
-// PromotionInfo 主库推广数据补全出的渠道 / 业务员 / 公司信息
-// 由用户服务按渠道编码批量回填，业务库 SQL 无法直接下推，供用户列表与充值记录共用
+// PromotionInfo 主库推广数据补全出的业务员 / 业务部门 / 公司信息
+// 由用户服务按业务员编码批量回填，业务库 SQL 无法直接下推，供用户列表与充值记录共用
 type PromotionInfo struct {
 	ChannelName  string `json:"channel_name"`
 	PromoterName string `json:"promoter_name"`
@@ -12,7 +12,7 @@ type PromotionInfo struct {
 
 // UserRechargeRow 用户充值记录行
 // 取业务库 aa_payx_order 与 aa_user 联查（下单用户与上级用户），
-// 渠道 / 业务员 / 公司 取自主库推广数据，在服务层按渠道编码批量补全
+// 业务员 / 业务部门 / 公司 取自主库推广数据，在服务层按业务员编码批量补全
 type UserRechargeRow struct {
 	ID           uint       `json:"id"`
 	OrderNo      string     `json:"order_no"`
@@ -33,6 +33,6 @@ type UserRechargeRow struct {
 	IsReorder    int        `json:"is_reorder"`
 	ReorderAt    *time.Time `json:"reorder_at"`
 
-	// PromotionInfo 渠道 / 业务员 / 公司，服务层跨库补全
+	// PromotionInfo 业务员 / 业务部门 / 公司，服务层跨库补全
 	PromotionInfo
 }

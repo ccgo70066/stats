@@ -62,8 +62,8 @@ type ListQuery struct {
 	// Types 用户类型白名单（如仅普通用户与主播），非 nil 时追加 type IN 过滤
 	// 类型由服务层给定，不接受前端覆盖
 	Types []int
-	// ChannelCodes 渠道编码白名单，非 nil 时追加 channel_code IN 过滤
-	// nil 表示不限制（超管），空切片表示无任何可见渠道
+	// ChannelCodes 业务员编码白名单，非 nil 时追加 channel_code IN 过滤
+	// nil 表示不限制（超管），空切片表示无任何可见业务员
 	ChannelCodes []string
 	SortField    string
 	SortDesc     bool

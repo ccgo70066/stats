@@ -48,7 +48,7 @@ func promotionCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "promotion",
 		Short: "按日期重跑推广统计（补算历史天）",
-		Long: "以当前渠道等级与业务库数据重建指定统计日的推广统计，逐日幂等（先清理该日旧行再整批写入）\n" +
+		Long: "以当前业务员等级与业务库数据重建指定统计日的推广统计，逐日幂等（先清理该日旧行再整批写入）\n" +
 			"用法：--date 指定单个统计日，或 --from 与 --to 指定闭区间按天补算",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			date, _ := cmd.Flags().GetString("date")

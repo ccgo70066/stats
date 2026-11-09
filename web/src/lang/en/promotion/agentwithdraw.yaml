@@ -4,9 +4,9 @@ agent: Agent
 selectAgent: Please select an agent
 agentName: Agent Name
 companyId: Company
-promoterId: Promoter
+promoterId: Department
 promotionCompanyName: Company
-promotionPromoterName: Promoter
+promotionPromoterName: Department
 type: Withdraw Type
 typeBank: Bank Card
 typeWallet: Wallet

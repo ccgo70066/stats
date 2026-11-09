@@ -271,7 +271,7 @@ type KpiItem = {
     icon: string
 }
 
-// 后端按数据权限（可见渠道白名单）聚合，口径与用户 / 充值记录列表一致
+// 后端按数据权限（可见业务员白名单）聚合，口径与用户 / 充值记录列表一致
 const kpiStats = reactive({
     total_users: 0,
     today_new_users: 0,

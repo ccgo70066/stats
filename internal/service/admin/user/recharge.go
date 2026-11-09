@@ -14,8 +14,8 @@ import (
 const rechargeVisibleStatus = 1
 
 // RechargeService 用户充值记录服务
-// 订单数据位于外部业务库（aa_payx_order），渠道 / 业务员位于主库，跨库无法直接 JOIN；
-// 数据权限口径与用户列表完全一致（按用户所属渠道编码限定），故复用用户服务的解析能力
+// 订单数据位于外部业务库（aa_payx_order），业务员 / 业务部门位于主库，跨库无法直接 JOIN；
+// 数据权限口径与用户列表完全一致（按用户所属业务员编码限定），故复用用户服务的解析能力
 type RechargeService struct {
 	userSvc *Service
 	repo    *repoUser.RechargeRepository
@@ -27,14 +27,14 @@ func NewRechargeService(repo *repoUser.RechargeRepository, userSvc *Service) *Re
 }
 
 // ListRows 充值记录列表：仅取支付成功的订单且下单人为普通用户或主播（robot 等其余内部账号不计），
-// 按数据权限限定可见渠道，再从主库补全渠道 / 业务员 / 公司
+// 按数据权限限定可见业务员，再从主库补全业务员 / 业务部门 / 公司
 // 方法名避开基类的 List，以免破坏 IService 的接口实现
 func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRechargeRow, int64, error) {
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return nil, 0, err
 	}
-	// 非超管且无任何可见渠道时直接返回空集，无需查询业务库
+	// 非超管且无任何可见业务员时直接返回空集，无需查询业务库
 	if !unrestricted && len(codes) == 0 {
 		return []dto.UserRechargeRow{}, 0, nil
 	}
@@ -49,7 +49,7 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 		Statuses: []int{rechargeVisibleStatus},
 		// 口径：展示普通用户与主播的充值，robot 等其余内部账号的订单不呈现
 		Types: []int{biz.UserTypeUser, biz.UserTypeAnchor},
-		// 数据权限的渠道白名单已由 buildFilters 追加到 Groups（与用户列表口径一致），此处不再重复限制
+		// 数据权限的业务员白名单已由 buildFilters 追加到 Groups（与用户列表口径一致），此处不再重复限制
 		SortField: opts.SortField,
 		SortDesc:  strings.EqualFold(strings.TrimSpace(opts.SortOrder), "desc"),
 		Page:      opts.Page,
@@ -70,9 +70,9 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 }
 
 // buildFilters 将前端筛选条件转换为仓储过滤条件
-// 伪字段 channel_id / promoter_id / company_id 解析为渠道编码 IN 条件，作用于用户的渠道列；
-// 数据权限的渠道白名单同样以用户渠道列过滤，与查询条件天然取交集；
-// 渠道名 / 业务员名等跨库补出的字段不在仓储列白名单内，条件会被静默丢弃
+// 伪字段 channel_id / promoter_id / company_id 解析为业务员编码 IN 条件，作用于用户的业务员列；
+// 数据权限的业务员白名单同样以用户业务员列过滤，与查询条件天然取交集；
+// 业务员名 / 业务部门名等跨库补出的字段不在仓储列白名单内，条件会被静默丢弃
 // 时间范围（充值时间）由前端的 created_at BETWEEN 条件直接下推到订单表
 func (s *RechargeService) buildFilters(ctx context.Context, wg []service.WhereGroup, permCodes []string, unrestricted bool) ([]repoUser.FilterGroup, error) {
 	groups := make([]repoUser.FilterGroup, 0, len(wg)+1)

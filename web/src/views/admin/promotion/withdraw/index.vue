@@ -114,7 +114,7 @@ const tableManager = useTableManager({
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            // 公司 → 业务员 → 渠道 筛选专用隐藏列（提现单内的归属快照字段），严格级联
+            // 公司 → 业务部门 → 业务员 筛选专用隐藏列（提现单内的归属快照字段），严格级联
             {
                 show: false,
                 columnDisplayControl: false,
@@ -163,6 +163,10 @@ const tableManager = useTableManager({
                 prop: 'channel_id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
@@ -176,7 +180,7 @@ const tableManager = useTableManager({
                 },
             },
             {
-                // 公司与业务员名称为申请时快照列，与按 ID 过滤、数据权限同为一套归属口径
+                // 公司与业务部门名称为申请时快照列，与按 ID 过滤、数据权限同为一套归属口径
                 label: t('promotion.withdraw.promotionCompanyName'),
                 prop: 'company_name',
                 align: 'center',
@@ -191,7 +195,7 @@ const tableManager = useTableManager({
                 render: 'tags',
             },
             {
-                // 渠道名称为申请时快照，渠道后续改名不影响历史单据
+                // 业务员名称为申请时快照，业务员后续改名不影响历史单据
                 label: t('promotion.withdraw.channelName'),
                 prop: 'channel_name',
                 align: 'center',
@@ -318,7 +322,7 @@ onMounted(() => {
     })
 })
 
-// 公司 → 业务员 → 渠道 严格级联（提现单已冗余三级归属快照，直接按本表字段过滤）
+// 公司 → 业务部门 → 业务员 严格级联（提现单已冗余三级归属快照，直接按本表字段过滤）
 const cascade = usePromotionCascade(tableManager, {
     company: 'company_id',
     promoter: 'promoter_id',

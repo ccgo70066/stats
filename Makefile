@@ -121,7 +121,7 @@ migrate-status: build-api ## 查看迁移状态
 
 # ---------- Swagger 文档 ----------
 # 生成前格式化注解所在源码（fmt-api），生成后转出 OpenAPI 3 规格并回写模板（openapi3），最后格式化 swag 产物（fmt-docs）
-swagger: fmt-api ## 重新生成渠道端(/api) Swagger 规格到 docs/ 并格式化 Go 代码（接口注解变更后执行）
+swagger: fmt-api ## 重新生成业务员端(/api) Swagger 规格到 docs/ 并格式化 Go 代码（接口注解变更后执行）
 	@command -v swag >/dev/null 2>&1 \
 		|| { echo "缺少 swag，请先执行: go install github.com/swaggo/swag/cmd/swag@v1.16.6"; exit 1; }
 	swag init -g docs.go -d internal/handler/api,internal/dto,internal/model,internal/model/biz \

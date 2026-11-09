@@ -172,12 +172,12 @@ func (s *Service) SetBan(ctx context.Context, pk string, banned bool, adminID ui
 	return nil
 }
 
-// UpdateChannel 修改用户所属渠道：改写业务库 aa_user 的 channel_code，并沿 parent_id 树同步其全部下级用户
-// 数据权限双向校验 —— 用户当前所属渠道须在可见范围内（复用 assertUserVisible），
-// 目标渠道同样须由当前管理员可见，避免把用户「转出」或「转入」权限外的渠道；
-// 目标渠道须为启用状态，禁用渠道不允许转入；
-// 下级用户随源用户无条件迁往同一目标渠道，不再逐个校验其原渠道是否在可见范围内；
-// 渠道名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移
+// UpdateChannel 修改用户所属业务员：改写业务库 aa_user 的 channel_code，并沿 parent_id 树同步其全部下级用户
+// 数据权限双向校验 —— 用户当前所属业务员须在可见范围内（复用 assertUserVisible），
+// 目标业务员同样须由当前管理员可见，避免把用户「转出」或「转入」权限外的业务员；
+// 目标业务员须为启用状态，禁用业务员不允许转入；
+// 下级用户随源用户无条件迁往同一目标业务员，不再逐个校验其原业务员是否在可见范围内；
+// 业务员名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移
 func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, adminID uint) error {
 	id, err := parseID(pk)
 	if err != nil {
@@ -194,19 +194,19 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 		First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("目标渠道不存在")
+			return errors.New("目标业务员不存在")
 		}
 		return err
 	}
 	if !channel.Status {
-		return errors.New("目标渠道已禁用，无法转入")
+		return errors.New("目标业务员已禁用，无法转入")
 	}
 	code := strings.TrimSpace(util.FromPtr(channel.Code))
 	if code == "" {
-		return errors.New("目标渠道缺少渠道编码")
+		return errors.New("目标业务员缺少业务员编码")
 	}
 	if code == user.ChannelCode {
-		return errors.New("用户已属于该渠道")
+		return errors.New("用户已属于该业务员")
 	}
 
 	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
@@ -214,10 +214,10 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 		return err
 	}
 	if !unrestricted && !slices.Contains(codes, code) {
-		return errors.New("无权将用户转移至该渠道")
+		return errors.New("无权将用户转移至该业务员")
 	}
 
-	// 源用户与其全部下级在同一事务内批量改到目标渠道编码，保证整棵子树一致迁移
+	// 源用户与其全部下级在同一事务内批量改到目标业务员编码，保证整棵子树一致迁移
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		ids, err := subtreeUserIDs(ctx, tx, id)
 		if err != nil {

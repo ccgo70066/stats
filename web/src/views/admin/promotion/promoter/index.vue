@@ -55,16 +55,16 @@ const tableManager = useTableManager({
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            // ID 不再单设输入框，业务员的下拉即一个精确（eq）查询，故本列只展示不参与搜索
+            // ID 不再单设输入框，业务部门的下拉即一个精确（eq）查询，故本列只展示不参与搜索
             { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70 },
-            // 公司 / 业务员 筛选专用隐藏列，严格级联：先选公司才能选业务员（绑定公司、业务员的账号由 hook 锁定）
+            // 公司 / 业务部门 筛选专用隐藏列，严格级联：先选公司才能选业务部门（绑定公司、业务部门的账号由 hook 锁定）
             {
                 show: false,
                 columnDisplayControl: false,
                 label: t('promotion.promoter.companyId'),
                 prop: 'company_id',
                 operator: 'eq',
-                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.companyHidden.value
                 },
@@ -84,7 +84,7 @@ const tableManager = useTableManager({
                 label: t('promotion.promoter.promoterName'),
                 prop: 'id',
                 operator: 'eq',
-                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                // 绑定业务部门的账号隐藏业务部门筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.promoterHidden.value
                 },
@@ -144,9 +144,10 @@ onMounted(() => {
     tableManager.getData()
 })
 
-// 公司 → 业务员 下拉级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
-// 本页业务员的筛选字段即自身主键 id，故将 promoter 指向 id，绑定业务员的账号可直接锁定为自身
-const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'id' })
+// 公司 → 业务部门 下拉级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
+// 本页业务部门的筛选字段即自身主键 id，故将 promoter 指向 id，绑定业务部门 / 业务员的账号可直接锁定为自身
+// 本页无业务员筛选字段，第三级不参与身份锁定（hook 默认会向 channel_id 回填业务员 ID）
+const cascade = usePromotionCascade(tableManager, { company: 'company_id', promoter: 'id', lockChannelId: false })
 
 // ========================== 以下为表格状态内存缓存功能 ==========================
 

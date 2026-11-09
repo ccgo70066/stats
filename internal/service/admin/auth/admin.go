@@ -121,7 +121,7 @@ func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admi
 		return err
 	}
 
-	// 账号绑定了推广公司/业务员时（个人中心或管理员管理改昵称），昵称回写到对应记录的名称
+	// 账号绑定了推广公司/业务部门时（个人中心或管理员管理改昵称），昵称回写到对应记录的名称
 	if err := svcPromotion.SyncNicknameToPromotionRecords(ctx, s.repo.DB(), uint(pk), tri.Model.Nickname); err != nil {
 		return err
 	}

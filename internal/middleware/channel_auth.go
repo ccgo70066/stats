@@ -15,11 +15,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 上下文中存储渠道会话信息的键
+// 上下文中存储业务员会话信息的键
 const CtxChannelKey = "channel"
 
-// ChannelAuth 渠道端认证中间件，未登录时阻断请求
-// 渠道端接口仅做登录认证（不设权限节点），数据范围由会话中的渠道身份在服务层恒定限定
+// ChannelAuth 业务员端认证中间件，未登录时阻断请求
+// 业务员端接口仅做登录认证（不设权限节点），数据范围由会话中的业务员身份在服务层恒定限定
 func ChannelAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		session, msg := extractChannel(c)
@@ -37,7 +37,7 @@ func ChannelAuth() gin.HandlerFunc {
 	}
 }
 
-// GetChannel 从上下文中取出渠道会话信息，未登录时返回 nil
+// GetChannel 从上下文中取出业务员会话信息，未登录时返回 nil
 func GetChannel(c *gin.Context) *dto.ChannelSession {
 	session, ok := c.Get(CtxChannelKey)
 	if !ok {
@@ -46,7 +46,7 @@ func GetChannel(c *gin.Context) *dto.ChannelSession {
 	return session.(*dto.ChannelSession)
 }
 
-// extractChannel 提取并验证渠道登录令牌，返回 (会话信息, 错误消息)
+// extractChannel 提取并验证业务员登录令牌，返回 (会话信息, 错误消息)
 func extractChannel(c *gin.Context) (*dto.ChannelSession, string) {
 	// 提取请求 token
 	authHeader := c.GetHeader("authorization")
@@ -62,12 +62,12 @@ func extractChannel(c *gin.Context) (*dto.ChannelSession, string) {
 		return nil, "身份认证令牌失效，请重新登录"
 	}
 
-	// 仅允许渠道登录类型的令牌，避免管理员令牌越权访问渠道端接口
+	// 仅允许业务员登录类型的令牌，避免管理员令牌越权访问业务员端接口
 	if tk.Type != token.TypeChannelLogin {
 		return nil, "请重新登录"
 	}
 
-	// 查询渠道信息（以会话时刻为准取最新数据，禁用 / 删除后立即生效）
+	// 查询业务员信息（以会话时刻为准取最新数据，禁用 / 删除后立即生效）
 	channelRepo := repoPromotion.NewPromotionChannelRepository()
 	channel, err := channelRepo.Get(c, repository.Options{
 		PrimaryKeyValue: strconv.FormatUint(uint64(tk.UserID), 10),

@@ -23,15 +23,15 @@ const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/promotion/'),
     table: {
         column: [
-            // 公司 / 业务员 / 渠道仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务员再选渠道）：
+            // 公司 / 业务部门 / 业务员仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务部门再选业务员）：
             // 经关联字段 promotion_channel.* 下发子查询，与数据权限口径天然取交集；
-            // 原先的渠道 ID 文本框与渠道名模糊框由下拉取代，两列仅保留展示
+            // 原先的业务员 ID 文本框与业务员名模糊框由下拉取代，两列仅保留展示
             {
                 show: false,
                 label: t('stats.promotion.companyName'),
                 prop: 'promotion_channel.company_id',
                 operator: 'eq',
-                // 绑定公司/业务员的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.companyHidden.value
                 },
@@ -40,7 +40,7 @@ const tableManager = useTableManager({
                     remoteURL: '/admin/promotion/company/options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务员的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
+                    // 绑定公司/业务部门的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
                     get disabled() {
                         return cascade.companyDisabled.value
                     },
@@ -51,7 +51,7 @@ const tableManager = useTableManager({
                 label: t('stats.promotion.promoterName'),
                 prop: 'promotion_channel.promoter_id',
                 operator: 'eq',
-                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                // 绑定业务部门的账号隐藏业务部门筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
                 get comSearchHidden() {
                     return cascade.promoterHidden.value
                 },
@@ -75,6 +75,10 @@ const tableManager = useTableManager({
                 prop: 'promotion_channel.id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
+                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
                 comSearchRemote: {
                     remoteURL: '/admin/promotion/channel/options',
                     pk: 'id',
@@ -120,7 +124,7 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务员 → 渠道 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+// 公司 → 业务部门 → 业务员 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
 const cascade = usePromotionCascade(tableManager, {
     company: 'promotion_channel.company_id',
     promoter: 'promotion_channel.promoter_id',

@@ -13,7 +13,7 @@ func init() {
 	registry.RegisterAdmin(func(group *gin.RouterGroup) {
 		subGroup := group.Group("/user/recharge")
 
-		// 充值记录复用用户服务的数据权限解析（可见渠道口径与用户列表一致）
+		// 充值记录复用用户服务的数据权限解析（可见业务员口径与用户列表一致）
 		userSvc := svcUser.NewService(repoUser.NewUserRepository(), repoUser.NewUserBusinessLogRepository())
 		repo := repoUser.NewRechargeRepository()
 		svc := svcUser.NewRechargeService(repo, userSvc)

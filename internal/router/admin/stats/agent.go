@@ -17,7 +17,7 @@ func init() {
 
 		repo := repoStats.NewStatsAgentRepository()
 		svc := svcStats.NewStatsAgentService(repo)
-		// 渠道服务提供与推广统计一致的数据权限口径（沿代理所属业务员判定）
+		// 业务员服务提供与推广统计一致的数据权限口径（沿代理所属业务部门判定）
 		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
 		h := handlerStats.NewStatsAgentHandler(svc, channelSvc)
 

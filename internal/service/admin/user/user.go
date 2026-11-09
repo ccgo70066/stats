@@ -18,8 +18,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// 渠道类筛选的伪字段名：前端以这三个字段筛选，服务层解析为主库渠道编码集合后再过滤业务库
-// 导出供充值记录等同样以渠道编码限定可见范围的业务库列表复用
+// 业务员类筛选的伪字段名：前端以这三个字段筛选，服务层解析为主库业务员编码集合后再过滤业务库
+// 导出供充值记录等同样以业务员编码限定可见范围的业务库列表复用
 const (
 	FieldChannelID  = "channel_id"
 	FieldPromoterID = "promoter_id"
@@ -33,7 +33,7 @@ const (
 )
 
 // Service 业务用户服务
-// 用户数据位于外部业务库，且渠道/业务员/公司位于主库，跨库无法直接 JOIN，
+// 用户数据位于外部业务库，且业务员/业务部门/公司位于主库，跨库无法直接 JOIN，
 // 因此本模块以自定义方法为主，泛型基类仅作为分层约定与后续扩展的底座
 type Service struct {
 	service.IService[biz.User]
@@ -50,14 +50,14 @@ func NewService(repo *repoUser.UserRepository, logRepo *repoUser.UserBusinessLog
 	}
 }
 
-// ListRows 用户列表：按数据权限限定可见渠道，再从主库补全渠道/业务员/公司名称
+// ListRows 用户列表：按数据权限限定可见业务员，再从主库补全业务员/业务部门/公司名称
 // 返回的是跨库拼接的行数据（dto.UserRow），方法名避开基类的 List，以免破坏 IService 的接口实现
 func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRow, int64, error) {
 	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
 	if err != nil {
 		return nil, 0, err
 	}
-	// 非超管且无任何可见渠道时直接返回空集，无需查询业务库
+	// 非超管且无任何可见业务员时直接返回空集，无需查询业务库
 	if !unrestricted && len(codes) == 0 {
 		return []dto.UserRow{}, 0, nil
 	}
@@ -88,7 +88,7 @@ func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID ui
 
 // buildFilters 将前端筛选条件转换为仓储过滤条件
 // 伪字段 channel_id / promoter_id / company_id 解析为 channel_code IN 条件，
-// 与数据权限的渠道白名单以 AND 叠加（等价于取交集）；整型列（如 ID）的模糊条件原样下推，由仓储按方言转文本后 LIKE；其余字段交由仓储列白名单映射
+// 与数据权限的业务员白名单以 AND 叠加（等价于取交集）；整型列（如 ID）的模糊条件原样下推，由仓储按方言转文本后 LIKE；其余字段交由仓储列白名单映射
 func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, permCodes []string, unrestricted bool) ([]repoUser.FilterGroup, error) {
 	groups := make([]repoUser.FilterGroup, 0, len(wg)+1)
 
@@ -129,9 +129,9 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 	return groups, nil
 }
 
-// CodesByPromotionFilter 解析渠道类筛选值为渠道编码集合
-// channel_id 取所选渠道自身；promoter_id 取该业务员及其全部下级（沿 pid 树，选中部门即命中下级业务员）的渠道；
-// company_id 取该公司名下全部业务员的渠道
+// CodesByPromotionFilter 解析业务员类筛选值为业务员编码集合
+// channel_id 取所选业务员自身；promoter_id 取该业务部门及其全部下级（沿 pid 树，选中部门即命中下级业务部门）的业务员；
+// company_id 取该公司名下全部业务部门的业务员
 func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, value any) ([]string, error) {
 	ids := toIDs(value)
 	if len(ids) == 0 {
@@ -151,8 +151,8 @@ func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, valu
 			promoterIDs = append(promoterIDs, int64(p.ID))
 		}
 	case FieldPromoterID:
-		// 业务员条件展开为「自身与全部下级」：渠道挂在叶子业务员名下，选中部门节点才能命中其下级业务员的渠道，
-		// 与渠道下拉及数据权限（沿 pid 树）口径一致
+		// 业务部门条件展开为「自身与全部下级」：业务员挂在叶子业务部门名下，选中部门节点才能命中其下级业务部门的业务员，
+		// 与业务员下拉及数据权限（沿 pid 树）口径一致
 		all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
 		if err != nil {
 			return nil, err
@@ -183,7 +183,7 @@ func (s *Service) CodesByPromotionFilter(ctx context.Context, field string, valu
 	return codes, nil
 }
 
-// fillPromotionInfo 为用户列表行按渠道编码补全推广信息
+// fillPromotionInfo 为用户列表行按业务员编码补全推广信息
 func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) error {
 	if len(rows) == 0 {
 		return nil
@@ -204,7 +204,7 @@ func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) err
 	return nil
 }
 
-// fillRechargePromotionInfo 为充值记录行按渠道编码补全推广信息
+// fillRechargePromotionInfo 为充值记录行按业务员编码补全推广信息
 func fillRechargePromotionInfo(ctx context.Context, rows []dto.UserRechargeRow) error {
 	if len(rows) == 0 {
 		return nil
@@ -225,9 +225,9 @@ func fillRechargePromotionInfo(ctx context.Context, rows []dto.UserRechargeRow) 
 	return nil
 }
 
-// lookupPromotionInfo 按渠道编码从主库批量查询渠道、业务员与公司名称，返回「渠道编码 → 推广信息」映射
-// 公司取业务员记录上的所属公司（promotion_promoter.company_id），未绑定公司时留空；
-// 渠道 / 业务员 / 公司位于主库，业务库 SQL 无法直接 JOIN，故统一在此跨库补全
+// lookupPromotionInfo 按业务员编码从主库批量查询业务员、业务部门与公司名称，返回「业务员编码 → 推广信息」映射
+// 公司取业务部门记录上的所属公司（promotion_promoter.company_id），未绑定公司时留空；
+// 业务员 / 业务部门 / 公司位于主库，业务库 SQL 无法直接 JOIN，故统一在此跨库补全
 func lookupPromotionInfo(ctx context.Context, codes []string) (map[string]dto.PromotionInfo, error) {
 	result := make(map[string]dto.PromotionInfo)
 	codes = uniqStrings(codes)
@@ -262,7 +262,7 @@ func lookupPromotionInfo(ctx context.Context, codes []string) (map[string]dto.Pr
 		}
 	}
 
-	// 业务员所属公司，单独一次查询避免逐行取数
+	// 业务部门所属公司，单独一次查询避免逐行取数
 	companies, err := gorm.G[model.PromotionCompany](db).Where("id IN ?", companyIDs).Find(ctx)
 	if err != nil {
 		return nil, err
@@ -283,16 +283,17 @@ func lookupPromotionInfo(ctx context.Context, codes []string) (map[string]dto.Pr
 	return result, nil
 }
 
-// VisibleChannelCodes 解析当前管理员可见的渠道编码集合，供充值记录等以同一口径限定数据范围
+// VisibleChannelCodes 解析当前管理员可见的业务员编码集合，供充值记录等以同一口径限定数据范围
 func (s *Service) VisibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
 	return s.visibleChannelCodes(ctx, adminID)
 }
 
-// visibleChannelCodes 解析当前管理员可见的渠道编码集合，实现「管理员看全部、部门看下级业务员、业务员看自己、公司看名下业务员」：
-// 超管返回 unrestricted=true 不受限；其余管理员以绑定的业务员记录（promotion_promoter.admin_id）为根，
-// 沿 pid 树向下收集自身与全部下级（部门 → 业务员）所拥有渠道的编码；
-// 未绑定业务员但绑定了公司（promotion_company.admin_id）的账号，开放公司名下全部业务员对接渠道的用户；
-// 两类绑定都没有的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
+// visibleChannelCodes 解析当前管理员可见的业务员编码集合，实现「管理员看全部、公司看名下业务部门、部门看下级业务部门、业务员只看自身」：
+// 超管返回 unrestricted=true 不受限；其余账号按最窄口径优先取第一个命中的绑定身份：
+// 绑定业务员（promotion_channel.admin_id）时只开放自身名下业务员的编码；
+// 否则以绑定的业务部门记录（promotion_promoter.admin_id）为根，沿 pid 树向下收集自身与全部下级（部门 → 业务部门）所拥有业务员的编码；
+// 未绑定业务部门但绑定了公司（promotion_company.admin_id）的账号，开放公司名下全部业务部门对接业务员的用户；
+// 三类绑定都没有的管理员返回空切片而非 nil，表示无任何可见数据而非不限制
 func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes []string, unrestricted bool, err error) {
 	super, err := permission.New().IsSuperAdmin(ctx, adminID)
 	if err != nil {
@@ -303,12 +304,22 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 	}
 
 	db := database.DB().WithContext(ctx)
+
+	// 业务员账号：只看自身名下（同部门的其他业务员不可见），口径与业务员列表的 VisibleChannelIDs 一致
+	ownChannels, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ?", adminID).Find(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(ownChannels) > 0 {
+		return channelCodes(ownChannels), false, nil
+	}
+
 	own, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	if len(own) == 0 {
-		// 未绑定业务员的账号：绑定公司时开放公司业务员对接渠道下的用户，否则无可见数据
+		// 未绑定业务部门的账号：绑定公司时开放公司业务部门对接业务员下的用户，否则无可见数据
 		return s.companyChannelCodes(ctx, db, adminID)
 	}
 
@@ -330,7 +341,7 @@ func (s *Service) visibleChannelCodes(ctx context.Context, adminID uint) (codes 
 }
 
 // companyChannelCodes 公司账号的数据权限口径：取当前管理员绑定的公司（promotion_company.admin_id），
-// 收集这些公司名下全部业务员（部门与业务员整棵树）对接渠道的编码，与渠道列表口径一致；
+// 收集这些公司名下全部业务部门（部门与业务部门整棵树）对接业务员的编码，与业务员列表口径一致；
 // 未绑定公司的账号返回空切片而非 nil，表示无任何可见数据而非不受限
 func (s *Service) companyChannelCodes(ctx context.Context, db *gorm.DB, adminID uint) (codes []string, unrestricted bool, err error) {
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
@@ -364,7 +375,7 @@ func (s *Service) companyChannelCodes(ctx context.Context, db *gorm.DB, adminID 
 	return channelCodes(channels), false, nil
 }
 
-// channelCodes 提取渠道记录上非空的编码集合
+// channelCodes 提取业务员记录上非空的编码集合
 func channelCodes(channels []model.PromotionChannel) []string {
 	codes := make([]string, 0, len(channels))
 	for _, ch := range channels {
@@ -395,7 +406,7 @@ func (s *Service) assertUserVisible(ctx context.Context, adminID uint, userID ui
 	return &user, nil
 }
 
-// descendantIDs 从业务员全量列表中，自给定的根节点向下收集自身与全部下级节点 ID
+// descendantIDs 从业务部门全量列表中，自给定的根节点向下收集自身与全部下级节点 ID
 // pid 指向自身或形成环路的节点将被跳过，避免异常数据导致死循环
 func descendantIDs(all []model.PromotionPromoter, roots []int64) []int64 {
 	childrenByPid := make(map[int64][]int64, len(all))

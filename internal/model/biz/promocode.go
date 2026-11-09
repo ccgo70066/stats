@@ -18,7 +18,7 @@ const (
 const PromocodeMaxLimitConfigName = "promocode_max_limit"
 
 // PayxPromocode 业务库促销码表
-// 由业务系统维护，本项目后台提供增删改查；所属用户的数据权限以用户渠道编码为准
+// 由业务系统维护，本项目后台提供增删改查；所属用户的数据权限以用户业务员编码为准
 type PayxPromocode struct {
 	ID          uint      `gorm:"column:id;primarykey" json:"id"`
 	UserID      int       `gorm:"column:user_id" json:"user_id"`

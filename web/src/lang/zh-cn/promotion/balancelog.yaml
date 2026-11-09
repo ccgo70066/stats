@@ -1,5 +1,5 @@
 id: id
-channelId: 渠道
+channelId: 业务员
 amount: 变更数
 before: 变更前
 after: 变更后
@@ -7,4 +7,4 @@ memo: 备注
 adminId: 操作人
 createtime: 创建时间
 adminUsername: 用户名
-promotionChannelName: 渠道名称
+promotionChannelName: 业务员名称
