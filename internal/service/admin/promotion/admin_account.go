@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
-
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -55,6 +54,7 @@ func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, pa
 		Nickname: nickname,
 		Password: string(hashed),
 		Status:   "enable",
+		Avatar:   new("/static/images/avatar.png"),
 	}
 	if err := gorm.G[model.Admin](tx).Create(ctx, &admin); err != nil {
 		return 0, fmt.Errorf("创建登录账号失败: %w", err)
