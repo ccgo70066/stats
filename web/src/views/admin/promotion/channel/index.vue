@@ -40,7 +40,7 @@ const tableRef = useTemplateRef('tableRef')
 // 编辑显示在外层（走渲染器内置的 edit 鉴权分支 auth('update')）；其余操作项过多，统一收进单个下拉按钮
 // 下拉子项各自按独立权限节点鉴权（set_score、balance_log、score_log、payment、delete）；删除为 confirm 子项，点击将弹二次确认框
 const optButtons: OptButton[] = [
-    ...getDefaultOptButtons(['edit']),
+    ...getDefaultOptButtons(['edit', 'delete']),
     {
         render: 'dropdown',
         name: 'more',
@@ -49,60 +49,60 @@ const optButtons: OptButton[] = [
         type: 'primary',
         icon: 'lucide-ellipsis',
         class: 'table-row-more',
-        children: [
-            {
-                render: 'tip',
-                name: 'set_score',
-                title: t('promotion.channel.setScore'),
-                text: '',
-                type: 'warning',
-                icon: 'lucide-trending-up',
-                display: () => auth('set_score'),
-                click: (row: TableRow) => {
-                    openSetScore(row)
-                },
-            },
-            {
-                render: 'tip',
-                name: 'balance_log',
-                title: t('promotion.channel.balanceLog'),
-                text: '',
-                type: 'success',
-                icon: 'lucide-coins',
-                display: () => auth('balance_log'),
-                click: (row: TableRow) => {
-                    openLog(row, 'balance_log')
-                },
-            },
-            {
-                render: 'tip',
-                name: 'score_log',
-                title: t('promotion.channel.scoreLog'),
-                text: '',
-                type: 'info',
-                icon: 'lucide-star',
-                display: () => auth('score_log'),
-                click: (row: TableRow) => {
-                    openLog(row, 'score_log')
-                },
-            },
-            {
-                render: 'tip',
-                name: 'payment',
-                title: t('promotion.channel.payment'),
-                text: '',
-                type: 'primary',
-                icon: 'lucide-credit-card',
-                display: () => auth('payment'),
-                click: (row: TableRow) => {
-                    openPayment(row)
-                },
-            },
-            ...getDefaultOptButtons(['delete']).map((btn) => ({
-                ...btn,
-                display: () => auth('delete'),
-            })),
-        ],
+        // children: [
+        //     {
+        //         render: 'tip',
+        //         name: 'set_score',
+        //         title: t('promotion.channel.setScore'),
+        //         text: '',
+        //         type: 'warning',
+        //         icon: 'lucide-trending-up',
+        //         display: () => auth('set_score'),
+        //         click: (row: TableRow) => {
+        //             openSetScore(row)
+        //         },
+        //     },
+        //     {
+        //         render: 'tip',
+        //         name: 'balance_log',
+        //         title: t('promotion.channel.balanceLog'),
+        //         text: '',
+        //         type: 'success',
+        //         icon: 'lucide-coins',
+        //         display: () => auth('balance_log'),
+        //         click: (row: TableRow) => {
+        //             openLog(row, 'balance_log')
+        //         },
+        //     },
+        //     {
+        //         render: 'tip',
+        //         name: 'score_log',
+        //         title: t('promotion.channel.scoreLog'),
+        //         text: '',
+        //         type: 'info',
+        //         icon: 'lucide-star',
+        //         display: () => auth('score_log'),
+        //         click: (row: TableRow) => {
+        //             openLog(row, 'score_log')
+        //         },
+        //     },
+        //     {
+        //         render: 'tip',
+        //         name: 'payment',
+        //         title: t('promotion.channel.payment'),
+        //         text: '',
+        //         type: 'primary',
+        //         icon: 'lucide-credit-card',
+        //         display: () => auth('payment'),
+        //         click: (row: TableRow) => {
+        //             openPayment(row)
+        //         },
+        //     },
+        //     ...getDefaultOptButtons(['delete']).map((btn) => ({
+        //         ...btn,
+        //         display: () => auth('delete'),
+        //     })),
+        // ],
     },
 ]
 
@@ -248,15 +248,15 @@ const tableManager = useTableManager({
                 showOverflowTooltip: true,
             },
             // 积分、余额、总收益、累计充值、累计人数、权重、创建时间仅展示，不再参与查询
-            { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('promotion.channel.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
+            // { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
+            // { label: t('promotion.channel.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
 
             { label: t('promotion.channel.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.channel.totalCount'), prop: 'total_count', align: 'center', operator: false, sortable: 'custom' },
             // { label: t('promotion.channel.userId'), prop: 'user_id', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: false, width: 80, sortable: 'custom' },
+            // { label: t('common.weigh'), prop: 'weigh', align: 'center', operator: false, width: 80, sortable: 'custom' },
             { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
             {
                 label: t('common.createdAt'),
@@ -270,7 +270,7 @@ const tableManager = useTableManager({
             { label: t('common.operate'), align: 'center', width: 120, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
-            sort: 'weigh',
+            sort: 'id',
             order: 'desc',
         },
         dblClickNotEditColumn: ['status'],
