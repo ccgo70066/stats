@@ -21,7 +21,6 @@ import (
 	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
 	repoCommon "github.com/ai-go-hub/ai-go-admin/internal/repository/common"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
-	"github.com/ai-go-hub/ai-go-admin/pkg/random"
 	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 
 	"gorm.io/gorm"
@@ -476,20 +475,15 @@ func uniqPrimaryKey(pks []string) []string {
 	return out
 }
 
-// channelCodeLength 渠道编码长度：6 位大写字母 + 数字
-const channelCodeLength = 6
-
 // channelAdminGroupID 新增推广渠道时自动创建的后台登录账号所属角色组 ID（推广渠道组）
 const channelAdminGroupID = uint(5)
 
-// Create 覆写通用创建方法: 渠道编码留空时自动生成并判重、指定时判重；等级未提交时默认 1 级；
+// Create 覆写通用创建方法: 渠道编码在落库后按 sqids 方案以主键 id 生成（天然唯一，无需提交与判重）；
+// 等级未提交时默认 1 级；
 // 并在同一事务内以前端输入的登录账号名创建 admin 账号（昵称取渠道名称，角色组为推广渠道），回填 admin_id
 func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[model.PromotionChannel], opts service.Options) error {
-	code, err := s.ensureUniqueCode(ctx, tri.Model.Code)
-	if err != nil {
-		return err
-	}
-	tri.Model.Code = code
+	// 编码不取提交值，统一在主键生成后由服务端编码回填
+	tri.Model.Code = nil
 
 	// 新增表单不携带等级，未提交时默认置 1 级（后续由充值结算、设置经验按门槛重算）
 	if tri.Model.Level == nil {
@@ -515,7 +509,17 @@ func (s *PromotionChannelService) Create(ctx context.Context, tri *bindx.Tri[mod
 		if len(opts.OmitFields) > 0 {
 			q = q.Omit(opts.OmitFields...)
 		}
-		return q.Create(ctx, m)
+		if err := q.Create(ctx, m); err != nil {
+			return err
+		}
+
+		// 主键生成后按 sqids 方案编码渠道编码并在同一事务内回填
+		code, err := encodeChannelCode(m.ID)
+		if err != nil {
+			return err
+		}
+		m.Code = &code
+		return tx.Model(m).UpdateColumn("code", code).Error
 	})
 }
 
@@ -717,62 +721,4 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 		}
 		return gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog)
 	})
-}
-
-// ensureUniqueCode 校验并归一化新增提交的渠道编码：留空时自动生成 6 位大写字母+数字编码直至全表唯一；
-// 指定时查重，与库内已有记录重复则报错
-func (s *PromotionChannelService) ensureUniqueCode(ctx context.Context, submitted *string) (*string, error) {
-	var code string
-	if submitted != nil {
-		code = strings.TrimSpace(*submitted)
-	}
-
-	if code == "" {
-		// 自动生成：碰撞重试设上限，避免异常数据下死循环
-		generated, err := s.generateUniqueCode(ctx)
-		if err != nil {
-			return nil, err
-		}
-		code = generated
-		return &code, nil
-	}
-
-	exists, err := s.codeTaken(ctx, code)
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		return nil, errors.New("渠道编码已存在，请重新打开表单自动生成")
-	}
-	return &code, nil
-}
-
-// GenerateCode 生成一个当前全表唯一的渠道编码，供前端点击新增时预览展示
-// 提交时仍会走 Create 的判重兜底，避免预览生成后到他处落库之间的并发碰撞
-func (s *PromotionChannelService) GenerateCode(ctx context.Context) (string, error) {
-	return s.generateUniqueCode(ctx)
-}
-
-// generateUniqueCode 循环生成候选编码直至未被库内已有记录占用，碰撞重试设上限避免死循环
-func (s *PromotionChannelService) generateUniqueCode(ctx context.Context) (string, error) {
-	for i := 0; i < 20; i++ {
-		candidate := random.ChannelCode(channelCodeLength)
-		exists, err := s.codeTaken(ctx, candidate)
-		if err != nil {
-			return "", err
-		}
-		if !exists {
-			return candidate, nil
-		}
-	}
-	return "", errors.New("渠道编码生成失败，请重试")
-}
-
-// codeTaken 检查编码是否已被库内已有渠道占用（trim 后精确匹配）
-func (s *PromotionChannelService) codeTaken(ctx context.Context, code string) (bool, error) {
-	count, err := gorm.G[model.PromotionChannel](s.repo.DB()).Where("code = ?", code).Count(ctx, "id")
-	if err != nil {
-		return false, err
-	}
-	return count > 0, nil
 }

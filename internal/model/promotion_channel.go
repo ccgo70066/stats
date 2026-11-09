@@ -20,7 +20,7 @@ type PromotionChannel struct {
 	AdminUsername string     `gorm:"-" json:"admin_username,omitempty"`
 	AdminPassword string     `gorm:"-" json:"admin_password,omitempty"`
 	Name          string     `gorm:"comment:渠道名称;type:varchar(255);not null;default:''" json:"name" binding:"required"`
-	Code          *string    `gorm:"comment:渠道编码;type:varchar(255);default:'';uniqueIndex:uk_promotion_channel_code" json:"code"` // 渠道编码：新增时留空由服务端自动生成（6 位大写字母 + 数字）并提交时判重，生成后不允许修改
+	Code          *string    `gorm:"comment:渠道编码;type:varchar(255);default:'';uniqueIndex:uk_promotion_channel_code" json:"code"` // 渠道编码：新增落库后由服务端按 sqids 方案以主键 id 自动生成（最小 4 位），生成后不允许修改
 	Score         *float64   `gorm:"comment:积分;type:decimal(20,2)" json:"score"`
 	Level         *int       `gorm:"comment:等级;type:int;default:0;index" json:"level"`
 	Balance       float64    `gorm:"comment:余额;type:decimal(10,2);not null;default:0" json:"balance"`

@@ -39,17 +39,6 @@ export function getMyChannelIdentity() {
 }
 
 /**
- * 生成一个唯一渠道编码
- * 点击新增渠道时自动展示；提交时后端仍会再次判重兜底
- */
-export function generateChannelCode() {
-    return request<{ code: string }>({
-        url: '/admin/promotion/channel/generate_code',
-        method: 'GET',
-    })
-}
-
-/**
  * 获取比例类型促销码的封顶值
  * 取业务库 aa_config 中 promocode_max_limit 配置，供促销码表单在「比例」类型下限制数值输入上限
  * @returns max_limit=封顶值，enabled=配置是否存在且可解析（不存在时前端不设上限）

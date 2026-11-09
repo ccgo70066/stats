@@ -100,9 +100,6 @@ func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 	// 当前登录管理员绑定的推广公司与业务员：供前端新增/编辑渠道时锁定对应字段
 	group.GET("/identity", middleware.AdminAuth(), h.GetMyIdentity)
-
-	// 生成一个唯一渠道编码：供前端点击新增时自动展示（提交时后端仍会判重兜底）
-	group.GET("/generate_code", middleware.AdminAuth(), h.GenerateCode)
 }
 
 // BalanceLogs 指定渠道的收益变动记录
@@ -218,17 +215,6 @@ func (h *PromotionChannelHandler) GetMyIdentity(c *gin.Context) {
 	}
 
 	httpx.Success(c, httpx.WithData(identity))
-}
-
-// GenerateCode 生成并返回一个当前唯一的渠道编码，供前端新增表单自动展示
-func (h *PromotionChannelHandler) GenerateCode(c *gin.Context) {
-	code, err := h.svc.GenerateCode(c.Request.Context())
-	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("生成渠道编码失败: "+err.Error()))
-		return
-	}
-
-	httpx.Success(c, httpx.WithData(gin.H{"code": code}))
 }
 
 // SetScore 设置渠道经验: 以所选等级的充值门槛覆盖渠道经验并重算等级，变更原因记入积分变动日志

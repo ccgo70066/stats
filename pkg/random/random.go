@@ -29,22 +29,6 @@ func FastInt(min, max int) int {
 	return min + mathrand.IntN(max-min)
 }
 
-// channelCodeChars 渠道编码字符集：小写字母 + 数字，剔除易混淆的 I、L、O、1、0
-const channelCodeChars = "abcdefghjkmnpqrstuvwxyz23456789"
-
-// ChannelCode 返回指定长度的随机渠道编码（大写字母 + 数字）
-// 基于 crypto/rand 逐位取值，可直接用于业务唯一编码的生成
-func ChannelCode(length int) string {
-	if length <= 0 {
-		return ""
-	}
-	buf := make([]byte, length)
-	for i := range buf {
-		buf[i] = channelCodeChars[Int(0, len(channelCodeChars))]
-	}
-	return string(buf)
-}
-
 // RGB 返回随机 RGB 颜色
 // tone:light=浅色,dark=深色
 func RGB(tone string) color.Color {
