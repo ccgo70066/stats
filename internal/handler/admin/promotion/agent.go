@@ -36,11 +36,12 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id"},
 		}),
-		// 预加载所属公司 / 业务部门 / 业务员（公司、部门取代理直接归属列，业务员经 code 关联），供列表展示归属名称
+		// 预加载归属信息：代理无 channel 外键，统一以 code 关联到业务员（PromotionChannel），
+		// 再沿业务员的 company_id/promoter_id 嵌套预加载所属公司与业务部门，保证列表展示的公司/部门/业务员均来自 code 关联链
 		handler.WithPreloads([]repository.Preload{
-			{Association: "PromotionCompany"},
-			{Association: "PromotionPromoter"},
 			{Association: "PromotionChannel"},
+			{Association: "PromotionChannel.PromotionCompany"},
+			{Association: "PromotionChannel.PromotionPromoter"},
 		}),
 		// 数据权限（口径对齐代理统计）：代理以 code 列（即业务员编码）归属，超管不受限，
 		// 业务员只看自身、业务部门看自身与下级、公司看名下业务部门，其余账号零可见；写操作额外校验目标行归属
