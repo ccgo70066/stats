@@ -52,20 +52,19 @@ const logColumns = (type: AgentLogType): TableColumn[] => {
     const changeProp = type == 'score_log' ? 'score' : 'amount'
 
     return [
-        { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 80, sortable: 'custom' },
-        { label: t(`${lang}.${changeProp}`), prop: changeProp, align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-        { label: t(`${lang}.before`), prop: 'before', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-        { label: t(`${lang}.after`), prop: 'after', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+        { label: 'ID', prop: 'id', align: 'center', operator: false, width: 80, sortable: 'custom' },
+        { label: t(`${lang}.${changeProp}`), prop: changeProp, align: 'center', operator: false, sortable: 'custom' },
+        { label: t(`${lang}.before`), prop: 'before', align: 'center', operator: false, sortable: 'custom' },
+        { label: t(`${lang}.after`), prop: 'after', align: 'center', operator: false, sortable: 'custom' },
         {
             label: t(`${lang}.memo`),
             prop: 'memo',
             align: 'center',
-            operator: 'ILIKE',
+            operator: false,
             sortable: false,
             quickSearch: true,
             showOverflowTooltip: true,
         },
-        { label: t(`${lang}.adminUsername`), prop: 'admin.username', align: 'center', operator: 'ILIKE', render: 'tags' },
         {
             label: t(`${lang}.createtime`),
             prop: 'createtime',
@@ -73,7 +72,7 @@ const logColumns = (type: AgentLogType): TableColumn[] => {
             width: 170,
             sortable: 'custom',
             // createtime 存的是秒级时间戳，仅展示为时间日期，不参与公共搜索
-            operator: false,
+            operator: 'BETWEEN',
             formatter: (row: TableRow, _column: TableColumnCtx<TableRow>, cellValue: any) =>
                 cellValue ? dayjs.unix(Number(cellValue)).format('YYYY-MM-DD HH:mm:ss') : cellValue,
         },

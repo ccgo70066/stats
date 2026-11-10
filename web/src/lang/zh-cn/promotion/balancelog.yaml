@@ -6,5 +6,5 @@ after: 变更后
 memo: 备注
 adminId: 操作人
 createtime: 创建时间
-adminUsername: 用户名
+adminUsername: 操作人
 promotionChannelName: 业务员名称
