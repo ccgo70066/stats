@@ -23,6 +23,7 @@ const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/agent/'),
     table: {
         column: [
+            { label: t('stats.agent.agentUserId'), prop: 'promotion_agent.user_id', align: 'center', operator: 'eq' },
             // 公司 / 业务部门仅作公共搜索条件（筛选专用隐藏列，远程下拉严格级联：先选公司再选业务部门）：
             // 经关联字段 promotion_agent.* 下发子查询，与数据权限口径天然取交集
             {
@@ -95,7 +96,6 @@ const tableManager = useTableManager({
                 },
             },
             // 代理用户ID：代理绑定用户（promotion_agent.user_id），非统计行 agent_id 自增主键；单个精确查询（eq）
-            { label: t('stats.agent.agentUserId'), prop: 'promotion_agent.user_id', align: 'center', operator: 'eq' },
             // 分成比例范围查询（BETWEEN），置于日期之前
             {
                 label: t('stats.agent.date'),
@@ -124,6 +124,7 @@ const tableManager = useTableManager({
             sort: 'id',
             order: 'desc',
         },
+        dblClickNotEditColumn: ['all'],
     },
 })
 

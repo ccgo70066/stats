@@ -130,6 +130,7 @@ const tableManager = useTableManager({
     table: {
         column: [
             { type: 'selection', align: 'center', operator: false },
+            { label: t('promotion.agent.agentUserId'), prop: 'user_id', align: 'center', operator: 'eq', sortable: 'custom' },
             // 公司 → 业务部门 三级联动筛选专用隐藏列（业务员级见下方「业务员推广码」之后的隐藏列）：
             // 严格级联（未选上级禁用下级、上级变化清空下级），选项由各 options 接口按角色数据权限收窄，绑定身份时对应层级自动锁定并隐藏
             {
@@ -227,8 +228,6 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            // 代理用户ID（原绑定用户）单个精确查询（eq）
-            { label: t('promotion.agent.agentUserId'), prop: 'user_id', align: 'center', operator: 'eq', sortable: 'custom' },
             // 以下指标列仅作展示与排序，不提供查询条件（operator: false 从公共搜索中剔除）；代理等级仍保留 BETWEEN 查询
             { label: t('promotion.agent.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.agent.agentLevel'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
@@ -236,7 +235,7 @@ const tableManager = useTableManager({
             { label: t('promotion.agent.totalCount'), prop: 'total_count', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.agent.totalShare'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.agent.shareBalance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
+            // { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
             {
                 label: t('promotion.agent.registerTime'),
                 prop: 'created_at',
@@ -272,7 +271,7 @@ const cascade = usePromotionCascade(tableManager, {
     promoter: 'promoter_id',
     channel: 'code',
     channelValueIsCode: true,
-    })
+})
 
 tableManager.initCtx()
 tableManager.getData()

@@ -251,7 +251,7 @@ const tableManager = useTableManager({
             // { label: t('promotion.channel.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
             // { label: t('promotion.channel.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             // { label: t('promotion.channel.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
+            // { label: t('promotion.channel.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
 
             { label: t('promotion.channel.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.channel.totalCount'), prop: 'total_count', align: 'center', operator: false, sortable: 'custom' },

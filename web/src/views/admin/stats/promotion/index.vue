@@ -121,6 +121,7 @@ const tableManager = useTableManager({
             sort: 'id',
             order: 'desc',
         },
+        dblClickNotEditColumn: ['all'],
     },
 })
 
