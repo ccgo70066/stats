@@ -27,6 +27,7 @@ import { useTableManager } from '@/hooks/useTableManager'
 import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { auth } from '@/utils/common'
 import { cloneDeep } from 'lodash-es'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DialogForm from './dialogForm.vue'
 import LogDialog from './logDialog.vue'
@@ -175,10 +176,10 @@ const tableManager = useTableManager({
                 },
             },
             // 列表展示字段按需求顺序：所属公司、所属部门、所属业务员、业务员推广码、代理用户ID、积分、代理等级、累计充值、累计人数、总分成、分成余额、状态、注册时间
-            // 所属公司 / 所属部门 / 所属业务员 经预加载关联取名展示，不参与查询（查询由上方隐藏列与下方业务员隐藏列承担）
+            // 所属公司 / 所属部门 / 所属业务员 均由 code 关联到业务员后取其归属（promotion_channel → 公司/业务部门），不参与查询（查询由下方隐藏列承担）
             {
                 label: t('promotion.agent.agentCompany'),
-                prop: 'promotion_company.name',
+                prop: 'promotion_channel.promotion_company.name',
                 align: 'center',
                 operator: false,
                 render: 'tags',
@@ -186,7 +187,7 @@ const tableManager = useTableManager({
             },
             {
                 label: t('promotion.agent.agentPromoter'),
-                prop: 'promotion_promoter.name',
+                prop: 'promotion_channel.promotion_promoter.name',
                 align: 'center',
                 operator: false,
                 render: 'tags',
@@ -271,7 +272,7 @@ const cascade = usePromotionCascade(tableManager, {
     promoter: 'promoter_id',
     channel: 'code',
     channelValueIsCode: true,
-})
+    })
 
 tableManager.initCtx()
 tableManager.getData()
