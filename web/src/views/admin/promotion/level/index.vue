@@ -28,7 +28,7 @@ const tableManager = useTableManager({
     table: {
         column: [
             { type: 'selection', align: 'center', operator: false },
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
+            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
             {
                 label: t('promotion.level.name'),
                 prop: 'name',
@@ -38,15 +38,15 @@ const tableManager = useTableManager({
                 quickSearch: true,
                 showOverflowTooltip: true,
             },
-            { label: t('promotion.level.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.level.score'), prop: 'score', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.level.giveRate'), prop: 'give_rate', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.level.level'), prop: 'level', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.level.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.level.giveRate'), prop: 'give_rate', align: 'center', operator: false, sortable: 'custom' },
             { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
             {
                 label: t('common.createdAt'),
                 prop: 'created_at',
                 align: 'center',
-                operator: 'BETWEEN',
+                operator: false,
                 render: 'datetime',
                 width: 160,
                 sortable: 'custom',
@@ -59,6 +59,8 @@ const tableManager = useTableManager({
             order: 'asc',
         },
         dblClickNotEditColumn: ['status'],
+        // 等级数据量小，进入页面不自动展开公共搜索表单，需要时由表头按钮切换
+        showComSearch: false,
     },
     form: {
         defaultItems: {
