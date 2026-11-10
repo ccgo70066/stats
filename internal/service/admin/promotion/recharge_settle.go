@@ -128,27 +128,24 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount, income,
 	scoreBefore, scoreAfter, balanceBefore, balanceAfter float64) error {
 	memo := fmt.Sprintf("业务员充值%.2f", amount)
-	now := time.Now().Unix()
 
 	scoreLog := model.PromotionScoreLog{
-		ChannelID:  channelID,
-		Score:      amount,
-		Before:     scoreBefore,
-		After:      scoreAfter,
-		Memo:       &memo,
-		Createtime: &now,
+		ChannelID: channelID,
+		Score:     amount,
+		Before:    scoreBefore,
+		After:     scoreAfter,
+		Memo:      &memo,
 	}
 	if err := gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog); err != nil {
 		return fmt.Errorf("写入积分变动日志: %w", err)
 	}
 
 	balanceLog := model.PromotionBalancelog{
-		ChannelID:  channelID,
-		Amount:     income,
-		Before:     balanceBefore,
-		After:      balanceAfter,
-		Memo:       &memo,
-		Createtime: &now,
+		ChannelID: channelID,
+		Amount:    income,
+		Before:    balanceBefore,
+		After:     balanceAfter,
+		Memo:      &memo,
 	}
 	if err := gorm.G[model.PromotionBalancelog](tx).Create(ctx, &balanceLog); err != nil {
 		return fmt.Errorf("写入收益变动日志: %w", err)
@@ -232,27 +229,24 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 	}
 
 	memo := fmt.Sprintf("代理充值%.2f", amount)
-	now := time.Now().Unix()
 
 	scoreLog := model.PromotionAgentScoreLog{
-		AgentID:    agentID,
-		Score:      amount,
-		Before:     scoreBefore,
-		After:      scoreAfter,
-		Memo:       &memo,
-		Createtime: &now,
+		AgentID: agentID,
+		Score:   amount,
+		Before:  scoreBefore,
+		After:   scoreAfter,
+		Memo:    &memo,
 	}
 	if err := gorm.G[model.PromotionAgentScoreLog](tx).Create(ctx, &scoreLog); err != nil {
 		return fmt.Errorf("写入代理积分变动日志: %w", err)
 	}
 
 	balanceLog := model.PromotionAgentBalancelog{
-		AgentID:    agentID,
-		Amount:     income,
-		Before:     balanceBefore,
-		After:      balanceAfter,
-		Memo:       &memo,
-		Createtime: &now,
+		AgentID: agentID,
+		Amount:  income,
+		Before:  balanceBefore,
+		After:   balanceAfter,
+		Memo:    &memo,
 	}
 	if err := gorm.G[model.PromotionAgentBalancelog](tx).Create(ctx, &balanceLog); err != nil {
 		return fmt.Errorf("写入代理收益变动日志: %w", err)

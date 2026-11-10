@@ -83,12 +83,13 @@
                         />
                     </el-form-item>
 
-                    <el-form-item :label="t('promotion.score.log.createtime')" prop="createtime">
-                        <el-time-picker
+                    <el-form-item :label="t('promotion.score.log.created_at')" prop="created_at">
+                        <el-date-picker
                             class="w100"
-                            v-model="formItems.createtime"
-                            value-format="HH:mm:ss"
-                            :placeholder="t('common.pleaseSelect', { field: t('promotion.score.log.createtime') })"
+                            v-model="formItems.created_at"
+                            type="datetime"
+                            value-format="YYYY-MM-DD HH:mm:ss"
+                            :placeholder="t('common.pleaseSelect', { field: t('promotion.score.log.created_at') })"
                         />
                     </el-form-item>
                 </el-form>

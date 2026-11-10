@@ -5,6 +5,6 @@ before: before
 after: after
 memo: memo
 adminId: admin_id
-createtime: createtime
+created_at: created at
 adminUsername: adminUsername
 promotionChannelName: promotionChannelName

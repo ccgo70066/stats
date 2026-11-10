@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
@@ -820,16 +819,14 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 			return err
 		}
 
-		now := time.Now().Unix()
 		operator := int64(adminID)
 		scoreLog := model.PromotionScoreLog{
-			ChannelID:  int64(channel.ID),
-			Score:      after - before,
-			Before:     before,
-			After:      after,
-			Memo:       &memo,
-			AdminID:    &operator,
-			Createtime: &now,
+			ChannelID: int64(channel.ID),
+			Score:     after - before,
+			Before:    before,
+			After:     after,
+			Memo:      &memo,
+			AdminID:   &operator,
 		}
 		return gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog)
 	})

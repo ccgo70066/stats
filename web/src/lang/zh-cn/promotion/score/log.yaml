@@ -5,6 +5,6 @@ before: 变更前积分
 after: 变更后积分
 memo: 备注
 adminId: 操作人
-createtime: 创建时间
+created_at: 创建时间
 adminUsername: 操作人
 promotionChannelName: 业务员名称

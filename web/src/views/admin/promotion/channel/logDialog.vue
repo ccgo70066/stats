@@ -22,8 +22,6 @@ import { ChannelLogAPI, type ChannelLogType } from '@/api/admin/promotion'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
-import { dayjs } from 'element-plus'
-import type { TableColumnCtx } from 'element-plus'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -68,15 +66,14 @@ const logColumns = (type: ChannelLogType): TableColumn[] => {
         },
         { label: t(`${lang}.adminUsername`), prop: 'admin.username', align: 'center', operator: 'ILIKE', render: 'tags' },
         {
-            label: t(`${lang}.createtime`),
-            prop: 'createtime',
+            label: t(`${lang}.created_at`),
+            prop: 'created_at',
             align: 'center',
-            width: 170,
+            width: 160,
             sortable: 'custom',
-            // createtime 存的是秒级时间戳，仅展示为时间日期，不参与公共搜索
+            // created_at 存 datetime，仅展示为时间日期，不参与公共搜索
             operator: false,
-            formatter: (row: TableRow, _column: TableColumnCtx<TableRow>, cellValue: any) =>
-                cellValue ? dayjs.unix(Number(cellValue)).format('YYYY-MM-DD HH:mm:ss') : cellValue,
+            render: 'datetime',
         },
     ]
 }

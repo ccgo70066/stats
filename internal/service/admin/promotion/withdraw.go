@@ -549,17 +549,15 @@ func refundWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionWithdr
 	}
 
 	operator := int64(adminID)
-	now := time.Now().Unix()
 	// memo 列为 varchar(255)，而审核原因最长可达 255 字符，拼接前先截断避免整笔驳回因写日志失败而回滚
 	memo := fmt.Sprintf("提现驳回退回：%s（%s）", row.WithdrawNo, clampRunes(remark, 180))
 	log := model.PromotionBalancelog{
-		ChannelID:  row.ChannelID,
-		Amount:     row.Amount,
-		Before:     before,
-		After:      after,
-		Memo:       &memo,
-		AdminID:    &operator,
-		Createtime: &now,
+		ChannelID: row.ChannelID,
+		Amount:    row.Amount,
+		Before:    before,
+		After:     after,
+		Memo:      &memo,
+		AdminID:   &operator,
 	}
 	if err := gorm.G[model.PromotionBalancelog](tx).Create(ctx, &log); err != nil {
 		return fmt.Errorf("写入提现退回日志: %w", err)
@@ -610,15 +608,13 @@ func (s *PromotionWithdrawService) freeze(ctx context.Context, row *model.Promot
 			return fmt.Errorf("写入提现单: %w", err)
 		}
 
-		now := time.Now().Unix()
 		memo := fmt.Sprintf("提现冻结：%s（%s）", row.WithdrawNo, withdrawTypeName(row.Type))
 		log := model.PromotionBalancelog{
-			ChannelID:  row.ChannelID,
-			Amount:     -row.Amount,
-			Before:     channel.Balance,
-			After:      balanceAfter,
-			Memo:       &memo,
-			Createtime: &now,
+			ChannelID: row.ChannelID,
+			Amount:    -row.Amount,
+			Before:    channel.Balance,
+			After:     balanceAfter,
+			Memo:      &memo,
 		}
 		if err := gorm.G[model.PromotionBalancelog](tx).Create(ctx, &log); err != nil {
 			return fmt.Errorf("写入提现冻结日志: %w", err)

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
@@ -281,16 +280,14 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 			return err
 		}
 
-		now := time.Now().Unix()
 		operator := int64(adminID)
 		scoreLog := model.PromotionAgentScoreLog{
-			AgentID:    int64(agent.ID),
-			Score:      after - before,
-			Before:     before,
-			After:      after,
-			Memo:       &memo,
-			AdminID:    &operator,
-			Createtime: &now,
+			AgentID: int64(agent.ID),
+			Score:   after - before,
+			Before:  before,
+			After:   after,
+			Memo:    &memo,
+			AdminID: &operator,
 		}
 		return gorm.G[model.PromotionAgentScoreLog](tx).Create(ctx, &scoreLog)
 	})
