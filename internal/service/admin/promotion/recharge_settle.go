@@ -19,7 +19,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// RechargeSettle 业务员充值结算：按「业务员编码 + 日期」把新增充值金额累加到运营统计，
+// RechargeSettle 业务员充值结算：按「业务员编码 + 日期」把新增充值金额累加到运营统计与推广统计，
 // 并为业务员累计充值流水与经验、按等级赠送比例结算收益到余额与总收益，
 // 同时留下收益变动与积分变动两条日志；消息带 agent_id 时在同一事务内同构结算代理侧
 //
@@ -30,17 +30,20 @@ import (
 //   - 等级按累加后的经验对照等级门槛重算，口径与 SetScore 一致（取启用等级中门槛不超过经验的最大等级，无匹配归 0）；
 //   - 代理侧以 total_recharge 累计本次充值流水，积分日志记其前后变化，收益累加到 balance 与 total_amount，
 //     等级按累加后的 total_recharge 对照 promotion_level.score 门槛重算；
+//   - 推广统计与代理统计各自累加当日行的 today_recharge，使推送当天即可在两页看到数据，
+//     推广统计的其余统计列仍由每日定时任务按业务库全量口径重建；
 //   - 全部写库动作在同一事务内完成，任一环节失败整体回滚，重试时不会留下半笔账
 type RechargeSettle struct {
-	statsRepo      *repoStats.StatsOperationRepository
-	channelRepo    *repoPromotion.PromotionChannelRepository
-	statsAgentRepo *repoStats.StatsAgentRepository
+	statsRepo          *repoStats.StatsOperationRepository
+	statsPromotionRepo *repoStats.StatsPromotionRepository
+	channelRepo        *repoPromotion.PromotionChannelRepository
+	statsAgentRepo     *repoStats.StatsAgentRepository
 }
 
 // NewRechargeSettle 创建业务员充值结算实例
 // 仓储由调用方注入以保持分层依赖方向
-func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, channelRepo *repoPromotion.PromotionChannelRepository, statsAgentRepo *repoStats.StatsAgentRepository) *RechargeSettle {
-	return &RechargeSettle{statsRepo: statsRepo, channelRepo: channelRepo, statsAgentRepo: statsAgentRepo}
+func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, statsPromotionRepo *repoStats.StatsPromotionRepository, channelRepo *repoPromotion.PromotionChannelRepository, statsAgentRepo *repoStats.StatsAgentRepository) *RechargeSettle {
+	return &RechargeSettle{statsRepo: statsRepo, statsPromotionRepo: statsPromotionRepo, channelRepo: channelRepo, statsAgentRepo: statsAgentRepo}
 }
 
 // Settle 结算一条充值消息，业务员编码未匹配到业务员、带 agent_id 但主键与绑定用户 ID 均未匹配到代理、日期非法均返回错误，交由队列驱动重试
@@ -96,6 +99,11 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 		// 运营统计的当日充值金额，与本结算同事务保证两张表不错账
 		acc := repoStats.OperationAccumulate{Amount: msg.Amount}
 		if err := s.statsRepo.AccumulateDailyTx(ctx, tx, day, int64(channel.ID), acc); err != nil {
+			return err
+		}
+
+		// 推广统计的当日团队充值同样实时累加，避免推送当天推广统计无数据
+		if err := s.statsPromotionRepo.AccumulateRechargeTx(ctx, tx, day, int64(channel.ID), msg.Amount); err != nil {
 			return err
 		}
 

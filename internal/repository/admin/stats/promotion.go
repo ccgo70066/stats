@@ -7,8 +7,8 @@ import (
 
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
-
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // StatsPromotionRepository 推广统计仓储
@@ -41,6 +41,43 @@ func (r *StatsPromotionRepository) ReplaceDaily(ctx context.Context, day time.Ti
 		}
 		return nil
 	})
+}
+
+// AccumulateRechargeTx 在调用方已有的事务上按业务员与统计日累加当日团队充值（today_recharge），当日无行则新建
+// 与 StatsAgentRepository.AccumulateRechargeTx 同构，保持「先查后写」口径，兼容未建 (channel_id, date) 唯一索引的库；
+// 日期列为 date 类型，按「当日零点 ≤ date < 次日零点」的区间匹配避开跨方言的日期等值比较差异；
+// 累加用 COALESCE 兼容充值列为 NULL 的存量行，写法在 MySQL / PostgreSQL 均成立；
+// 新建行只填当日充值，其余统计列留给每日定时任务按业务库全量口径重建
+func (r *StatsPromotionRepository) AccumulateRechargeTx(ctx context.Context, tx *gorm.DB, day time.Time, channelID int64, amount float64) error {
+	next := day.AddDate(0, 0, 1)
+	where := "date >= ? AND date < ? AND channel_id = ?"
+	args := []any{day, next, channelID}
+
+	count, err := gorm.G[model.StatsPromotion](tx).Where(where, args...).Count(ctx, "id")
+	if err != nil {
+		return fmt.Errorf("查询当日推广统计行: %w", err)
+	}
+	if count == 0 {
+		row := model.StatsPromotion{
+			ChannelID:     new(channelID),
+			Date:          new(day),
+			TodayRecharge: new(amount),
+		}
+		if err := gorm.G[model.StatsPromotion](tx).Create(ctx, &row); err != nil {
+			return fmt.Errorf("新建推广统计行: %w", err)
+		}
+		return nil
+	}
+
+	if _, err := gorm.G[model.StatsPromotion](tx).Where(where, args...).Set(
+		clause.Assignment{
+			Column: clause.Column{Name: "today_recharge"},
+			Value:  gorm.Expr("COALESCE(today_recharge, 0) + ?", amount),
+		},
+	).Update(ctx); err != nil {
+		return fmt.Errorf("累加业务员 %d 当日充值统计: %w", channelID, err)
+	}
+	return nil
 }
 
 // dailyBatchSize 每日统计批量写入的分批大小
