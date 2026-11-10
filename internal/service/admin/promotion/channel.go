@@ -197,9 +197,10 @@ func deletePayment(ctx context.Context, tx *gorm.DB, channelID, typ string) erro
 // ChannelIdentity 当前登录管理员在推广体系中的绑定身份，供前端把公司 / 业务部门 / 业务员三联筛选
 // 默认为自身并隐藏对应字段（新增 / 编辑表单同样据此锁定）；某项为 0 表示该层级不锁定，字段保持自由选择
 type ChannelIdentity struct {
-	CompanyID  int64 `json:"company_id"`
-	PromoterID int64 `json:"promoter_id"`
-	ChannelID  int64 `json:"channel_id"` // 仅当账号恰好绑定一条业务员记录时返回，绑定多条时无法用单值表达，交回自由选择
+	CompanyID   int64  `json:"company_id"`
+	PromoterID  int64  `json:"promoter_id"`
+	ChannelID   int64  `json:"channel_id"`   // 仅当账号恰好绑定一条业务员记录时返回，绑定多条时无法用单值表达，交回自由选择
+	ChannelCode string `json:"channel_code"` // 绑定业务员记录的编码，供以 code 归属的列表（如推广代理）锁定第三级业务员筛选
 }
 
 // MyIdentity 解析当前登录管理员绑定的推广公司、业务部门与业务员，口径见 binding（由窄到宽：业务员 → 业务部门 → 公司）
@@ -209,18 +210,19 @@ func (s *PromotionChannelService) MyIdentity(ctx context.Context, adminID uint) 
 	if err != nil {
 		return nil, err
 	}
-	return &ChannelIdentity{CompanyID: b.lockCompanyID, PromoterID: b.lockPromoterID, ChannelID: b.lockChannelID}, nil
+	return &ChannelIdentity{CompanyID: b.lockCompanyID, PromoterID: b.lockPromoterID, ChannelID: b.lockChannelID, ChannelCode: b.lockChannelCode}, nil
 }
 
 // promotionBinding 当前管理员的推广体系绑定身份：可见集合 + 可用于前端锁定的单值绑定
 // unrestricted 为 true 表示超管不受限；集合为空切片表示无任何可见数据而非不受限
 type promotionBinding struct {
-	unrestricted   bool   // 超管不受限，两个集合均无意义
-	channelIDs     []uint // 可见业务员主键
-	promoterIDs    []uint // 可见业务部门主键
-	lockCompanyID  int64  // 锁定为自身的公司 ID，0 表示不锁定
-	lockPromoterID int64  // 锁定为自身的业务部门 ID，0 表示不锁定
-	lockChannelID  int64  // 锁定为自身的业务员 ID，0 表示不锁定
+	unrestricted    bool   // 超管不受限，两个集合均无意义
+	channelIDs      []uint // 可见业务员主键
+	promoterIDs     []uint // 可见业务部门主键
+	lockCompanyID   int64  // 锁定为自身的公司 ID，0 表示不锁定
+	lockPromoterID  int64  // 锁定为自身的业务部门 ID，0 表示不锁定
+	lockChannelID   int64  // 锁定为自身的业务员 ID，0 表示不锁定
+	lockChannelCode string // 锁定为自身的业务员编码，空表示不锁定（供以 code 归属的列表锁定业务员）
 }
 
 // binding 解析绑定身份与可见集合，命中即止（窄口径优先）：
@@ -249,6 +251,7 @@ func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*p
 		b.promoterIDs = promoterIDsOf(channels)
 		if len(channels) == 1 {
 			b.lockChannelID = int64(channels[0].ID)
+			b.lockChannelCode = strings.TrimSpace(util.FromPtr(channels[0].Code))
 			b.lockPromoterID = channels[0].PromoterID
 			b.lockCompanyID = channels[0].CompanyID
 		}

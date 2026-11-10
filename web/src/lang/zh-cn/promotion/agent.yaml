@@ -1,5 +1,17 @@
 userId: 绑定用户
+agentUserId: 代理用户ID
 code: 业务员编码
+companyName: 公司
+promoterName: 业务部门
+channelName: 业务员
+agentCompany: 所属公司
+agentPromoter: 所属部门
+agentChannel: 所属业务员
+promotionCode: 业务员推广码
+agentLevel: 代理等级
+totalShare: 总分成
+shareBalance: 分成余额
+registerTime: 注册时间
 balance: 余额
 totalAmount: 总收益
 score: 积分

@@ -31,11 +31,14 @@ export interface PromotionCascadeOptions {
     // 第三级字段是否就是业务员本身（默认 true）：false 表示该页第三级并非业务员记录（如以代理为行），
     // 此时不按 identity.channel_id 锁定与隐藏（业务员 ID 并非该字段的取值），可见范围仍由后端数据权限收口
     lockChannelId?: boolean
+    // 第三级字段是否以业务员「编码」而非主键 ID 为值（默认 false）：为 true 时（如推广代理页以 code 归属业务员），
+    // 绑定业务员账号的第三级锁定改用 identity.channel_code 回填，下拉项也需以 code 为 pk
+    channelValueIsCode?: boolean
 }
 
 // /identity 返回当前登录账号绑定的推广体系身份，模块级缓存：多页复用同一结果
 // 查询失败按未绑定处理（不锁定）并清除缓存，下次进入页面可重试；切换账号必然重新登录刷新页面，缓存天然失效
-let identityPromise: Promise<{ company_id: number; promoter_id: number; channel_id: number }> | null = null
+let identityPromise: Promise<{ company_id: number; promoter_id: number; channel_id: number; channel_code: string }> | null = null
 const loadChannelIdentity = () => {
     if (!identityPromise) {
         identityPromise = getMyChannelIdentity()
@@ -43,10 +46,11 @@ const loadChannelIdentity = () => {
                 company_id: res.data.data.company_id ?? 0,
                 promoter_id: res.data.data.promoter_id ?? 0,
                 channel_id: res.data.data.channel_id ?? 0,
+                channel_code: res.data.data.channel_code ?? '',
             }))
             .catch(() => {
                 identityPromise = null
-                return { company_id: 0, promoter_id: 0, channel_id: 0 }
+                return { company_id: 0, promoter_id: 0, channel_id: 0, channel_code: '' }
             })
     }
     return identityPromise
@@ -57,6 +61,7 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     const promoterProp = options.promoter ?? 'promoter_id'
     const channelProp = options.channel ?? 'channel_id'
     const lockChannelId = options.lockChannelId ?? true
+    const channelValueIsCode = options.channelValueIsCode ?? false
 
     // 空值判定：''/null/undefined 视为未选中
     const isBlank = (val: unknown) => val === '' || val === null || val === undefined
@@ -75,9 +80,12 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     const lockedCompanyId = ref(0)
     const lockedPromoterId = ref(0)
     const lockedChannelId = ref(0)
+    const lockedChannelCode = ref('')
     const companyLocked = computed(() => lockedCompanyId.value > 0)
     const promoterLocked = computed(() => lockedPromoterId.value > 0)
-    const channelLocked = computed(() => lockChannelId && lockedChannelId.value > 0)
+    // 第三级锁定值：默认为业务员主键 ID，以 code 归属的页面则为编码
+    const channelLockValue = computed<string | number>(() => (channelValueIsCode ? lockedChannelCode.value : lockedChannelId.value))
+    const channelLocked = computed(() => lockChannelId && (channelValueIsCode ? lockedChannelCode.value !== '' : lockedChannelId.value > 0))
 
     loadChannelIdentity().then((identity) => {
         if (identity.company_id > 0) {
@@ -88,9 +96,16 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
             lockedPromoterId.value = identity.promoter_id
             manager.comSearch.form[promoterProp] = identity.promoter_id
         }
-        if (lockChannelId && identity.channel_id > 0) {
-            lockedChannelId.value = identity.channel_id
-            manager.comSearch.form[channelProp] = identity.channel_id
+        if (lockChannelId) {
+            if (channelValueIsCode) {
+                if (identity.channel_code !== '') {
+                    lockedChannelCode.value = identity.channel_code
+                    manager.comSearch.form[channelProp] = identity.channel_code
+                }
+            } else if (identity.channel_id > 0) {
+                lockedChannelId.value = identity.channel_id
+                manager.comSearch.form[channelProp] = identity.channel_id
+            }
         }
     })
 
@@ -113,7 +128,7 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     watch(
         () => manager.comSearch.form[channelProp],
         (val) => {
-            if (channelLocked.value && isBlank(val)) manager.comSearch.form[channelProp] = lockedChannelId.value
+            if (channelLocked.value && isBlank(val)) manager.comSearch.form[channelProp] = channelLockValue.value
         },
         { flush: 'sync' }
     )

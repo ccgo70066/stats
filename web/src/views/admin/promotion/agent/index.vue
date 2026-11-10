@@ -24,6 +24,7 @@ import TableHeader from '@/components/table/header/index.vue'
 import { getDefaultOptButtons } from '@/components/table/index'
 import Table from '@/components/table/index.vue'
 import { useTableManager } from '@/hooks/useTableManager'
+import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { auth } from '@/utils/common'
 import { cloneDeep } from 'lodash-es'
 import { useI18n } from 'vue-i18n'
@@ -37,7 +38,59 @@ const { t } = useI18n()
 // 编辑显示在外层（走渲染器内置的 edit 鉴权分支 auth('update')）；其余操作项过多，统一收进单个下拉按钮
 // 下拉子项各自按独立权限节点鉴权（set_score、balance_log、score_log、payment、delete）；删除为 confirm 子项，点击将弹二次确认框
 const optButtons: OptButton[] = [
-    ...getDefaultOptButtons(['edit']),
+    {
+        render: 'tip',
+        name: 'set_score',
+        title: t('promotion.agent.setScore'),
+        text: '',
+        type: 'warning',
+        icon: 'lucide-trending-up',
+        display: () => auth('set_score'),
+        click: (row: TableRow) => {
+            openSetScore(row)
+        },
+    },
+    {
+        render: 'tip',
+        name: 'balance_log',
+        title: t('promotion.agent.balanceLog'),
+        text: '',
+        type: 'success',
+        icon: 'lucide-coins',
+        display: () => auth('balance_log'),
+        click: (row: TableRow) => {
+            openLog(row, 'balance_log')
+        },
+    },
+    {
+        render: 'tip',
+        name: 'score_log',
+        title: t('promotion.agent.scoreLog'),
+        text: '',
+        type: 'info',
+        icon: 'lucide-star',
+        display: () => auth('score_log'),
+        click: (row: TableRow) => {
+            openLog(row, 'score_log')
+        },
+    },
+    {
+        render: 'tip',
+        name: 'payment',
+        title: t('promotion.agent.payment'),
+        text: '',
+        type: 'primary',
+        icon: 'lucide-credit-card',
+        display: () => auth('payment'),
+        click: (row: TableRow) => {
+            openPayment(row)
+        },
+    },
+    ...getDefaultOptButtons(['delete']).map((btn) => ({
+        ...btn,
+        display: () => auth('delete'),
+    })),
+
     {
         render: 'dropdown',
         name: 'more',
@@ -46,60 +99,7 @@ const optButtons: OptButton[] = [
         type: 'primary',
         icon: 'lucide-ellipsis',
         class: 'table-row-more',
-        children: [
-            {
-                render: 'tip',
-                name: 'set_score',
-                title: t('promotion.agent.setScore'),
-                text: '',
-                type: 'warning',
-                icon: 'lucide-trending-up',
-                display: () => auth('set_score'),
-                click: (row: TableRow) => {
-                    openSetScore(row)
-                },
-            },
-            {
-                render: 'tip',
-                name: 'balance_log',
-                title: t('promotion.agent.balanceLog'),
-                text: '',
-                type: 'success',
-                icon: 'lucide-coins',
-                display: () => auth('balance_log'),
-                click: (row: TableRow) => {
-                    openLog(row, 'balance_log')
-                },
-            },
-            {
-                render: 'tip',
-                name: 'score_log',
-                title: t('promotion.agent.scoreLog'),
-                text: '',
-                type: 'info',
-                icon: 'lucide-star',
-                display: () => auth('score_log'),
-                click: (row: TableRow) => {
-                    openLog(row, 'score_log')
-                },
-            },
-            {
-                render: 'tip',
-                name: 'payment',
-                title: t('promotion.agent.payment'),
-                text: '',
-                type: 'primary',
-                icon: 'lucide-credit-card',
-                display: () => auth('payment'),
-                click: (row: TableRow) => {
-                    openPayment(row)
-                },
-            },
-            ...getDefaultOptButtons(['delete']).map((btn) => ({
-                ...btn,
-                display: () => auth('delete'),
-            })),
-        ],
+        children: [],
     },
 ]
 
@@ -129,35 +129,123 @@ const tableManager = useTableManager({
     table: {
         column: [
             { type: 'selection', align: 'center', operator: false },
-            { label: 'ID', prop: 'id', align: 'center', operator: 'BETWEEN', width: 70, sortable: 'custom' },
-            { label: t('promotion.agent.userId'), prop: 'user_id', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // 公司 → 业务部门 三级联动筛选专用隐藏列（业务员级见下方「业务员推广码」之后的隐藏列）：
+            // 严格级联（未选上级禁用下级、上级变化清空下级），选项由各 options 接口按角色数据权限收窄，绑定身份时对应层级自动锁定并隐藏
             {
-                label: t('promotion.agent.code'),
-                prop: 'code',
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.agent.companyName'),
+                prop: 'company_id',
+                operator: 'eq',
+                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
+                get comSearchHidden() {
+                    return cascade.companyHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/company/options',
+                    pk: 'id',
+                    field: 'name',
+                    get disabled() {
+                        return cascade.companyDisabled.value
+                    },
+                },
+            },
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.agent.promoterName'),
+                prop: 'promoter_id',
+                operator: 'eq',
+                get comSearchHidden() {
+                    return cascade.promoterHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    remoteURL: '/admin/promotion/promoter/options',
+                    pk: 'id',
+                    field: 'name',
+                    // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
+                    get remoteWheres() {
+                        return cascade.promoterWheres.value
+                    },
+                    get disabled() {
+                        return cascade.promoterDisabled.value
+                    },
+                },
+            },
+            // 列表展示字段按需求顺序：所属公司、所属部门、所属业务员、业务员推广码、代理用户ID、积分、代理等级、累计充值、累计人数、总分成、分成余额、状态、注册时间
+            // 所属公司 / 所属部门 / 所属业务员 经预加载关联取名展示，不参与查询（查询由上方隐藏列与下方业务员隐藏列承担）
+            {
+                label: t('promotion.agent.agentCompany'),
+                prop: 'promotion_company.name',
                 align: 'center',
-                operator: 'ILIKE',
-                sortable: false,
-                quickSearch: true,
+                operator: false,
+                render: 'tags',
                 showOverflowTooltip: true,
             },
-            { label: t('promotion.agent.balance'), prop: 'balance', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.agent.totalAmount'), prop: 'total_amount', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.agent.score'), prop: 'score', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.agent.level'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.agent.totalRecharge'), prop: 'total_recharge', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
-            { label: t('promotion.agent.totalCount'), prop: 'total_count', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            {
+                label: t('promotion.agent.agentPromoter'),
+                prop: 'promotion_promoter.name',
+                align: 'center',
+                operator: false,
+                render: 'tags',
+                showOverflowTooltip: true,
+            },
+            {
+                label: t('promotion.agent.agentChannel'),
+                prop: 'promotion_channel.name',
+                align: 'center',
+                operator: false,
+                render: 'tags',
+                showOverflowTooltip: true,
+            },
+            // 业务员推广码即代理 code（原渠道编码），仅展示不作查询；其「业务员」三级联动筛选见下方隐藏列
+            { label: t('promotion.agent.promotionCode'), prop: 'code', align: 'center', operator: false, sortable: false, showOverflowTooltip: true },
+            // 业务员级筛选隐藏列：prop 同为 code，须严格置于上方可见 code 列之后，避免列显示开关按 prop 命中隐藏列
+            {
+                show: false,
+                columnDisplayControl: false,
+                label: t('promotion.agent.channelName'),
+                prop: 'code',
+                operator: 'eq',
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    // 代理以 code（业务员编码）归属业务员，下拉以 code 为绑定值、name 为显示值
+                    remoteURL: '/admin/promotion/channel/options',
+                    pk: 'code',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
+                },
+            },
+            // 代理用户ID（原绑定用户）单个精确查询（eq）
+            { label: t('promotion.agent.agentUserId'), prop: 'user_id', align: 'center', operator: 'eq', sortable: 'custom' },
+            // 以下指标列仅作展示与排序，不提供查询条件（operator: false 从公共搜索中剔除）；代理等级仍保留 BETWEEN 查询
+            { label: t('promotion.agent.score'), prop: 'score', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.agent.agentLevel'), prop: 'level', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            { label: t('promotion.agent.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.agent.totalCount'), prop: 'total_count', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.agent.totalShare'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('promotion.agent.shareBalance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
             { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
             {
-                label: t('common.createdAt'),
+                label: t('promotion.agent.registerTime'),
                 prop: 'created_at',
                 align: 'center',
-                operator: 'BETWEEN',
+                operator: false,
                 render: 'datetime',
                 width: 160,
                 sortable: 'custom',
-                comSearchRender: 'datetime',
             },
-            { label: t('common.operate'), align: 'center', width: 120, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
+            { label: t('common.operate'), align: 'center', width: 180, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
             sort: 'id',
@@ -173,6 +261,15 @@ const tableManager = useTableManager({
             status: 1,
         },
     },
+})
+
+// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled/comSearchHidden getter 引用本实例，渲染时才求值）
+// 代理以 code（业务员编码）归属业务员，故第三级字段指向 code 并声明其值为业务员编码（绑定业务员账号据此锁定）
+const cascade = usePromotionCascade(tableManager, {
+    company: 'company_id',
+    promoter: 'promoter_id',
+    channel: 'code',
+    channelValueIsCode: true,
 })
 
 tableManager.initCtx()

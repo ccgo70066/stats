@@ -1,5 +1,17 @@
 userId: user_id
+agentUserId: agent user id
 code: code
+companyName: company
+promoterName: department
+channelName: salesperson
+agentCompany: Company
+agentPromoter: Department
+agentChannel: Salesperson
+promotionCode: Promotion code
+agentLevel: Level
+totalShare: Total share
+shareBalance: Share balance
+registerTime: Register time
 balance: balance
 totalAmount: total_amount
 score: score

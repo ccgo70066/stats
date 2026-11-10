@@ -1,6 +1,7 @@
 package promotion
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
@@ -8,6 +9,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
+	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 
@@ -24,8 +26,29 @@ type PromotionAgentHandler struct {
 func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *PromotionAgentHandler {
 	h := &PromotionAgentHandler{svc: svc}
 	h.Handler = handler.NewHandler[model.PromotionAgent](svc,
+		handler.WithAdapter(handler.Adapter{
+			// 筛选条件预处理：业务部门条件展开为「自身与全部下级」（沿 pid 树），选中部门节点时
+			// 才能命中其下级业务部门的代理；泛型 List 在数据权限条件追加之前调用本钩子
+			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+				return svcPromotion.ExpandPromoterWheres(ctx, "promoter_id", groups)
+			},
+		}),
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id"},
+		}),
+		// 预加载所属公司 / 业务部门 / 业务员（公司、部门取代理直接归属列，业务员经 code 关联），供列表展示归属名称
+		handler.WithPreloads([]repository.Preload{
+			{Association: "PromotionCompany"},
+			{Association: "PromotionPromoter"},
+			{Association: "PromotionChannel"},
+		}),
+		// 数据权限（口径对齐代理统计）：代理以 code 列（即业务员编码）归属，超管不受限，
+		// 业务员只看自身、业务部门看自身与下级、公司看名下业务部门，其余账号零可见；写操作额外校验目标行归属
+		handler.WithDataLimit(handler.DataLimitConfig{
+			Mode:            handler.DataLimitAuth,
+			Field:           "code",
+			AdminValuesFunc: svc.VisibleChannelCodes,
+			WriteChecker:    svc.AssertAgentsVisible,
 		}))
 	return h
 }

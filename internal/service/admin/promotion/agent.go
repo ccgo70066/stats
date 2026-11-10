@@ -42,6 +42,12 @@ func NewPromotionAgentService(repo *repoPromotion.PromotionAgentRepository, chan
 	}
 }
 
+// VisibleChannelCodes 复用业务员服务的数据权限口径，返回当前管理员可见的业务员编码集合（代理以 code 列归属），
+// 供控制器以 code IN 过滤代理列表；超管返回 nil 表示不受限，未绑定推广体系返回空切片表示零可见
+func (s *PromotionAgentService) VisibleChannelCodes(ctx context.Context, adminID uint) ([]string, error) {
+	return s.channelSvc.VisibleChannelCodes(ctx, adminID)
+}
+
 // AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（代理以 code 列即业务员编码归属），
 // 口径复用业务员服务的可见业务员集合，与代理列表完全一致
 func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID uint, pks []string) error {

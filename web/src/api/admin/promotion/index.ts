@@ -29,10 +29,10 @@ export function getMyPromoterCompany() {
 /**
  * 获取当前登录管理员绑定的推广公司、业务部门与业务员 ID
  * 新增/编辑业务员与三联筛选时用于锁定对应字段：按公司→业务部门→业务员的窄口径优先给出，某层不锁定时返回 0
- * @returns company_id=绑定公司 ID，promoter_id=绑定业务部门 ID，channel_id=绑定业务员 ID；超管或未绑定推广体系时均为 0
+ * @returns company_id=绑定公司 ID，promoter_id=绑定业务部门 ID，channel_id=绑定业务员 ID，channel_code=绑定业务员编码（供以 code 归属的页面锁定）；超管或未绑定推广体系时数值项为 0、编码为空串
  */
 export function getMyChannelIdentity() {
-    return request<{ company_id: number; promoter_id: number; channel_id: number }>({
+    return request<{ company_id: number; promoter_id: number; channel_id: number; channel_code: string }>({
         url: '/admin/promotion/channel/identity',
         method: 'GET',
     })
