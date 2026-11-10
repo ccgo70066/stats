@@ -36,6 +36,8 @@ func NewStatsAgentHandler(svc *svcStats.StatsAgentService, channelSvc *svcPromot
 		}),
 		handler.WithPreloads([]repository.Preload{
 			{Association: "PromotionAgent"},
+			// 嵌套预加载业务员：代理无 channel 外键、以 code 归属业务员，列表展示业务员名称需沿该关联取 name
+			{Association: "PromotionAgent.PromotionChannel"},
 		}),
 		// 后台只读（数据由统计写入），读路径经关联字段下发子查询过滤
 		handler.WithDataLimit(handler.DataLimitConfig{

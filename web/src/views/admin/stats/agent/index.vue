@@ -67,17 +67,25 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            // 所属业务员（原所属渠道）：下拉选择并与公司 / 业务部门三级联动，选项按角色数据权限收窄；
-            // 代理以 code（业务员编码）归属业务员，本列以 promotion_agent.code 既作展示（tags）又作筛选（remoteSelect），
-            // 紧置于公司 / 部门之后，使三个联动字段在查询区相邻
+            // 所属业务员（原所属渠道）：展示列取后端嵌套预加载的业务员名称，筛选由下方隐藏的 code 列承担；
+            // 代理以 code（业务员编码）归属业务员，后端预加载 PromotionAgent.PromotionChannel 后沿其取 name，仅展示不查询
             {
                 label: t('stats.agent.agentCode'),
-                prop: 'promotion_agent.code',
+                prop: 'promotion_agent.promotion_channel.name',
                 align: 'center',
-                operator: 'eq',
+                operator: false,
                 render: 'tags',
-                quickSearch: true,
                 showOverflowTooltip: true,
+            },
+            // 业务员编码列（筛选专用隐藏列）：下拉选择并与公司 / 业务部门三级联动，选项按角色数据权限收窄；
+            // 查询与快速搜索仍按 code 下发，与数据权限口径天然一致；
+            // 紧置于公司 / 部门之后，使三个联动字段在查询区相邻
+            {
+                show: false,
+                label: t('stats.agent.agentCode'),
+                prop: 'promotion_agent.code',
+                operator: 'eq',
+                quickSearch: true,
                 get comSearchHidden() {
                     return cascade.channelHidden.value
                 },
