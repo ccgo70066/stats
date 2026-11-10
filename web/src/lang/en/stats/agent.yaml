@@ -1,4 +1,5 @@
 agentId: agent_id
+agentUserId: agent user id
 agentCode: salesperson
 companyName: company
 promoterName: department

@@ -66,17 +66,36 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
-            { label: t('stats.agent.agentId'), prop: 'agent_id', align: 'center', operator: false, render: 'tags', width: 100 },
-            // 代理表以 code 记录所属业务员，名称筛选经归属关联下发子查询，无需额外授予代理列表权限
+            // 代理用户ID：代理绑定用户（promotion_agent.user_id），非统计行 agent_id 自增主键；单个精确查询（eq）
+            { label: t('stats.agent.agentUserId'), prop: 'promotion_agent.user_id', align: 'center', operator: 'eq' },
+            // 分成比例范围查询（BETWEEN），置于日期之前
+            { label: t('stats.agent.shareRate'), prop: 'share_rate', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
+            // 所属业务员（原所属渠道）：下拉选择并与公司 / 业务部门三级联动，选项按角色数据权限收窄；
+            // 代理表以 code 记录所属业务员，名称筛选经归属关联下发子查询
             {
                 label: t('stats.agent.agentCode'),
                 prop: 'promotion_agent.code',
                 align: 'center',
-                operator: 'ILIKE',
+                operator: 'eq',
                 render: 'tags',
                 quickSearch: true,
                 showOverflowTooltip: true,
+                get comSearchHidden() {
+                    return cascade.channelHidden.value
+                },
+                comSearchRender: 'remoteSelect',
+                comSearchRemote: {
+                    // 业务员下拉以 code（业务员编码）为绑定值、name 为显示值，随已选业务部门收窄
+                    remoteURL: '/admin/promotion/channel/options',
+                    pk: 'code',
+                    field: 'name',
+                    get remoteWheres() {
+                        return cascade.channelWheres.value
+                    },
+                    get disabled() {
+                        return cascade.channelDisabled.value
+                    },
+                },
             },
             {
                 label: t('stats.agent.date'),
@@ -90,7 +109,6 @@ const tableManager = useTableManager({
                 custom: { format: 'YYYY-MM-DD' },
             },
             // 以下指标列仅作展示与排序，不提供查询条件（operator: false 从公共搜索中剔除）
-            { label: t('stats.agent.shareRate'), prop: 'share_rate', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.agent.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.agent.amount'), prop: 'amount', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.agent.todayRecharge'), prop: 'today_recharge', align: 'center', operator: false, sortable: 'custom' },
@@ -108,12 +126,13 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务部门 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
-// 本页无业务员筛选字段（代理以 code 即业务员编码归属），不按身份锁定/隐藏第三级，可见范围由后端数据权限收口
+// 公司 → 业务部门 → 业务员 严格级联（筛选字段为关联字段，字段名与默认伪字段不同需显式指定）
+// 代理以 code（业务员编码）归属业务员，故第三级字段指向 promotion_agent.code 并声明其值为业务员编码（绑定业务员账号据此锁定）
 const cascade = usePromotionCascade(tableManager, {
     company: 'promotion_agent.company_id',
     promoter: 'promotion_agent.promoter_id',
-    lockChannelId: false,
+    channel: 'promotion_agent.code',
+    channelValueIsCode: true,
 })
 
 tableManager.initCtx()

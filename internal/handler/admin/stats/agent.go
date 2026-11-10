@@ -26,11 +26,12 @@ func NewStatsAgentHandler(svc *svcStats.StatsAgentService, channelSvc *svcPromot
 	h := &StatsAgentHandler{}
 	h.Handler = handler.NewHandler(svc,
 		handler.WithAdapter(handler.Adapter{
-			// 筛选条件预处理：业务部门条件展开为「自身与全部下级」（沿 pid 树），
-			// 选中部门节点时才能命中其下级业务部门的代理明细，与推广统计口径一致
+			// 筛选条件预处理：代理 company_id / promoter_id 列恒为 0，按其筛选必然查不到；
+			// 把公司 / 业务部门级联条件改写为「agent_id IN (归属业务员编码对应的代理主键集合)」
+			// （业务部门先沿 pid 树下钻展开，与数据权限口径一致）
 			// 泛型 List 在数据权限条件追加之前调用本钩子：权限集合按账号绑定直取，不可再下钻扩大可见范围
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
-				return svcPromotion.ExpandPromoterWheres(ctx, "promotion_agent.promoter_id", groups)
+				return svcPromotion.ExpandStatsAgentCascadeWheres(ctx, groups)
 			},
 		}),
 		handler.WithPreloads([]repository.Preload{

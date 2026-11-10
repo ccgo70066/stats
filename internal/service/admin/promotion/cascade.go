@@ -52,24 +52,37 @@ func ExpandPromoterWheres(ctx context.Context, field string, groups []service.Wh
 	return out, nil
 }
 
-// ExpandAgentCascadeWheres 推广代理归属（公司 / 业务部门）仅通过 code 关联到业务员，
-// 代理表自身的 company_id / promoter_id 列恒为 0，直接按其筛选必然查不到数据，故把二者改写为
-// 「code IN (符合公司 / 部门条件的业务员编码集合)」：业务部门条件先沿 pid 树下钻展开为自身与全部下级
-// （与数据权限口径一致），再据此查询 promotion_channel 取编码集合；原 company_id / promoter_id 条件从结果中剔除，
-// 业务员(code)精确筛选保持不动，派生的 code IN 单独成组与其它条件按组间 AND 组合。
-// 未选择公司且未选择业务部门时条件组原样返回；返回全新的条件组副本，不修改入参，调用时序须在数据权限条件追加之前
+// ExpandAgentCascadeWheres 推广代理列表：代理归属（公司 / 业务部门）仅通过 code 关联到业务员，
+// 代理表自身的 company_id / promoter_id 列恒为 0，直接按其筛选必然查不到数据，
+// 故把二者改写为「code IN (符合公司 / 部门条件的业务员编码集合)」，派生条件挂代理本表 code 列
 func ExpandAgentCascadeWheres(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+	return expandCascadeWheres(ctx, groups, "company_id", "promoter_id", "code")
+}
+
+// ExpandStatsAgentCascadeWheres 代理统计列表：级联筛选字段为关联字段 promotion_agent.*，同样受代理
+// company_id / promoter_id 恒为 0 的影响，改写为「agent_id IN (归属该公司的统计行)」：
+// 统计行以 agent_id 关联代理主键，沿 promotion_agent.code → promotion_channel 链取归属代理主键集合
+func ExpandStatsAgentCascadeWheres(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
+	return expandCascadeWheres(ctx, groups, "promotion_agent.company_id", "promotion_agent.promoter_id", "agent_id")
+}
+
+// expandCascadeWheres 级联改写共用实现：把公司 / 业务部门条件（字段名由调用方指定）改写为
+// 「codeField IN (符合公司 / 部门条件的业务员编码集合)」：业务部门条件先沿 pid 树下钻展开为自身与全部下级
+// （与数据权限口径一致），再据此查询 promotion_channel 取编码集合；原公司 / 部门条件从结果中剔除，
+// 业务员(编码)精确筛选保持不动，派生条件单独成组与其它条件按组间 AND 组合。
+// 未选择公司且未选择业务部门时条件组原样返回；返回全新的条件组副本，不修改入参，调用时序须在数据权限条件追加之前
+func expandCascadeWheres(ctx context.Context, groups []service.WhereGroup, companyField, promoterField, codeField string) ([]service.WhereGroup, error) {
 	var companyIDs, promoterIDs []int64
 	var hasCompany, hasPromoter bool // 标记是否选中对应层级，据此决定是否追加该过滤
 	for _, g := range groups {
 		for _, w := range g.Wheres {
 			switch w.Field {
-			case "company_id":
+			case companyField:
 				if ids := valueToIDs(w.Value); len(ids) > 0 {
 					hasCompany = true
 					companyIDs = append(companyIDs, ids...)
 				}
-			case "promoter_id":
+			case promoterField:
 				if ids := valueToIDs(w.Value); len(ids) > 0 {
 					hasPromoter = true
 					promoterIDs = append(promoterIDs, ids...)
@@ -106,13 +119,29 @@ func ExpandAgentCascadeWheres(ctx context.Context, groups []service.WhereGroup) 
 	if err != nil {
 		return nil, fmt.Errorf("查询归属业务员编码: %w", err)
 	}
+	codes := channelCodesOf(channels)
 
-	// 剔除 company_id / promoter_id 条件，保留其余条件；空组丢弃
+	// 派生条件目标字段为主键（统计行 agent_id）时，沿编码回查归属代理主键集合（泛型无 Pluck，查行后取 ID）
+	value := any(codes)
+	if codeField == "agent_id" {
+		agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).
+			Select("id").Where("code IN ?", codes).Find(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("查询归属代理主键: %w", err)
+		}
+		agentIDs := make([]uint, 0, len(agents))
+		for _, a := range agents {
+			agentIDs = append(agentIDs, a.ID)
+		}
+		value = agentIDs
+	}
+
+	// 剔除公司 / 业务部门条件，保留其余条件；空组丢弃
 	out := make([]service.WhereGroup, 0, len(groups))
 	for _, g := range groups {
 		kept := make([]service.Where, 0, len(g.Wheres))
 		for _, w := range g.Wheres {
-			if w.Field == "company_id" || w.Field == "promoter_id" {
+			if w.Field == companyField || w.Field == promoterField {
 				continue
 			}
 			kept = append(kept, w)
@@ -125,8 +154,8 @@ func ExpandAgentCascadeWheres(ctx context.Context, groups []service.WhereGroup) 
 		out = append(out, ng)
 	}
 
-	// 派生的 code IN 单独成组，与其余条件按组间 AND 组合（编码为空时该组自然过滤出零行，即该公司 / 部门下无归属代理）
-	out = append(out, service.WhereGroup{Wheres: []service.Where{{Field: "code", Operator: "IN", Value: channelCodesOf(channels)}}})
+	// 派生条件单独成组，与其余条件按组间 AND 组合（集合为空时该组自然过滤出零行，即该公司 / 部门下无归属数据）
+	out = append(out, service.WhereGroup{Wheres: []service.Where{{Field: codeField, Operator: "IN", Value: value}}})
 	return out, nil
 }
 
