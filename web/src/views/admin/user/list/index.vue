@@ -172,6 +172,13 @@ const tableManager = useTableManager({
                 dict: userTypeDict,
                 custom: { 1: 'info', 2: 'success', 3: 'warning' },
             },
+            {
+                label: t('user.list.parentUserId'),
+                prop: 'parent_id',
+                align: 'center',
+                operator: 'eq',
+                width: 130,
+            },
             // 业务员 / 业务部门 / 公司 来自主库推广数据，仅展示，筛选交由下方的隐藏列（远程下拉）完成
             // 这三列由服务层跨库补全，业务库 SQL 无法下推，故一律不参与快速搜索（quickSearch）
             { label: t('user.list.channelCode'), prop: 'channel_code', align: 'center', operator: 'ILIKE', sortable: false, quickSearch: true },
@@ -301,7 +308,7 @@ const tableManager = useTableManager({
             { label: t('common.operate'), align: 'center', width: 190, fixed: 'right', render: 'buttons', buttons: optButtons, operator: false },
         ],
         filter: {
-            sort: 'id',
+            sort: 'join_time',
             order: 'desc',
         },
         // 外部业务库数据不提供增删改，禁用双击编辑
