@@ -3,6 +3,7 @@ withdrawNo: Withdraw No.
 agent: Agent
 selectAgent: Please select an agent
 agentName: Agent Name
+agentUserId: Agent User ID
 companyId: Company
 promoterId: Department
 promotionCompanyName: Company

@@ -12,6 +12,7 @@ import (
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // PromotionAgentWithdrawHandler 代理收益提现控制器：提现单列表 + 后台代操作新增 + 状态审核
@@ -31,6 +32,15 @@ func NewPromotionAgentWithdrawHandler(svc *svcPromotion.PromotionAgentWithdrawSe
 			// 只预加载审核人；公司 / 业务部门 / 代理名称均取单内快照列，
 			// 避免展示走实时关联、数据权限走快照造成同一行两套归属口径
 			{Association: "Admin"},
+			// 代理用户ID（promotion_agent.user_id）供列表展示与搜索，属于代理与业务库的实时绑定关系，
+			// 不入快照列；限定 Select 只取主键与 user_id，避免把余额 / 收益等敏感字段随列表外抛
+			{
+				Association: "PromotionAgent",
+				Query: func(b gorm.PreloadBuilder) error {
+					b.Select("id", "user_id")
+					return nil
+				},
+			},
 		}),
 		handler.WithDataLimit(handler.DataLimitConfig{
 			Mode:            handler.DataLimitAuth,

@@ -3,6 +3,7 @@ withdrawNo: 提现单号
 agent: 代理
 selectAgent: 请选择代理
 agentName: 代理名称
+agentUserId: 代理用户ID
 companyId: 公司
 promoterId: 业务部门
 promotionCompanyName: 所属公司
