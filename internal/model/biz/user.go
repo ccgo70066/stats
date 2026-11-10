@@ -34,7 +34,7 @@ type User struct {
 	Nickname    string    `gorm:"column:nickname" json:"nickname"`
 	Avatar      string    `gorm:"column:avatar" json:"avatar"`
 	Type        int       `gorm:"column:type" json:"type"`
-	ParentID    uint      `gorm:"column:parent_id" json:"parent_id"` // 所属代理用户ID，0 表示无上级
+	AgentID     int64     `gorm:"column:agent_id" json:"agent_id"` // 所属代理记录 ID，指向主库 promotion_agent.id；0 表示未绑定代理
 	Status      int       `gorm:"column:status" json:"status"`
 	Mobile      string    `gorm:"column:mobile" json:"mobile"`
 	Email       string    `gorm:"column:email" json:"email"`

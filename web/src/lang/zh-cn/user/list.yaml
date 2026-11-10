@@ -1,6 +1,6 @@
 nickname: 用户昵称
 type: 用户类型
-parentUserId: 所属代理用户ID
+agentUserId: 代理用户ID
 userTypeNormal: 用户
 userTypeAnchor: 主播
 userTypeRobot: 机器人

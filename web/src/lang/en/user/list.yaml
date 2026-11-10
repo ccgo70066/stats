@@ -1,6 +1,6 @@
 nickname: Nickname
 type: User type
-parentUserId: Agent User ID
+agentUserId: Agent User ID
 userTypeNormal: User
 userTypeAnchor: Anchor
 userTypeRobot: Robot

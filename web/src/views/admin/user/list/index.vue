@@ -173,8 +173,8 @@ const tableManager = useTableManager({
                 custom: { 1: 'info', 2: 'success', 3: 'warning' },
             },
             {
-                label: t('user.list.parentUserId'),
-                prop: 'parent_id',
+                label: t('user.list.agentUserId'),
+                prop: 'agent_user_id',
                 align: 'center',
                 operator: 'eq',
                 width: 130,

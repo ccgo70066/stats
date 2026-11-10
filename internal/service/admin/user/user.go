@@ -30,6 +30,9 @@ const (
 const (
 	FieldUserID   = "user_id"
 	FieldNickName = "nickname"
+	// FieldAgentUserID 前端搜索的「所属代理用户ID」伪字段：业务库以 aa_user.agent_id 存代理记录主键，
+	// 与主库 promotion_agent.user_id 一一对应，服务层先按 user_id 定位到一批 agent_id 再下推 IN 条件
+	FieldAgentUserID = "agent_user_id"
 )
 
 // Service 业务用户服务
@@ -83,6 +86,9 @@ func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID ui
 	if err := s.fillPromotionInfo(ctx, rows); err != nil {
 		return nil, 0, err
 	}
+	if err := s.fillAgentUserIDs(ctx, rows); err != nil {
+		return nil, 0, err
+	}
 	return rows, total, nil
 }
 
@@ -111,6 +117,13 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 				}
 				// 空集合以 IN (NULL) 表达「无匹配」，与权限过滤同样取交集
 				filters = append(filters, repoUser.Filter{Field: "channel_code", Operator: "IN", Value: codes})
+			case FieldAgentUserID:
+				ids, err := s.agentIDsByUserID(ctx, w.Value)
+				if err != nil {
+					return nil, err
+				}
+				// 同上：命中为空时以 IN (NULL) 表达「无匹配」（已确认操作符为 eq，展开为 IN 只为与行数据同列口径）
+				filters = append(filters, repoUser.Filter{Field: "agent_id", Operator: "IN", Value: ids})
 			default:
 				// ID 等整型列的模糊条件下发给仓储层，由仓储按方言将列转为文本后 LIKE，实现按键值片段模糊匹配
 				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})
@@ -202,6 +215,62 @@ func (s *Service) fillPromotionInfo(ctx context.Context, rows []dto.UserRow) err
 		rows[i].PromotionInfo = infoByCode[rows[i].ChannelCode]
 	}
 	return nil
+}
+
+// fillAgentUserIDs 为用户列表行按 aa_user.agent_id 跨库补全所属代理用户 ID（promotion_agent.user_id）
+// 同一页可能多行指向同一代理，先去重再一次 IN 查询，避免 N+1；命中不到的 agent_id 保持 AgentUserID = 0
+func (s *Service) fillAgentUserIDs(ctx context.Context, rows []dto.UserRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		if row.AgentID != 0 {
+			ids = append(ids, row.AgentID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).
+		Select("id", "user_id").
+		Where("id IN ?", uniqInt64(ids)).
+		Find(ctx)
+	if err != nil {
+		return err
+	}
+	userIDByAgent := make(map[int64]int64, len(agents))
+	for _, a := range agents {
+		userIDByAgent[int64(a.ID)] = a.UserID
+	}
+	for i := range rows {
+		if uid, ok := userIDByAgent[rows[i].AgentID]; ok {
+			rows[i].AgentUserID = uid
+		}
+	}
+	return nil
+}
+
+// agentIDsByUserID 搜索伪字段 agent_user_id 解析：按 promotion_agent.user_id 定位一批 agent_id，
+// 供业务库下推 agent_id IN (…)，与行数据补全共用同一关联链（aa_user.agent_id ↔ promotion_agent.id）
+func (s *Service) agentIDsByUserID(ctx context.Context, value any) ([]int64, error) {
+	userIDs := toIDs(value)
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).
+		Select("id").
+		Where("user_id IN ?", userIDs).
+		Find(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(agents))
+	for _, a := range agents {
+		ids = append(ids, int64(a.ID))
+	}
+	return ids, nil
 }
 
 // fillRechargePromotionInfo 为充值记录行按业务员编码补全推广信息
@@ -480,6 +549,20 @@ func uniqStrings(in []string) []string {
 		}
 		seen[s] = struct{}{}
 		out = append(out, s)
+	}
+	return out
+}
+
+// uniqInt64 去重 int64 切片，保持首次出现顺序，供跨库批量查询避免重复参数
+func uniqInt64(in []int64) []int64 {
+	seen := make(map[int64]struct{}, len(in))
+	out := make([]int64, 0, len(in))
+	for _, v := range in {
+		if _, ok := seen[v]; ok {
+			continue
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
 	}
 	return out
 }

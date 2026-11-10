@@ -31,7 +31,7 @@ var queryColumns = map[string]string{
 	"nickname":       userAlias + ".nickname",
 	"mobile":         userAlias + ".mobile",
 	"email":          userAlias + ".email",
-	"parent_id":      userAlias + ".parent_id",
+	"agent_id":       userAlias + ".agent_id",
 	"channel_code":   userAlias + ".channel_code",
 	"join_time":      userAlias + ".join_time",
 	"login_time":     userAlias + ".login_time",
@@ -42,7 +42,7 @@ var queryColumns = map[string]string{
 
 // userFuzzyIntColumns 允许按片段模糊匹配的整型列：命中这些列的 LIKE 条件会先把列转为文本再比较，
 // 使整型 ID 也能按键值片段模糊命中（转换细节见 repository.LikeTextCol）
-var userFuzzyIntColumns = map[string]struct{}{"id": {}, "parent_id": {}}
+var userFuzzyIntColumns = map[string]struct{}{"id": {}, "agent_id": {}}
 
 // Filter 一条列表过滤条件，Operator 必须是已完成别名解析的 SQL 操作符
 type Filter struct {
@@ -165,7 +165,7 @@ func (r *UserRepository) listJoins() string {
 }
 
 // userColumns 用户主表直出列（以别名限定，无需兜底）
-var userColumns = []string{"id", "nickname", "avatar", "type", "parent_id", "status", "channel_code", "join_time", "login_time"}
+var userColumns = []string{"id", "nickname", "avatar", "type", "agent_id", "status", "channel_code", "join_time", "login_time"}
 
 // businessColumns 业务扩展表列 → 输出别名；主播设置列一并查出供弹窗回显，免去额外的详情请求
 var businessColumns = []struct {

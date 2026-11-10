@@ -14,7 +14,8 @@ type UserRow struct {
 	Nickname      string    `json:"nickname"`
 	Avatar        string    `json:"avatar"`
 	Type          int       `json:"type"`
-	ParentUserID  uint      `json:"parent_id"` // 所属代理用户ID（aa_user.parent_id，0 表示无上级）
+	AgentID       int64     `json:"-"`             // 业务库 aa_user.agent_id（指向主库 promotion_agent.id），仅供服务层跨库补全不外抛
+	AgentUserID   int64     `json:"agent_user_id"` // 所属代理用户ID：按 AgentID 到主库 promotion_agent.user_id 补全，0 表示无代理
 	Status        int       `json:"status"`
 	ChannelCode   string    `json:"channel_code"`
 	TotalRecharge float64   `json:"total_recharge"`
