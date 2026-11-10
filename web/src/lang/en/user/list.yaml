@@ -1,6 +1,7 @@
 nickname: Nickname
 type: User type
 agentUserId: Agent User ID
+isAgentUser: Agent user
 userTypeNormal: User
 userTypeAnchor: Anchor
 userTypeRobot: Robot

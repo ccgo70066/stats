@@ -33,6 +33,9 @@ const (
 	// FieldAgentUserID 前端搜索的「所属代理用户ID」伪字段：业务库以 aa_user.agent_id 存代理记录主键，
 	// 与主库 promotion_agent.user_id 一一对应，服务层先按 user_id 定位到一批 agent_id 再下推 IN 条件
 	FieldAgentUserID = "agent_user_id"
+	// FieldIsAgentUser 前端搜索的「代理用户」伪字段：口径与列表染色一致（parent_id=0 且 agent_id>0），
+	// 非真实单列，由服务层展开为真实列的复合条件组下推
+	FieldIsAgentUser = "is_agent_user"
 )
 
 // Service 业务用户服务
@@ -83,6 +86,12 @@ func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID ui
 		return nil, 0, err
 	}
 
+	// 代理用户标记：绑定代理且无上级的主账号（parent_id=0 且 agent_id>0），前端按此将 ID 显示为橘色，
+	// 与搜索伪字段 is_agent_user 的下推条件同口径
+	for i := range rows {
+		rows[i].IsAgentUser = rows[i].AgentID > 0 && rows[i].ParentID == 0
+	}
+
 	if err := s.fillPromotionInfo(ctx, rows); err != nil {
 		return nil, 0, err
 	}
@@ -124,6 +133,23 @@ func (s *Service) buildFilters(ctx context.Context, wg []service.WhereGroup, per
 				}
 				// 同上：命中为空时以 IN (NULL) 表达「无匹配」（已确认操作符为 eq，展开为 IN 只为与行数据同列口径）
 				filters = append(filters, repoUser.Filter{Field: "agent_id", Operator: "IN", Value: ids})
+			case FieldIsAgentUser:
+				// 选「是」只看代理用户（AND 组：parent_id=0 且 agent_id>0，agent_id 可空，>0 比较天然排除 NULL）；
+				// 选「否」取反为 OR 组：parent_id>0 或 agent_id=0 或 agent_id IS NULL；条件独立成组与其余筛选取 AND，不受所在组或/且影响
+				ids := toIDs(w.Value)
+				if slices.Contains(ids, 1) {
+					groups = append(groups, repoUser.FilterGroup{Filters: []repoUser.Filter{
+						{Field: "parent_id", Operator: "=", Value: 0},
+						{Field: "agent_id", Operator: ">", Value: 0},
+					}})
+				} else if slices.Contains(ids, 0) {
+					groups = append(groups, repoUser.FilterGroup{Or: true, Filters: []repoUser.Filter{
+						{Field: "parent_id", Operator: ">", Value: 0},
+						{Field: "agent_id", Operator: "=", Value: 0},
+						{Field: "agent_id", Operator: "IS NULL"},
+					}})
+				}
+				continue
 			default:
 				// ID 等整型列的模糊条件下发给仓储层，由仓储按方言将列转为文本后 LIKE，实现按键值片段模糊匹配
 				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})

@@ -32,6 +32,7 @@ var queryColumns = map[string]string{
 	"mobile":         userAlias + ".mobile",
 	"email":          userAlias + ".email",
 	"agent_id":       userAlias + ".agent_id",
+	"parent_id":      userAlias + ".parent_id",
 	"channel_code":   userAlias + ".channel_code",
 	"join_time":      userAlias + ".join_time",
 	"login_time":     userAlias + ".login_time",
@@ -165,7 +166,7 @@ func (r *UserRepository) listJoins() string {
 }
 
 // userColumns 用户主表直出列（以别名限定，无需兜底）
-var userColumns = []string{"id", "nickname", "avatar", "type", "agent_id", "status", "channel_code", "join_time", "login_time"}
+var userColumns = []string{"id", "nickname", "avatar", "type", "agent_id", "parent_id", "status", "channel_code", "join_time", "login_time"}
 
 // businessColumns 业务扩展表列 → 输出别名；主播设置列一并查出供弹窗回显，免去额外的详情请求
 var businessColumns = []struct {

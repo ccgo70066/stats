@@ -153,6 +153,10 @@ const tableManager = useTableManager({
                 width: 100,
                 sortable: 'custom',
                 quickSearch: true,
+                // 代理用户（服务端判定 is_agent_user：parent_id=0 且 agent_id>0）的 ID 显示为橘色，与下方筛选条件同口径
+                render: 'customTemplate',
+                customTemplate: (row: TableRow) =>
+                    row.is_agent_user ? `<span style="color: #ff8c00">${row.id}</span>` : String(row.id ?? ''),
             },
             {
                 label: t('user.list.nickname'),
@@ -178,6 +182,15 @@ const tableManager = useTableManager({
                 align: 'center',
                 operator: 'eq',
                 width: 130,
+            },
+            // 代理用户筛选：仅参与查询，命中者即 ID 显示为橘色的用户（后端展开为 parent_id=0 且 agent_id>0）
+            {
+                show: false,
+                label: t('user.list.isAgentUser'),
+                prop: 'is_agent_user',
+                operator: 'eq',
+                comSearchRender: 'select',
+                dict: { 1: t('user.list.optYes'), 0: t('user.list.optNo') },
             },
             // 业务员 / 业务部门 / 公司 来自主库推广数据，仅展示，筛选交由下方的隐藏列（远程下拉）完成
             // 这三列由服务层跨库补全，业务库 SQL 无法下推，故一律不参与快速搜索（quickSearch）
