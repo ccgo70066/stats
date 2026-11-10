@@ -28,8 +28,8 @@ import (
 //   - 收益 = 本次充值金额 × 充值前等级的赠送比例 ÷ 100，比例取 promotion_level.give_rate（百分数）；
 //     本笔收益不随本次充值导致的升级而上浮；
 //   - 等级按累加后的经验对照等级门槛重算，口径与 SetScore 一致（取启用等级中门槛不超过经验的最大等级，无匹配归 0）；
-//   - 代理侧以 total_recharge 累计本次充值流水，积分日志记其前后变化，收益累加到 balance 与 total_amount，
-//     等级按累加后的 total_recharge 对照 promotion_level.score 门槛重算；
+//   - 代理侧与业务员侧同构：total_recharge 与 score 均按本次充值金额 1:1 累加，收益累加到 balance 与 total_amount，
+//     等级按累加后的经验（score）对照 promotion_level.score 门槛重算，积分日志记 score 前后变化；
 //   - 推广统计与代理统计各自累加当日行的 today_recharge，使推送当天即可在两页看到数据，
 //     推广统计的其余统计列仍由每日定时任务按业务库全量口径重建；
 //   - 全部写库动作在同一事务内完成，任一环节失败整体回滚，重试时不会留下半笔账
@@ -184,8 +184,8 @@ func reachLevel(ctx context.Context, tx *gorm.DB, score float64) (int64, error) 
 }
 
 // settleAgent 代理侧充值结算：消息中的 agent_id 兼容两种口径，优先按主键 id、未命中再按绑定用户 ID（user_id）定位推广代理，
-// 充值流水累加到 total_recharge 并按其对照等级门槛重算 level，
-// 按充值前等级的赠送比例把收益分别累加到 balance 与 total_amount，写入代理积分（记流水前后）与收益（记余额前后）变动日志各一条，
+// 充值流水累加到 total_recharge 并按 1:1 同步累加积分 score，等级按累加后的 score 对照门槛重算 level，
+// 按充值前等级的赠送比例把收益分别累加到 balance 与 total_amount，写入代理积分（记 score 前后）与收益（记余额前后）变动日志各一条，
 // 并把充值金额累加到 stats_agent 当日行（无行则新建）；日志与统计的 agent_id 均取代理主键，全部复用调用方事务
 func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID int64, day time.Time, amount float64) error {
 	// 行锁读取代理：日志要记「变更前/变更后」，锁行避免并发结算与累计值错位；
@@ -209,21 +209,22 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 	}
 	income := roundMoney(amount * rate / 100)
 
-	// 充值流水累加到 total_recharge，本笔收益分别累加到 balance 与 total_amount（与业务员口径一致）
-	rechargeBefore := util.FromPtr(agent.TotalRecharge)
-	rechargeAfter := rechargeBefore + amount
+	// 充值流水累加到 total_recharge 并按 1:1 同步累加积分 score，本笔收益分别累加到 balance 与 total_amount（与业务员口径一致）
+	scoreBefore := util.FromPtr(agent.Score)
+	scoreAfter := scoreBefore + amount
 	balanceBefore, balanceAfter := agent.Balance, agent.Balance+income
 
-	// 等级按累加后的累计充值流水（total_recharge）对照 promotion_level.score 门槛重算，本笔收益仍按充值前等级比例（rate 已取）
-	newLevel, err := reachLevel(ctx, tx, rechargeAfter)
+	// 等级按累加后的经验（score）对照 promotion_level.score 门槛重算，本笔收益仍按充值前等级比例（rate 已取）
+	newLevel, err := reachLevel(ctx, tx, scoreAfter)
 	if err != nil {
 		return err
 	}
 
 	asgs := []clause.Assigner{
 		clause.Assignment{Column: clause.Column{Name: "total_recharge"}, Value: gorm.Expr("COALESCE(total_recharge, 0) + ?", amount)},
-		clause.Assignment{Column: clause.Column{Name: "total_amount"}, Value: gorm.Expr("COALESCE(total_amount, 0) + ?", income)},
+		clause.Assignment{Column: clause.Column{Name: "score"}, Value: gorm.Expr("COALESCE(score, 0) + ?", amount)},
 		clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", income)},
+		clause.Assignment{Column: clause.Column{Name: "total_amount"}, Value: gorm.Expr("COALESCE(total_amount, 0) + ?", income)},
 		clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
 	}
 	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agentID).Set(asgs...).Update(ctx); err != nil {
@@ -236,8 +237,8 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 	scoreLog := model.PromotionAgentScoreLog{
 		AgentID:    agentID,
 		Score:      amount,
-		Before:     rechargeBefore,
-		After:      rechargeAfter,
+		Before:     scoreBefore,
+		After:      scoreAfter,
 		Memo:       &memo,
 		Createtime: &now,
 	}
