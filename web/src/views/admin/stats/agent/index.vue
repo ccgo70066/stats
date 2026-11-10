@@ -66,12 +66,9 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            // 代理用户ID：代理绑定用户（promotion_agent.user_id），非统计行 agent_id 自增主键；单个精确查询（eq）
-            { label: t('stats.agent.agentUserId'), prop: 'promotion_agent.user_id', align: 'center', operator: 'eq' },
-            // 分成比例范围查询（BETWEEN），置于日期之前
-            { label: t('stats.agent.shareRate'), prop: 'share_rate', align: 'center', operator: 'BETWEEN', sortable: 'custom' },
             // 所属业务员（原所属渠道）：下拉选择并与公司 / 业务部门三级联动，选项按角色数据权限收窄；
-            // 代理表以 code 记录所属业务员，名称筛选经归属关联下发子查询
+            // 代理以 code（业务员编码）归属业务员，本列以 promotion_agent.code 既作展示（tags）又作筛选（remoteSelect），
+            // 紧置于公司 / 部门之后，使三个联动字段在查询区相邻
             {
                 label: t('stats.agent.agentCode'),
                 prop: 'promotion_agent.code',
@@ -97,6 +94,9 @@ const tableManager = useTableManager({
                     },
                 },
             },
+            // 代理用户ID：代理绑定用户（promotion_agent.user_id），非统计行 agent_id 自增主键；单个精确查询（eq）
+            { label: t('stats.agent.agentUserId'), prop: 'promotion_agent.user_id', align: 'center', operator: 'eq' },
+            // 分成比例范围查询（BETWEEN），置于日期之前
             {
                 label: t('stats.agent.date'),
                 prop: 'date',
@@ -108,6 +108,7 @@ const tableManager = useTableManager({
                 comSearchRender: 'date',
                 custom: { format: 'YYYY-MM-DD' },
             },
+            { label: t('stats.agent.shareRate'), prop: 'share_rate', align: 'center', operator: false, sortable: 'custom' },
             // 以下指标列仅作展示与排序，不提供查询条件（operator: false 从公共搜索中剔除）
             { label: t('stats.agent.totalAmount'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.agent.amount'), prop: 'amount', align: 'center', operator: false, sortable: 'custom' },
