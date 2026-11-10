@@ -3,7 +3,7 @@
         <TableHeader
             :manager="tableManager"
             v-model:com-search="tableManager.comSearch"
-            :buttons="['refresh', 'add', 'edit', 'delete', 'comSearch', 'quickSearch', 'columnDisplay']"
+            :buttons="['refresh', 'delete', 'comSearch', 'quickSearch', 'columnDisplay']"
         />
         <Table :manager="tableManager" />
 
@@ -251,7 +251,8 @@ const tableManager = useTableManager({
             sort: 'id',
             order: 'desc',
         },
-        dblClickNotEditColumn: ['status'],
+        // 去掉编辑功能：禁用单元格双击进入编辑弹窗（'all' 命中 column-dblclick 的排除分支）
+        dblClickNotEditColumn: ['all'],
     },
     form: {
         defaultItems: {
