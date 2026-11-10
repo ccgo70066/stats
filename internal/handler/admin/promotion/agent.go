@@ -27,10 +27,11 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 	h := &PromotionAgentHandler{svc: svc}
 	h.Handler = handler.NewHandler[model.PromotionAgent](svc,
 		handler.WithAdapter(handler.Adapter{
-			// 筛选条件预处理：业务部门条件展开为「自身与全部下级」（沿 pid 树），选中部门节点时
-			// 才能命中其下级业务部门的代理；泛型 List 在数据权限条件追加之前调用本钩子
+			// 筛选条件预处理：代理仅以 code 归属业务员，自身 company_id/promoter_id 列恒为 0；
+			// 把公司 / 业务部门级联筛选改写为「code IN (归属业务员编码集合)」（业务部门先沿 pid 树下钻展开），
+			// 否则按代理空列筛选必然查不到数据；泛型 List 在数据权限条件追加之前调用本钩子
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
-				return svcPromotion.ExpandPromoterWheres(ctx, "promoter_id", groups)
+				return svcPromotion.ExpandAgentCascadeWheres(ctx, groups)
 			},
 		}),
 		handler.WithOmitFields(handler.ActionFields{
