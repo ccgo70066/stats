@@ -16,7 +16,7 @@ import (
 // maxBackfillDays 单次补算的最大天数，防止误填超大区间把库压垮
 const maxBackfillDays = 366
 
-// NewCommand 返回统计命令组，当前提供按日期重跑推广统计的子命令
+// NewCommand 返回统计命令组，提供按日期重跑推广统计与全量重构统计的子命令
 func NewCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "stats",
@@ -40,6 +40,7 @@ func NewCommand() *cobra.Command {
 		},
 	}
 	root.AddCommand(promotionCmd())
+	root.AddCommand(rebuildCmd())
 	return root
 }
 

@@ -47,9 +47,7 @@ func (d *DailyPromotion) CollectDate(ctx context.Context, day time.Time) error {
 }
 
 // collectWindow 按给定统计窗口汇总各业务员的分成与团队数据并落库
-// 模型中「今日 / 昨日」的相对口径以统计日为基准：今日 = 统计日当天，昨日 = 统计日前一天；
-// 本月 = 统计日所在月份截至统计日结束，上月 = 上一个自然月整月；人数为截至统计日结束的全量在册用户；
-// 总分成与剩余分成直接取业务员累计（总收益 / 余额），分成比例取业务员启用等级配置的赠送比例
+// 先取主库业务员与等级比例，再按窗口从业务库聚合同名数据，最后交给 collectWith 落库
 func (d *DailyPromotion) collectWindow(ctx context.Context, w dayWindow) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
@@ -67,7 +65,12 @@ func (d *DailyPromotion) collectWindow(ctx context.Context, w dayWindow) error {
 	if err != nil {
 		return err
 	}
+	return d.collectWith(ctx, w, channels, rates, team)
+}
 
+// collectWith 用给定的业务员与团队聚合结果落库统计日行
+// 与 collectWindow 拆分为两层，使逐日定时任务与一次取回整段区间的统计重构共用同一套行组装与写入口径
+func (d *DailyPromotion) collectWith(ctx context.Context, w dayWindow, channels []model.PromotionChannel, rates map[int64]float64, team map[string]teamData) error {
 	rows := make([]model.StatsPromotion, 0, len(channels))
 	channelIDs := make([]int64, 0, len(channels))
 	for _, ch := range channels {
@@ -131,8 +134,10 @@ const (
 	idxLastMonth
 )
 
-// channelData 单个业务员在业务库侧的聚合结果
-type channelData struct {
+// teamData 单个归属对象（业务员或代理）在业务库侧的聚合结果
+// 模型中「今日 / 昨日」的相对口径以统计日为基准：今日 = 统计日当天，昨日 = 统计日前一天；
+// 本月 = 统计日所在月份截至统计日结束，上月 = 上一个自然月整月；total 为全量在册用户数
+type teamData struct {
 	total             int64   // 在册用户数
 	today             int64   // 统计日新增
 	yesterday         int64   // 统计日前一天新增
@@ -144,7 +149,7 @@ type channelData struct {
 
 // loadChannelData 按业务员编码聚合业务库的用户与充值数据
 // 仓储已剔除未挂业务员（编码为空）的散客，避免无编码的业务员误取其数据
-func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[string]channelData, error) {
+func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[string]teamData, error) {
 	totals, err := d.userRepo.CountUsersByChannel(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("统计业务员在册用户: %w", err)
@@ -186,9 +191,9 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 		}
 	}
 
-	result := make(map[string]channelData, len(codes))
+	result := make(map[string]teamData, len(codes))
 	for code := range codes {
-		result[code] = channelData{
+		result[code] = teamData{
 			total:             totals[code],
 			today:             newUsers[idxToday][code],
 			yesterday:         newUsers[idxYesterday][code],
@@ -203,7 +208,7 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 
 // buildDailyRow 汇总单个业务员的统计行
 // 团队数据按业务员编码匹配，编码为空或业务库无对应数据时各项取零值
-func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float64, team map[string]channelData) model.StatsPromotion {
+func buildDailyRow(ch model.PromotionChannel, w dayWindow, rates map[int64]float64, team map[string]teamData) model.StatsPromotion {
 	code := strings.TrimSpace(util.FromPtr(ch.Code))
 	data := team[code]
 

@@ -102,6 +102,76 @@ func accumulateDaily(ctx context.Context, tx *gorm.DB, day time.Time, channelID 
 	return nil
 }
 
+// OperationDailyMetrics 统计重构时可在指定统计日覆盖的运营指标列
+// 只含能从业务库溯源的新增人数与充值金额，
+// 新增付费 / 新增裂变 / 活跃人数无本地源数据，重构时保留原值不覆盖
+type OperationDailyMetrics struct {
+	Count  int
+	Amount float64
+}
+
+// UpsertDailyMetrics 按业务员覆盖指定统计日行的可溯源指标，当日无行则新建
+// 与 UpsertDailyActive 保持同一套「先查已有行再分流」写法：
+// 已有行按（人数, 金额）取值分组，同值业务员合并为一条更新；无行的业务员整批新建
+// 不采取先删后写，以免连带抹掉不可溯源的 paid / share / active 列
+func (r *StatsOperationRepository) UpsertDailyMetrics(ctx context.Context, day time.Time, metrics map[int64]OperationDailyMetrics) error {
+	if len(metrics) == 0 {
+		return nil
+	}
+	channelIDs := make([]int64, 0, len(metrics))
+	for id := range metrics {
+		channelIDs = append(channelIDs, id)
+	}
+	next := day.AddDate(0, 0, 1)
+
+	return r.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		existing, err := gorm.G[model.StatsOperation](tx).
+			Where("date >= ? AND date < ? AND channel_id IN ?", day, next, channelIDs).
+			Find(ctx)
+		if err != nil {
+			return fmt.Errorf("查询当日运营统计行: %w", err)
+		}
+		present := make(map[int64]struct{}, len(existing))
+		for _, row := range existing {
+			if row.ChannelID != nil {
+				present[*row.ChannelID] = struct{}{}
+			}
+		}
+
+		byMetrics := make(map[OperationDailyMetrics][]int64, len(present))
+		missing := make([]model.StatsOperation, 0, len(metrics)-len(present))
+		for id, m := range metrics {
+			if _, ok := present[id]; ok {
+				byMetrics[m] = append(byMetrics[m], id)
+				continue
+			}
+			missing = append(missing, model.StatsOperation{
+				ChannelID: util.Ptr(id),
+				Date:      util.Ptr(day),
+				Count:     util.Ptr(m.Count),
+				Amount:    util.Ptr(m.Amount),
+			})
+		}
+
+		for m, ids := range byMetrics {
+			if _, err := gorm.G[model.StatsOperation](tx).
+				Where("date >= ? AND date < ? AND channel_id IN ?", day, next, ids).
+				Set(
+					clause.Assignment{Column: clause.Column{Name: "count"}, Value: m.Count},
+					clause.Assignment{Column: clause.Column{Name: "amount"}, Value: m.Amount},
+				).Update(ctx); err != nil {
+				return fmt.Errorf("覆盖业务员 %v 运营统计指标: %w", ids, err)
+			}
+		}
+		if len(missing) > 0 {
+			if err := gorm.G[model.StatsOperation](tx).CreateInBatches(ctx, &missing, dailyBatchSize); err != nil {
+				return fmt.Errorf("新建运营统计行: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 // UpsertDailyActive 按业务员更新指定统计日运营统计行的活跃人数（active），当日无行则新建
 // 供高频采样反复覆盖同一行，保持「每业务员每日一行」的既有语义
 // 日期列为 date 类型，按「当日零点 ≤ date < 次日零点」的区间匹配，避开跨方言的日期等值比较差异
