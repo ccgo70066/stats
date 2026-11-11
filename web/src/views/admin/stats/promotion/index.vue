@@ -91,7 +91,7 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
+            // { label: 'ID', prop: 'id', align: 'center', operator: false, width: 70, sortable: 'custom' },
             // { label: t('stats.promotion.channelId'), prop: 'channel_id', align: 'center', operator: false, render: 'tags', width: 100 },
             { label: t('stats.promotion.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: false, render: 'tags' },
             {
