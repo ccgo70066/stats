@@ -41,16 +41,6 @@
 
 `internal/router/registry/registry.go` 维护 `Routes` 和 `AdminRoutes`。每个业务路由包在 `init()` 中调用 `registry.Register(...)` 或 `registry.RegisterAdmin(...)` 注册自己；`router/index.go` 通过**空白导入** `_ ".../router/admin"`、`_ ".../router/common"` 触发 `init`，`router.Setup(engine)` 遍历执行。新增路由模块后，记得在 `router/index.go` 加空白导入。
 
-### 数据库迁移
-
-迁移文件位于 `cmd/migrate/migrations/`，遵循 golang-migrate 命名规范 `{版本号}_{名称}.up.sql` / `{版本号}_{名称}.down.sql`，经 `go:embed` 内嵌进二进制。
-
-迁移按模型文件对应：`000001_admin` 对应 `internal/model/admin.go`，`000002_common` 对应 `internal/model/common.go`。种子数据保留单独迁移（`000003_seed`）。
-
-通过 `aigo migrate up` 命令应用全部待执行迁移，`aigo migrate status` 查看状态，`aigo migrate create <name>` 创建新迁移文件。
-
-新增模型需创建对应的 up/down 迁移 SQL 文件，并按版本号递增命名；SQL 内以 `__PREFIX__` 作为表前缀占位符。
-
 ### 身份令牌（Token）
 
 `internal/infra/token/token.go` 定义 `Driver` 接口与全局单例 `Manager()`（`sync.Once` 懒初始化，依据 `token.driver` 配置选驱动，当前仅 `database` 驱动）。Token 入库前做 **SHA256**，校验/删除时同样哈希后比对。认证中间件 `middleware/admin_auth.go`：`AdminAuth`（管理员强制登录认证）、`AdminAuthOptional`（管理员可选登录认证），从 `Authorization: Bearer <token>` 提取，校验后注入 `AdminSession` 到 context。
