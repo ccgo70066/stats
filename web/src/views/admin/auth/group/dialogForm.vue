@@ -56,7 +56,9 @@
                             :props="{ children: 'children', label: 'title', class: treeNodeClass }"
                             :data="manager.form.extend!.menuRules"
                             class="w100"
+                            :class="{ 'is-super-group-readonly': isSuperGroup }"
                         />
+                        <div v-if="isSuperGroup" class="ag-super-group-tip">{{ t('auth.group.superGroupRulesLocked') }}</div>
                     </el-form-item>
 
                     <el-form-item :label="t('common.status')" prop="status">
@@ -85,19 +87,23 @@ import { useConfig } from '@/stores/config'
 import { buildValidatorRule } from '@/utils/validate'
 import type { FormItemRule } from 'element-plus'
 import type ElTreeNode from 'element-plus/es/components/tree/src/model/node'
-import { reactive, useTemplateRef } from 'vue'
+import { computed, reactive, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 interface Props {
     manager: TableManagerInstance
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 const { t } = useI18n()
 const config = useConfig()
 const formRef = useTemplateRef('formRef')
 const treeRef = useTemplateRef('treeRef')
 const formItems = defineModel<AnyObj>('formItems', { required: true })
+
+// 超级管理组固定 ID，其权限规则不允许修改（与后端 SuperGroupID 保持一致）
+const SUPER_GROUP_ID = 1
+const isSuperGroup = computed(() => props.manager.form.operate === 'update' && Number(formItems.value?.id) === SUPER_GROUP_ID)
 
 const rules: Partial<Record<string, FormItemRule[]>> = reactive({
     name: [buildValidatorRule({ name: 'required', title: t('auth.group.name') })],
@@ -150,6 +156,19 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+.ag-super-group-tip {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+}
+
+// 编辑超级管理组时权限树只读：保持勾选状态且不可点击修改
+.el-tree.is-super-group-readonly {
+    pointer-events: none;
+}
+
 :deep(.penultimate-node) {
     .el-tree-node__children {
         padding-left: 60px;

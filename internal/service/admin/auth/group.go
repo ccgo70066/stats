@@ -21,6 +21,9 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 )
 
+// SuperGroupID 超级管理组的主键 ID，其权限规则固定为通配 "*"，不允许修改
+const SuperGroupID uint = 1
+
 // AuthAdminGroupService 管理员分组管理服务
 type AuthAdminGroupService struct {
 	service.IService[model.AdminGroup]
@@ -114,6 +117,11 @@ func (s *AuthAdminGroupService) Update(ctx context.Context, tri *bindx.Tri[model
 
 		// 用于后续权限规则校验
 		tri.Model.Rules = new("*")
+	}
+
+	// 超级管理组的权限规则不允许修改
+	if err := s.ensureSuperGroupRulesUnchanged(ctx, uint(pk), tri); err != nil {
+		return err
 	}
 
 	// 权限规则校验
@@ -384,6 +392,32 @@ func (s *AuthAdminGroupService) validateRules(ctx context.Context, entity *model
 		}
 	}
 
+	return nil
+}
+
+// ensureSuperGroupRulesUnchanged 超级管理组（SuperGroupID）的权限规则不允许修改
+// 仅在请求提交了 rules 且解析后的规则集与库中现有值不一致时拒绝；未提交 rules 视为不改动权限
+func (s *AuthAdminGroupService) ensureSuperGroupRulesUnchanged(ctx context.Context, pk uint, tri *bindx.Tri[model.AdminGroup]) error {
+	if pk != SuperGroupID {
+		return nil
+	}
+
+	// 未提交 rules 字段则不触碰权限规则，放行
+	if _, ok := tri.Map["rules"]; !ok {
+		return nil
+	}
+
+	existing, err := s.repo.Get(ctx, repository.Options{PrimaryKeyValue: strconv.FormatUint(uint64(pk), 10)})
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return err
+	}
+
+	if util.FromPtr(tri.Model.Rules) != util.FromPtr(existing.Rules) {
+		return errors.New("超级管理组的权限规则不允许修改")
+	}
 	return nil
 }
 

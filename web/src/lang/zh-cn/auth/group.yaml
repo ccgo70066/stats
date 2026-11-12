@@ -2,3 +2,4 @@ name: 分组名称
 pid: 上级分组
 rules: 权限规则
 parentGroupSelfError: 上级分组不能是自身
+superGroupRulesLocked: 超级管理组的权限规则不允许修改
