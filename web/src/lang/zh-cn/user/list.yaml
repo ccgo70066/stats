@@ -18,9 +18,11 @@ statusBanned: 已封禁
 id: 用户ID
 anchorSetting: 主播设置
 updateChannel: 修改业务员
-updateChannelTip: 将用户转移至所选业务员，其全部下级用户将同步迁往该业务员；仅可选择数据权限范围内的公司 / 业务部门 / 业务员
+updateChannelTip: 将用户转移至所选业务员，其全部下级用户将同步迁往该业务员；仅可选择数据权限范围内的公司 / 业务部门 / 业务员；代理为可选项，选择后仅将该用户本人的代理绑定改为所选代理，不影响其下级
 selectCompanyFirst: 请先选择公司
 selectPromoterFirst: 请先选择业务部门
+selectChannelFirst: 请先选择业务员
+agentName: 代理
 setAnchor: 设置主播
 setAnchorTip: 设置为主播的同时可调整以下主播权限
 anchorPowers: 主播权限

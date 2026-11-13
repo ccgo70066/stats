@@ -89,7 +89,8 @@ func (h *Handler) SetAnchor(c *gin.Context) {
 }
 
 // UpdateChannel 修改用户所属业务员
-// 业务员以主库业务员 ID 提交，服务层解析为业务员编码后写入业务库，并校验源用户与目标业务员均在数据权限内
+// 业务员以主库业务员 ID 提交，服务层解析为业务员编码后写入业务库，并校验源用户与目标业务员均在数据权限内；
+// 另可附带目标代理 ID，服务层校验代理启用且归属所选业务员后同步改绑用户自身的 agent_id
 func (h *Handler) UpdateChannel(c *gin.Context) {
 	adminID, ok := h.currentAdmin(c)
 	if !ok {
@@ -102,7 +103,7 @@ func (h *Handler) UpdateChannel(c *gin.Context) {
 		return
 	}
 
-	if err := h.svc.UpdateChannel(c.Request.Context(), c.Param("pk"), req.ChannelID, adminID); err != nil {
+	if err := h.svc.UpdateChannel(c.Request.Context(), c.Param("pk"), req, adminID); err != nil {
 		httpx.Fail(c, httpx.WithMessage("修改失败: "+err.Error()))
 		return
 	}

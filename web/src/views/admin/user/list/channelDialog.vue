@@ -1,5 +1,6 @@
 <template>
-    <!-- 修改用户所属业务员：公司 → 业务部门 → 业务员 严格级联，选项接口已按当前账号的数据权限收口 -->
+    <!-- 修改用户所属业务员：公司 → 业务部门 → 业务员 严格级联，选项接口已按当前账号的数据权限收口；
+         末尾追加可选的代理下拉，仅列出所选业务员名下的启用代理，选中后同步改绑该用户自身的 agent_id -->
     <el-drawer
         class="ag-operate-dialog"
         :close-on-click-modal="false"
@@ -63,6 +64,22 @@
                     :disabled="!form.promoterId"
                     :remote-wheres="channelWheres"
                     :placeholder="channelPlaceholder"
+                    @row="onChannelRow"
+                />
+            </el-form-item>
+            <!-- 代理可选项：仅列出所选业务员名下的启用代理，不选则保持用户现有代理绑定不变 -->
+            <el-form-item :label="t('user.list.agentName')">
+                <RemoteSelect
+                    v-model="form.agentId"
+                    pk="id"
+                    field="code"
+                    remote-url="/admin/promotion/agent/options"
+                    :empty-values="[null, 0]"
+                    :value-on-clear="0"
+                    :disabled="!form.channelId"
+                    :remote-wheres="agentWheres"
+                    :label-formatter="formatAgentLabel"
+                    :placeholder="agentPlaceholder"
                 />
             </el-form-item>
         </el-form>
@@ -98,7 +115,10 @@ const resolving = ref(false)
 // 被操作的用户行数据，由列表页在打开弹窗时写入表单扩展数据
 const row = computed(() => props.manager.form.extend!['update_channel'] as TableRow | undefined)
 
-const form = reactive({ companyId: 0, promoterId: 0, channelId: 0 })
+const form = reactive({ companyId: 0, promoterId: 0, channelId: 0, agentId: 0 })
+
+// 已选业务员的编码：代理以下拉以 code（业务员编码）过滤该业务员名下的代理，仅用户主动切换业务员或回显时更新
+const selectedChannelCode = ref('')
 
 // 当前业务员的记录 ID，用于「目标业务员与当前业务员相同则不提交」判定；未能回显时为 0，任何选择都视为变更
 const origin = reactive({ channelId: 0 })
@@ -112,6 +132,7 @@ const placeholderOf = (field: string) => t('common.pleaseSelect', { field })
 // 未选上级时给出提示而非普通的「请选择」，与筛选框的级联交互一致
 const promoterPlaceholder = computed(() => (form.companyId ? placeholderOf(t('user.list.promoterName')) : t('user.list.selectCompanyFirst')))
 const channelPlaceholder = computed(() => (form.promoterId ? placeholderOf(t('user.list.channelName')) : t('user.list.selectPromoterFirst')))
+const agentPlaceholder = computed(() => (form.channelId ? placeholderOf(t('user.list.agentName')) : t('user.list.selectChannelFirst')))
 
 // 业务部门仅可选已选公司名下的业务部门，业务员仅可选已选业务部门对接的启用业务员（仅启用业务员可转入，后端同样校验）
 // 与筛选框级联口径一致，上级未选时不下发条件
@@ -125,6 +146,24 @@ const channelWheres = computed<ComSearchData[]>(() =>
         : [{ field: 'status', value: 1, operator: 'eq' }]
 )
 
+// 代理仅可选所属业务员（code 匹配已选业务员编码）的启用代理（仅启用可绑定，后端同样校验）；上级未选时不下发 code 条件
+const agentWheres = computed<ComSearchData[]>(() => {
+    const conds: ComSearchData[] = [{ field: 'status', value: 1, operator: 'eq' }]
+    if (selectedChannelCode.value) {
+        conds.unshift({ field: 'code', value: selectedChannelCode.value, operator: 'eq' })
+    }
+    return conds
+})
+
+// 代理无名称字段且同一业务员名下 code 相同，标签额外拼接代理绑定的用户 ID 以便区分
+const formatAgentLabel = (optionData: AnyObj) => `${optionData.code} (UID: ${optionData.user_id})`
+
+// 用户主动切换业务员时取选中行的业务员编码作为代理过滤条件，并清空已选代理；编辑回填不触发 row，不影响回显
+const onChannelRow = (channel: AnyObj) => {
+    selectedChannelCode.value = channel?.code ? String(channel.code) : ''
+    form.agentId = 0
+}
+
 // 用户主动切换公司时清空下级取值；编辑回填不触发 change，不影响回显
 const onCompanyChange = () => {
     if (lockedPromoterId.value > 0) {
@@ -133,10 +172,14 @@ const onCompanyChange = () => {
         form.promoterId = 0
     }
     form.channelId = 0
+    selectedChannelCode.value = ''
+    form.agentId = 0
 }
 
 const onPromoterChange = () => {
     form.channelId = 0
+    selectedChannelCode.value = ''
+    form.agentId = 0
 }
 
 // 按业务员编码取回业务员记录（选项接口同样经数据权限收窄，权限外的业务员取不到，此时三级取值留空由用户重选）
@@ -155,6 +198,8 @@ const loadChannelByCode = async (code: string) => {
         form.promoterId = Number(channel.promoter_id) || 0
         form.channelId = Number(channel.id) || 0
         origin.channelId = form.channelId
+        // 回显路径不触发业务员下拉的 row 事件，代理过滤条件在此同步补齐
+        selectedChannelCode.value = String(channel.code || code)
     } catch {
         // 查询失败按未回显处理，用户仍可自上而下重新选择
     } finally {
@@ -176,6 +221,8 @@ watch(
         form.companyId = 0
         form.promoterId = 0
         form.channelId = 0
+        form.agentId = 0
+        selectedChannelCode.value = ''
         origin.channelId = 0
 
         try {
@@ -193,14 +240,14 @@ watch(
     }
 )
 
-// 目标业务员未选或与当前业务员相同时不允许提交
-const submittable = computed(() => form.channelId > 0 && form.channelId != origin.channelId)
+// 目标业务员未选时不允许提交；业务员与当前相同且未选代理时也无变更可提交（选了代理则允许仅改绑代理）
+const submittable = computed(() => form.channelId > 0 && (form.channelId != origin.channelId || form.agentId > 0))
 
 const submit = () => {
     if (!row.value || !submittable.value) return
 
     submitting.value = true
-    setUserChannel(row.value!.id, form.channelId)
+    setUserChannel(row.value!.id, form.channelId, form.agentId)
         .then(() => {
             props.manager.toggleForm()
             emit('refresh')

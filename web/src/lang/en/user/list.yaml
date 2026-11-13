@@ -18,9 +18,11 @@ statusBanned: Banned
 id: User ID
 anchorSetting: Anchor settings
 updateChannel: Change salesperson
-updateChannelTip: Move the user to the selected salesperson; all of the user's downline users will be moved along; only companies / departments / salespersons within your data scope are selectable
+updateChannelTip: Move the user to the selected salesperson; all of the user's downline users will be moved along; only companies / departments / salespersons within your data scope are selectable; the agent field is optional, selecting one rebinds only this user's agent and does not affect downline users
 selectCompanyFirst: Select a company first
 selectPromoterFirst: Select a department first
+selectChannelFirst: Select a salesperson first
+agentName: Agent
 setAnchor: Set anchor
 setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor
 anchorPowers: Anchor powers

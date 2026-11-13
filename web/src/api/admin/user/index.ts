@@ -64,16 +64,18 @@ export function setUserAnchor(pk: string | number, powers: UserAnchorPowers) {
 /**
  * 修改用户所属业务员
  * 提交主库业务员 ID（promotion_channel.id），后端解析为业务员编码后写入业务库；
- * 源用户与目标业务员均须在当前账号的数据权限范围内，否则由后端拒绝
+ * 源用户与目标业务员均须在当前账号的数据权限范围内，否则由后端拒绝；
+ * 代理 ID（promotion_agent.id）可选，传 0 表示不变更代理绑定，非 0 时后端校验代理启用且归属所选业务员后仅改绑该用户自身的 agent_id
  * @param pk 用户 ID
  * @param channelId 目标业务员 ID
+ * @param agentId 目标代理 ID，0 表示不变更
  */
-export function setUserChannel(pk: string | number, channelId: string | number) {
+export function setUserChannel(pk: string | number, channelId: string | number, agentId: string | number) {
     return request(
         {
             url: controllerURL + 'update_channel/' + pk,
             method: 'POST',
-            data: { channel_id: channelId },
+            data: { channel_id: channelId, agent_id: agentId },
         },
         {
             showSuccessMessage: true,

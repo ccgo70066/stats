@@ -177,8 +177,10 @@ func (s *Service) SetBan(ctx context.Context, pk string, banned bool, adminID ui
 // 目标业务员同样须由当前管理员可见，避免把用户「转出」或「转入」权限外的业务员；
 // 目标业务员须为启用状态，禁用业务员不允许转入；
 // 下级用户随源用户无条件迁往同一目标业务员，不再逐个校验其原业务员是否在可见范围内；
-// 业务员名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移
-func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, adminID uint) error {
+// 业务员名下的人数 / 收益等统计由业务系统与队列维护，此处不做迁移；
+// agentID 非 0 时额外把该用户自身的 agent_id 改绑到所选代理（仅影响本人，不随下级级联），
+// 代理须为启用状态且归属所选业务员（代理以业务员编码 code 关联业务员，校验其 code 与目标业务员编码一致）
+func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpdateChannelRequest, adminID uint) error {
 	id, err := parseID(pk)
 	if err != nil {
 		return err
@@ -190,7 +192,7 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 
 	channel, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).
 		Select("id", "code", "status").
-		Where("id = ?", channelID).
+		Where("id = ?", req.ChannelID).
 		First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -205,8 +207,30 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 	if code == "" {
 		return errors.New("目标业务员缺少业务员编码")
 	}
-	if code == user.ChannelCode {
+	if code == user.ChannelCode && req.AgentID == 0 {
 		return errors.New("用户已属于该业务员")
+	}
+
+	// 校验目标代理：须启用且归属所选业务员（代理以 code 关联业务员），命中后取其主键写库
+	var agentID int64
+	if req.AgentID > 0 {
+		agent, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).
+			Select("id", "code", "status").
+			Where("id = ?", req.AgentID).
+			First(ctx)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("目标代理不存在")
+			}
+			return err
+		}
+		if !agent.Status {
+			return errors.New("目标代理已禁用，无法绑定")
+		}
+		if strings.TrimSpace(agent.Code) != code {
+			return errors.New("目标代理不属于所选业务员")
+		}
+		agentID = int64(agent.ID)
 	}
 
 	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
@@ -217,14 +241,22 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, channelID uint, 
 		return errors.New("无权将用户转移至该业务员")
 	}
 
-	// 源用户与其全部下级在同一事务内批量改到目标业务员编码，保证整棵子树一致迁移
+	// 源用户与其全部下级在同一事务内批量改到目标业务员编码，保证整棵子树一致迁移；
+	// 代理改绑仅作用于源用户自身，在下级迁移之后单独更新，避免影响下级
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		ids, err := subtreeUserIDs(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		_, err = gorm.G[biz.User](tx).Where("id IN ?", ids).Update(ctx, "channel_code", code)
-		return err
+		if _, err = gorm.G[biz.User](tx).Where("id IN ?", ids).Update(ctx, "channel_code", code); err != nil {
+			return err
+		}
+		if agentID > 0 {
+			if _, err = gorm.G[biz.User](tx).Where("id = ?", id).Update(ctx, "agent_id", agentID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

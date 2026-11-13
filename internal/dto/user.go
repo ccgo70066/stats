@@ -68,4 +68,5 @@ type UserBanRequest struct {
 // UserUpdateChannelRequest 修改用户所属业务员请求
 type UserUpdateChannelRequest struct {
 	ChannelID uint `json:"channel_id" binding:"required"` // 目标业务员 ID（promotion_channel.id），须在当前管理员数据权限可见范围内
+	AgentID   uint `json:"agent_id"`                      // 可选，目标代理 ID（promotion_agent.id）；0 表示不变更代理绑定，非 0 时须启用且归属所选业务员
 }
