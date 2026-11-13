@@ -28,11 +28,16 @@ const (
 // accountColumns 重构可覆盖写回的代理累计列
 var accountColumns = []string{"total_recharge", "score", "total_amount", "balance", "level", "total_count"}
 
+// channelColumns 重构可覆盖写回的业务员累计列：只重建累计充值与累计人数，
+// score / level / balance / total_amount 等分成相关列仍由充值结算队列维护，重构不触碰
+var channelColumns = []string{"total_recharge", "total_count"}
+
 // Rebuild 统计全量重构：以业务库源数据为准，重建代理累计与三张统计表
 //
 // 与逐日定时统计的差别只在数据来源与区间：定时统计按消息增量累加、且只跑昨日，
 // 重构一次性回溯历史，用于口径修正或消息漏投后把账拉平。覆盖范围：
 //   - 代理累计四列（累计充值 / 累计人数 / 总分成 / 分成余额）：按业务库成功订单逐笔重放；
+//   - 业务员累计两列（累计充值 / 累计人数）：按当前业务员编码归因全量成功订单与在册用户重算；
 //   - 推广统计 stats_promotion：按区间逐日整批重建；
 //   - 代理统计 stats_agent：同上，分成列取重算后的代理累计快照；
 //   - 运营统计 stats_operation：只覆盖可溯源的新增人数与充值金额，新增付费 / 裂变 / 活跃保留原值
@@ -85,17 +90,32 @@ type AgentAccountDiff struct {
 	After   AgentAccount
 }
 
+// ChannelAccount 业务员累计中可由重构重算的一组值
+type ChannelAccount struct {
+	TotalRecharge float64 // 累计充值：名下成功订单金额合计（按下单用户当前业务员编码归因）
+	TotalCount    int64   // 累计人数：名下在册用户数
+}
+
+// ChannelAccountDiff 单个业务员重算前后的对比
+type ChannelAccountDiff struct {
+	ChannelID int64
+	Code      string
+	Before    ChannelAccount
+	After     ChannelAccount
+}
+
 // RebuildResult 一次重构的产出摘要
 type RebuildResult struct {
-	From          time.Time // 起始统计日
-	To            time.Time // 结束统计日
-	Days          int       // 实际重构的天数
-	Accounts      []AgentAccountDiff
-	OrphanOrders  int64   // 归属到主库已不存在的代理、重放时被跳过的订单笔数
-	OrphanAgentID []int64 // 上述订单涉及的代理 ID，升序去重
-	PromotionRows int     // 重建的推广统计行数
-	AgentRows     int     // 重建的代理统计行数
-	OperationRows int     // 覆盖的运营统计行数
+	From            time.Time // 起始统计日
+	To              time.Time // 结束统计日
+	Days            int       // 实际重构的天数
+	Accounts        []AgentAccountDiff
+	ChannelAccounts []ChannelAccountDiff // 已写回的业务员累计差异
+	OrphanOrders    int64                // 归属到主库已不存在的代理、重放时被跳过的订单笔数
+	OrphanAgentID   []int64              // 上述订单涉及的代理 ID，升序去重
+	PromotionRows   int                  // 重建的推广统计行数
+	AgentRows       int                  // 重建的代理统计行数
+	OperationRows   int                  // 覆盖的运营统计行数
 }
 
 // Run 重构 [from, to] 闭区间内每个统计日的各项数据，并全量重算代理累计
@@ -142,6 +162,12 @@ func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, 
 		OrphanOrders:  orphans.count,
 		OrphanAgentID: orphans.agentIDs,
 	}
+	// 业务员累计与代理同口径不受区间限制：在册人数直接复用刚加载的业务库快照
+	channelDiffs, err := r.rebuildChannelAccounts(ctx, channels, src.channelUsers)
+	if err != nil {
+		return nil, err
+	}
+	result.ChannelAccounts = channelDiffs
 	for day := from; !day.After(to); day = day.AddDate(0, 0, 1) {
 		w := newDayWindowFromDay(day)
 		if err := r.rebuildDay(ctx, w, channels, agents, rules.rates(), src); err != nil {
@@ -342,6 +368,56 @@ func (r *Rebuild) persistAgentAccounts(ctx context.Context, rows []model.Promoti
 			Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "id"}},
 				DoUpdates: clause.AssignmentColumns(accountColumns),
+			}).
+			CreateInBatches(&rows, rebuildBatchRow).Error
+	})
+}
+
+// rebuildChannelAccounts 重算并覆盖写回业务员表的累计充值与累计人数，返回已写回的差异列表
+// 累计充值按当前归因口径全量重放（下单用户现所属业务员，与代理重放「改绑用户重新归属」同语义），
+// 累计人数取业务库在册快照；重算结果与库内一致的业务员不写回，也不进入对比输出
+func (r *Rebuild) rebuildChannelAccounts(ctx context.Context, channels []model.PromotionChannel, counts map[string]int64) ([]ChannelAccountDiff, error) {
+	amounts, err := r.rechargeRepo.SumRechargeByChannel(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("统计业务员累计充值: %w", err)
+	}
+
+	diffs := make([]ChannelAccountDiff, 0, len(channels))
+	rows := make([]model.PromotionChannel, 0, len(channels))
+	for _, ch := range channels {
+		code := trimmedCode(ch.Code)
+		before := ChannelAccount{TotalRecharge: util.FromPtr(ch.TotalRecharge), TotalCount: int64(util.FromPtr(ch.TotalCount))}
+		after := ChannelAccount{TotalRecharge: amounts[code], TotalCount: counts[code]}
+		if after == before {
+			continue
+		}
+		totalCount := int(after.TotalCount)
+		// 以整行实体副本替换累计列后参与冲突更新：保留行内 weigh 等非空字段，
+		// 使 AfterCreate 钩子命中「已指定权重」分支早退，不会顺手覆写 weigh 列
+		row := ch
+		row.TotalRecharge = util.Ptr(after.TotalRecharge)
+		row.TotalCount = &totalCount
+		rows = append(rows, row)
+		diffs = append(diffs, ChannelAccountDiff{ChannelID: int64(ch.ID), Code: code, Before: before, After: after})
+	}
+	slices.SortFunc(diffs, func(a, b ChannelAccountDiff) int { return cmp.Compare(a.ChannelID, b.ChannelID) })
+
+	if err := r.persistChannelAccounts(ctx, rows); err != nil {
+		return nil, err
+	}
+	return diffs, nil
+}
+
+// persistChannelAccounts 按主键批量覆盖写回业务员累计列，口径同 persistAgentAccounts
+func (r *Rebuild) persistChannelAccounts(ctx context.Context, rows []model.PromotionChannel) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	return database.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return tx.Select(append([]string{"id"}, channelColumns...)).
+			Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "id"}},
+				DoUpdates: clause.AssignmentColumns(channelColumns),
 			}).
 			CreateInBatches(&rows, rebuildBatchRow).Error
 	})

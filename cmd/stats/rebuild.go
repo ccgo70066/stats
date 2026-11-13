@@ -21,11 +21,11 @@ func rebuildCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "rebuild",
 		Short: "重构全部统计数据与代理累计",
-		Long: "以业务库源数据为准重建推广统计、代理统计、运营统计，并按成功订单逐笔重放代理累计（累计充值 / 累计人数 / 总分成 / 分成余额）\n" +
+		Long: "以业务库源数据为准重建推广统计、代理统计、运营统计，按成功订单逐笔重放代理累计（累计充值 / 累计人数 / 总分成 / 分成余额），并重算业务员累计（累计充值 / 累计人数）\n" +
 			"用法：--from 与 --to 指定重构的统计日闭区间，均可省略\n" +
 			"--from 缺省取业务库可重构的最早数据日，--to 缺省为昨日统计日\n" +
-			"注意：代理累计按当前绑定关系重放，改绑用户会重新归属；分成余额等于总分成，不扣减已发生的提现；" +
-			"人工调整过的经验与收益会被重算结果覆盖",
+			"注意：代理与业务员累计按当前绑定关系重放，改绑用户会重新归属；分成余额等于总分成，不扣减已发生的提现；" +
+			"人工调整过的经验与收益会被重算结果覆盖；业务员仅重建累计充值与累计人数，分成相关列不变",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			from, _ := cmd.Flags().GetString("from")
 			to, _ := cmd.Flags().GetString("to")
@@ -96,7 +96,7 @@ func daysBetween(from, to time.Time) int {
 	return int(to.Sub(from).Round(24*time.Hour).Hours()/24) + 1
 }
 
-// printRebuildResult 输出重构摘要：区间、三类统计行数、代理重算差异与被跳过的孤儿订单
+// printRebuildResult 输出重构摘要：区间、三类统计行数、代理与业务员重算差异、被跳过的孤儿订单
 func printRebuildResult(res *svcStats.RebuildResult) {
 	fmt.Printf("重构区间：%s ~ %s，共 %d 天\n", res.From.Format(time.DateOnly), res.To.Format(time.DateOnly), res.Days)
 	fmt.Printf("重建统计行：推广 %d 行 / 代理 %d 行 / 运营 %d 行\n", res.PromotionRows, res.AgentRows, res.OperationRows)
@@ -114,6 +114,19 @@ func printRebuildResult(res *svcStats.RebuildResult) {
 				d.Before.Balance, d.After.Balance,
 				d.Before.Score, d.After.Score,
 				d.Before.Level, d.After.Level,
+			)
+		}
+	}
+
+	if len(res.ChannelAccounts) == 0 {
+		fmt.Println("业务员累计：与业务库重算结果一致，未写回")
+	} else {
+		fmt.Printf("业务员累计：%d 个业务员已写回\n", len(res.ChannelAccounts))
+		for _, d := range res.ChannelAccounts {
+			fmt.Printf("  - 业务员 %d(%s)：累计充值 %.2f → %.2f，累计人数 %d → %d\n",
+				d.ChannelID, d.Code,
+				d.Before.TotalRecharge, d.After.TotalRecharge,
+				d.Before.TotalCount, d.After.TotalCount,
 			)
 		}
 	}

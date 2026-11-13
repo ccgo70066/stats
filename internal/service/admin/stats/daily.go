@@ -168,7 +168,7 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	rechargePeriods := w.rechargePeriods()
 	recharges := make([]map[string]float64, 0, len(rechargePeriods))
 	for i := range rechargePeriods {
-		amounts, err := d.rechargeRepo.SumRechargeByChannel(ctx, rechargePeriods[i])
+		amounts, err := d.rechargeRepo.SumRechargeByChannel(ctx, &rechargePeriods[i])
 		if err != nil {
 			return nil, fmt.Errorf("统计业务员团队充值: %w", err)
 		}

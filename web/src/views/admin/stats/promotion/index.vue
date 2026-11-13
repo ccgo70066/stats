@@ -96,7 +96,7 @@ const tableManager = useTableManager({
             { label: t('stats.promotion.promotionChannelName'), prop: 'promotion_channel.name', align: 'center', operator: false, render: 'tags' },
             {
                 label: t('stats.promotion.date'),
-                prop: 'date',
+                prop: 'date'    ,
                 align: 'center',
                 operator: 'BETWEEN',
                 render: 'datetime',

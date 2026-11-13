@@ -103,16 +103,20 @@ func (r *UserRepository) CountOnlineUsersByChannel(ctx context.Context) (map[str
 	return result, nil
 }
 
-// SumRechargeByChannel 按业务员编码统计时间窗口内的充值金额合计，返回「业务员编码 → 金额」
+// SumRechargeByChannel 按业务员编码统计充值金额合计，返回「业务员编码 → 金额」
 // 口径与充值记录列表一致：仅支付成功（status=1）的订单、按订单创建时间归入窗口；
-// 订单不直接携带业务员，归属取下单用户在用户表上的业务员编码
-func (r *RechargeRepository) SumRechargeByChannel(ctx context.Context, period Period) (map[string]float64, error) {
+// 订单不直接携带业务员，归属取下单用户在用户表上的业务员编码；
+// period 为 nil 时不限时间窗口，统计全部历史成功订单（供重构业务员累计充值使用）
+func (r *RechargeRepository) SumRechargeByChannel(ctx context.Context, period *Period) (map[string]float64, error) {
 	var rows []channelAmountRow
-	err := r.DB().WithContext(ctx).
+	tx := r.DB().WithContext(ctx).
 		Table(r.Quote(biz.PayxOrder{}.TableName())+" AS "+orderAlias).
 		Joins(r.userJoin()).
-		Where(orderAlias+".status = ?", biz.PayOrderStatusSuccess).
-		Where(orderAlias+".created_at >= ? AND "+orderAlias+".created_at < ?", period.From, period.To).
+		Where(orderAlias+".status = ?", biz.PayOrderStatusSuccess)
+	if period != nil {
+		tx = tx.Where(orderAlias+".created_at >= ? AND "+orderAlias+".created_at < ?", period.From, period.To)
+	}
+	err := tx.
 		Select("COALESCE(" + orderUserAlias + ".channel_code, '') AS channel_code, " +
 			"COALESCE(SUM(" + orderAlias + ".amount), 0) AS amount").
 		Group(orderUserAlias + ".channel_code").
