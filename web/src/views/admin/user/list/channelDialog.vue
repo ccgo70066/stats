@@ -67,7 +67,7 @@
                     @row="onChannelRow"
                 />
             </el-form-item>
-            <!-- 代理可选项：仅列出所选业务员名下的启用代理，不选则保持用户现有代理绑定不变 -->
+            <!-- 代理可选项：仅列出所选业务员名下的启用代理，不选则保持用户现有代理绑定不变；关键词按代理 ID / 绑定用户 ID / 编码模糊搜索 -->
             <el-form-item :label="t('user.list.agentName')">
                 <RemoteSelect
                     v-model="form.agentId"
@@ -78,6 +78,7 @@
                     :value-on-clear="0"
                     :disabled="!form.channelId"
                     :remote-wheres="agentWheres"
+                    :remote-search-fields="['id', 'user_id', 'code']"
                     :label-formatter="formatAgentLabel"
                     :placeholder="agentPlaceholder"
                 />
