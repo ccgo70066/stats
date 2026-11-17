@@ -75,6 +75,8 @@ declare global {
 
         // 默认值（单元格值为 undefined,null,'' 时取默认值，仅使用了 render 时有效）
         default?: any
+        // 列宽自适应封顶宽度(px)，未手动设置 width 时生效，缺省取全局上限 480；超出封顶将省略并以 tooltip 兜底
+        contentMaxWidth?: number
         // 作为快速搜索字段之一
         quickSearch?: boolean
         // 是否允许动态控制字段是否显示，默认为 true
@@ -296,6 +298,8 @@ declare global {
         showComSearch?: boolean
         // 是否展开所有子项，树状表格专用属性
         expandAll?: boolean
+        // 是否启用列宽自适应（种子估算 + 渲染后截断检测），默认启用；设为 false 后列宽完全由配置决定
+        autoSize?: boolean
         // 当前表格所在页面的路由 path
         routePath?: string
         // 拖动排序限位字段，例如拖动行 pid=1，那么拖动目的行 pid 也需要为 1

@@ -126,7 +126,7 @@ import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 - **`header/index.vue`**：表头工具栏，支持刷新、编辑、删除、公共搜索、快速搜索、列显示等按钮
 - **`header/comSearch.vue`**：公共搜索组件，支持多字段组合条件搜索
 - **`types\table.d.ts`**：表格类型定义（表格列可用属性、各种操作前后钩子、公共搜索可用操作符号、表格表单数据等）
-- **`index.ts`**：工具函数（`getCellValue` 取值、`getDefaultOptButtons` 默认操作按钮、`findIndexRow` 树形查找）
+- **`index.ts`**：工具函数（`getCellValue` 取值、`getDefaultOptButtons` 默认操作按钮、`findIndexRow` 树形查找、`autoSizeColumn` 列宽自适应种子估算）
 - **`cellRenderer/`**：单元格渲染器，一个文件等于一个渲染器，使用列配置的 `render` 属性指定渲染器（`buttons,color,customRender,customTemplate,datetime,icon,image,images,switch,tag,tags,url,slot`）
 
 `useTableManager` 列配置（`column` 数组）关键属性：
@@ -140,6 +140,13 @@ import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 | `formatter` | 自定义格式化函数 |
 | `quickSearch` | 是否参与快速搜索 |
 | `showOverflowTooltip` | 超出显示 `tooltip` |
+| `contentMaxWidth` | 列宽自适应封顶宽度，超出封顶省略并以 tooltip 兜底 |
+
+列宽约定（自适应机制：数据到达后 canvas 种子估算 minWidth，渲染后 DOM 实测截断情况在封顶内自动加宽，详见 `index.ts` 列宽自适应一节）：
+
+- **内容列**（名称、标题、备注等文本）：**不写 `width`**，交给自适应；长文本列可用 `contentMaxWidth` 单独压低封顶
+- **定宽列**（内容宽度可预知）：显式写 `width`，如 `datetime` 时间列、`buttons` 操作列、`image` 头像列；写了 `width` 的列不参与自适应
+- 全局关闭自适应：`useTableManager` 的 `table.autoSize = false`
 
 ### 多语言
 

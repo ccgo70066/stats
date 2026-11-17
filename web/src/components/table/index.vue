@@ -70,12 +70,12 @@
 </template>
 
 <script setup lang="ts">
-import { getCellValue } from '@/components/table/index'
+import { refineAutoSizeColumn, getCellValue } from '@/components/table/index'
 import { useConfig } from '@/stores/config'
 import { uuid } from '@/utils/random'
 import type { Sort, TableColumnCtx, TableProps } from 'element-plus'
 import type { Component } from 'vue'
-import { computed, nextTick, useTemplateRef } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 const config = useConfig()
 const tableRef = useTemplateRef('tableRef')
@@ -148,6 +148,27 @@ const defaultSort = computed(() => {
     }
     return undefined
 })
+
+/*
+ * 列宽自适应阶段二：数据渲染完成后以真实 DOM 实测截断情况修正列宽
+ * 种子估算（useTableManager.getData 内的 autoSizeColumn）写入 minWidth 后由此收敛
+ */
+watch(
+    () => props.manager.table.data,
+    () => {
+        if (props.manager.table.autoSize === false) return
+        nextTick(() =>
+            requestAnimationFrame(() => {
+                // store/$el 不在 el-table 对外类型声明中，此处按内部实例结构取用
+                const elTable = tableRef.value as any
+                const rootEl = elTable?.$el as HTMLElement | undefined
+                if (!rootEl) return
+                const columns = elTable?.store?.states?.columns?.value ?? []
+                refineAutoSizeColumn(props.manager.table, rootEl, columns)
+            })
+        )
+    }
+)
 
 /*
  * 全选和取消全选
