@@ -8,7 +8,7 @@ promoterName: 业务部门
 companyName: 公司
 channelName: 业务员
 status: 充值状态
-isReorder: 补单标记
+isReorder: 类型
 reorderNormal: 正常
 reorderSupplement: 补单
 reorderBackend: 后台充值
