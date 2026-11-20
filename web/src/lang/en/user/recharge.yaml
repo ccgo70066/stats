@@ -8,6 +8,10 @@ promoterName: Department
 companyName: Company
 channelName: Salesperson
 status: Status
+isReorder: Reorder flag
+reorderNormal: Normal
+reorderSupplement: Reorder
+reorderBackend: Backend recharge
 createdTime: Recharge time
 paidTime: Arrival time
 orderNo: Order no

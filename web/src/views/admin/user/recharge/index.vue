@@ -38,6 +38,13 @@ const userTypeDict: Record<string, string> = {
     2: t('user.recharge.userTypeAnchor'),
 }
 
+// 补单标记字典：0=正常,1=补单,2=后台充值（奖惩中「后台充值」操作生成的补单订单）
+const reorderDict: Record<string, string> = {
+    0: t('user.recharge.reorderNormal'),
+    1: t('user.recharge.reorderSupplement'),
+    2: t('user.recharge.reorderBackend'),
+}
+
 // 参与快速搜索的列：user_id、order_no（均为业务库 aa_payx_order 的真实列）
 // 其中 user_id 为整型列，后端仅在关键词为纯数字时按用户 ID 等值匹配
 // 业务员名 / 业务部门名是服务层跨库补出的字段，上级裂变用户 ID 由 JOIN aa_user 取 id，均 SQL 无法下推，不参与快速搜索
@@ -177,6 +184,17 @@ const tableManager = useTableManager({
                 render: 'tag',
                 dict: statusDict,
                 custom: { 1: 'success' },
+            },
+            {
+                label: t('user.recharge.isReorder'),
+                prop: 'is_reorder',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                width: 100,
+                render: 'tag',
+                dict: reorderDict,
+                custom: { 0: 'success', 1: 'warning', 2: 'danger' },
             },
             {
                 label: t('user.recharge.createdTime'),
