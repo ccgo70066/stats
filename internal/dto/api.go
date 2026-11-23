@@ -50,6 +50,9 @@ type AgentStats struct {
 	TotalIncome       float64 `json:"total_income"`        // 总收益（promotion_agent.total_amount）
 	TotalWithdraw     float64 `json:"total_withdraw"`      // 总提现：已到账单据申请金额合计
 	PendingWithdraw   float64 `json:"pending_withdraw"`    // 在途提现：待审核 / 到账异常 / 处理中单据申请金额合计
+	Balance           float64 `json:"balance"`             // 当前可提现余额（promotion_agent.balance）
+	Level             int     `json:"level"`               // 当前代理等级（promotion_agent.level）
+	AmountRate        float64 `json:"amount_rate"`         // 配置表 amount_rate 的值，未配置或无法解析时按 0 下发
 }
 
 // ApiPageRequest 业务员端通用分页请求，排序与条件检索不对外放开

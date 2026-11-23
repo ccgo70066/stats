@@ -35,7 +35,7 @@ func (h *AgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 // Stats 代理统计概览
 //
 // @Summary       代理统计
-// @Description   当前登录代理的统计概览：今日 / 昨日新增用户数（按加入时间）、名下总用户数、总收益、总提现（已到账）、在途提现（待审核 / 到账异常 / 处理中）
+// @Description   当前登录代理的统计概览：今日 / 昨日新增用户数（按加入时间）、名下总用户数、总收益、总提现（已到账）、在途提现（待审核 / 到账异常 / 处理中）、当前可提现余额、当前代理等级、配置表 amount_rate 的值
 // @Tags         user
 // @Produce      json
 // @Security     BearerAuth
