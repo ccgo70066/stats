@@ -308,16 +308,29 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 	}, nil
 }
 
-// ListByAgent 代理端提现历史，代理 ID 由登录会话恒定限定，按主键倒序分页
-func (s *PromotionAgentWithdrawService) ListByAgent(ctx context.Context, agentID uint, page, limit int) ([]model.PromotionAgentWithdraw, int64, error) {
+// ListByAgent 代理端提现历史，代理 ID 由登录会话恒定限定，按主键倒序分页；
+// 类型 / 状态 / 日期为可选过滤，空值与未知档位均不过滤
+func (s *PromotionAgentWithdrawService) ListByAgent(ctx context.Context, agentID uint, req dto.WithdrawListRequest) ([]model.PromotionAgentWithdraw, int64, error) {
+	wheres := []service.Where{{Field: "agent_id", Operator: "eq", Value: agentID}}
+	if typ := strings.TrimSpace(req.Type); typ != "" {
+		wheres = append(wheres, service.Where{Field: "type", Operator: "eq", Value: typ})
+	}
+	if status, ok := withdrawFilterStatus(req.Status); ok {
+		wheres = append(wheres, service.Where{Field: "status", Operator: "eq", Value: status})
+	}
+	if from, to, ok := withdrawFilterRange(req.Date, time.Now()); ok {
+		wheres = append(wheres,
+			service.Where{Field: "created_at", Operator: "egt", Value: from},
+			service.Where{Field: "created_at", Operator: "lt", Value: to},
+		)
+	}
+
 	opts := service.Options{
-		Wheres: []service.WhereGroup{{
-			Wheres: []service.Where{{Field: "agent_id", Operator: "eq", Value: agentID}},
-		}},
+		Wheres:    []service.WhereGroup{{Wheres: wheres}},
 		SortField: "id",
 		SortOrder: "desc",
-		Page:      page,
-		Limit:     limit,
+		Page:      req.Page,
+		Limit:     req.Limit,
 	}
 
 	list, err := s.IService.List(ctx, opts)
@@ -329,6 +342,40 @@ func (s *PromotionAgentWithdrawService) ListByAgent(ctx context.Context, agentID
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// withdrawFilterStatus 状态档位 → 提现单状态：applying=申请中（待审核）、success=成功（已到账）、
+// failed=失败（到账异常）、rejected=拒绝（已驳回）；处理中为发放途中的瞬时态，不单列档位
+func withdrawFilterStatus(status string) (int8, bool) {
+	switch strings.TrimSpace(status) {
+	case "applying":
+		return model.WithdrawStatusPending, true
+	case "success":
+		return model.WithdrawStatusPaid, true
+	case "failed":
+		return model.WithdrawStatusFailed, true
+	case "rejected":
+		return model.WithdrawStatusReject, true
+	default:
+		return 0, false
+	}
+}
+
+// withdrawFilterRange 日期档位 → 申请时间的 [起, 止) 区间，以服务端本地时区的自然月为界：
+// current_month=本月一号零点起，last_month=上月一号零点至本月一号零点，
+// recent_3months=两个月前一号零点起（含本月的三个自然月）
+func withdrawFilterRange(date string, now time.Time) (time.Time, time.Time, bool) {
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	switch strings.TrimSpace(date) {
+	case "current_month":
+		return monthStart, monthStart.AddDate(0, 1, 0), true
+	case "last_month":
+		return monthStart.AddDate(0, -1, 0), monthStart, true
+	case "recent_3months":
+		return monthStart.AddDate(0, -2, 0), monthStart.AddDate(0, 1, 0), true
+	default:
+		return time.Time{}, time.Time{}, false
+	}
 }
 
 // resolveBankPayment 银行卡收款信息快照：本次申请提交了则校验完整、按 (代理, 方式) 落库并以提交内容为快照，

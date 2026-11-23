@@ -101,6 +101,17 @@ type WithdrawApplyResponse struct {
 	CreatedAt    string  `json:"created_at"`
 }
 
+// WithdrawListRequest 业务员端提现历史列表请求：分页 + 类型 / 状态 / 日期过滤，三项均可选（空值不过滤）
+// type: bank=银行卡、wallet=钱包、coin=平台币；
+// status: applying=申请中（待审核）、success=成功（已到账）、failed=失败（到账异常）、rejected=拒绝（已驳回）；
+// date: current_month=当月、last_month=上一个月、recent_3months=近三月（含本月的三个自然月），区间按服务端本地时区计算
+type WithdrawListRequest struct {
+	ApiPageRequest
+	Type   string `json:"type" binding:"omitempty,oneof=bank wallet coin" example:"bank"`
+	Status string `json:"status" binding:"omitempty,oneof=applying success failed rejected" example:"applying"`
+	Date   string `json:"date" binding:"omitempty,oneof=current_month last_month recent_3months" example:"current_month"`
+}
+
 // WithdrawUserSearchRequest 平台币提现的目标用户检索请求
 type WithdrawUserSearchRequest struct {
 	Keyword string `json:"keyword" binding:"required,min=1,max=80"`

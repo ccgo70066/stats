@@ -127,13 +127,15 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 //
 // @Summary       提现历史
 // @Description   本代理的提现单列表，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
-// @Description   状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）
+// @Description   可选过滤：type 提现方式（bank=银行卡、wallet=钱包、coin=平台币）、status 状态档位（applying=申请中、success=成功、failed=失败、rejected=拒绝）、date 日期档位（current_month=当月、last_month=上一个月、recent_3months=近三月），空值不过滤
+// @Description   状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）；档位映射：applying→0、success→1、failed→3、rejected→2
+// @Description   日期区间按服务端本地时区的自然月切分（左闭右开）：当月=本月一号零点起，上一个月=上月整月，近三月=含本月的三个自然月
 // @Tags         withdraw
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.ApiPageRequest    true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）"
+// @Param        body  body      dto.WithdrawListRequest    true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）与过滤条件"
 // @Success      200   {object}  withdrawListResp      "列表数据"
 // @Router       /api/user/withdraw/list [post]
 func (h *WithdrawHandler) List(c *gin.Context) {
@@ -142,13 +144,14 @@ func (h *WithdrawHandler) List(c *gin.Context) {
 		return
 	}
 
-	var req dto.ApiPageRequest
+	var req dto.WithdrawListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
+	req.Page, req.Limit = clampPage(req.Page), clampLimit(req.Limit)
 
-	list, total, err := h.svc.ListByAgent(c.Request.Context(), session.ID, clampPage(req.Page), clampLimit(req.Limit))
+	list, total, err := h.svc.ListByAgent(c.Request.Context(), session.ID, req)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
