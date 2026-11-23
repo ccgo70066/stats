@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/database"
@@ -85,6 +86,18 @@ func NewUserRepository() *UserRepository {
 			repository.WithDB(database.ExtraDB(ExtraDBName)),
 		),
 	}
+}
+
+// CountByAgent 统计绑定指定代理的用户数；since / until 非空时按 join_time 闭开区间 [since, until) 限定新增时间
+func (r *UserRepository) CountByAgent(ctx context.Context, agentID int64, since, until *time.Time) (int64, error) {
+	q := gorm.G[biz.User](r.DB().WithContext(ctx)).Where("agent_id = ?", agentID)
+	if since != nil {
+		q = q.Where("join_time >= ?", *since)
+	}
+	if until != nil {
+		q = q.Where("join_time < ?", *until)
+	}
+	return q.Count(ctx, "id")
 }
 
 // ListRows 联查用户列表并返回行数据与总数

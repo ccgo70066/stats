@@ -34,6 +34,12 @@ type loginResp struct {
 	Data dto.AgentLoginResponse `json:"data"`
 }
 
+// statsResp 代理统计响应
+type statsResp struct {
+	Envelope
+	Data dto.AgentStats `json:"data"`
+}
+
 // profileResp 代理资料响应
 type profileResp struct {
 	Envelope

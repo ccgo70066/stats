@@ -33,6 +33,9 @@ type AgentService struct {
 	scoreRepo    *repoPromotion.PromotionAgentScoreLogRepository
 	rechargeRepo *repoUser.RechargeRepository
 	configRepo   *repoCommon.ConfigRepository
+	// 统计仓储无状态（统一基于全局 / extra db），在构造内自行装配，避免构造参数膨胀
+	userRepo     *repoUser.UserRepository
+	withdrawRepo *repoPromotion.PromotionAgentWithdrawRepository
 }
 
 // NewAgentService 创建代理中心服务实例
@@ -49,6 +52,8 @@ func NewAgentService(
 		scoreRepo:    scoreRepo,
 		rechargeRepo: rechargeRepo,
 		configRepo:   configRepo,
+		userRepo:     repoUser.NewUserRepository(),
+		withdrawRepo: repoPromotion.NewPromotionAgentWithdrawRepository(),
 	}
 }
 

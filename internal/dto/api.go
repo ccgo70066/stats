@@ -42,6 +42,16 @@ type AgentProfile struct {
 	CreatedAt     string  `json:"created_at"`
 }
 
+// AgentStats 代理统计（代理中心首页概览）：用户规模与收益 / 提现概况
+type AgentStats struct {
+	TodayNewUsers     int64   `json:"today_new_users"`     // 今日新增用户数（按 aa_user.join_time 自今日零点起）
+	YesterdayNewUsers int64   `json:"yesterday_new_users"` // 昨日新增用户数
+	TotalUsers        int64   `json:"total_users"`         // 名下总用户数（aa_user.agent_id 指向本代理）
+	TotalIncome       float64 `json:"total_income"`        // 总收益（promotion_agent.total_amount）
+	TotalWithdraw     float64 `json:"total_withdraw"`      // 总提现：已到账单据申请金额合计
+	PendingWithdraw   float64 `json:"pending_withdraw"`    // 在途提现：待审核 / 到账异常 / 处理中单据申请金额合计
+}
+
 // ApiPageRequest 业务员端通用分页请求，排序与条件检索不对外放开
 type ApiPageRequest struct {
 	Page  int `json:"page" example:"1"`

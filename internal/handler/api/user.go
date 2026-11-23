@@ -25,10 +25,35 @@ func NewAgentHandler(svc *svcAPI.AgentService) *AgentHandler {
 // RegisterRoutes 注册代理中心路由（均需登录认证）
 func (h *AgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 	authed := group.Group("", middleware.AgentAuth())
+	authed.GET("/user/stats", h.Stats)
 	authed.GET("/user/profile", h.Profile)
 	authed.POST("/user/balance_log/list", h.BalanceLogs)
 	authed.POST("/user/score_log/list", h.ScoreLogs)
 	authed.POST("/user/recharge/list", h.Recharges)
+}
+
+// Stats 代理统计概览
+//
+// @Summary       代理统计
+// @Description   当前登录代理的统计概览：今日 / 昨日新增用户数（按加入时间）、名下总用户数、总收益、总提现（已到账）、在途提现（待审核 / 到账异常 / 处理中）
+// @Tags         user
+// @Produce      json
+// @Security     BearerAuth
+// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
+// @Success      200   {object}  statsResp  "统计数据；查询失败时 code=1"
+// @Router       /api/user/stats [get]
+func (h *AgentHandler) Stats(c *gin.Context) {
+	session := requireAgent(c)
+	if session == nil {
+		return
+	}
+
+	stats, err := h.svc.Stats(c.Request.Context(), session.ID)
+	if err != nil {
+		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		return
+	}
+	httpx.Success(c, httpx.WithData(stats))
 }
 
 // Profile 代理资料
