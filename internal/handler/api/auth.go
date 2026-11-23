@@ -9,65 +9,41 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AuthHandler 业务员端认证控制器（发码 / 登录 / 注销）
+// AuthHandler 代理端认证控制器（三方登录 / 注销）
 type AuthHandler struct {
 	svc *svcAPI.AuthService
 }
 
-// NewAuthHandler 创建业务员端认证控制器实例
+// NewAuthHandler 创建代理端认证控制器实例
 func NewAuthHandler(svc *svcAPI.AuthService) *AuthHandler {
 	return &AuthHandler{svc: svc}
 }
 
-// RegisterRoutes 注册认证路由：发码与登录公开，注销需登录
+// RegisterRoutes 注册认证路由：登录公开，注销需登录
 func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
-	group.POST("/auth/send_code", h.SendCode)
 	group.POST("/auth/login", h.Login)
-	group.POST("/auth/logout", middleware.ChannelAuth(), h.Logout)
+	group.POST("/auth/logout", middleware.AgentAuth(), h.Logout)
 }
 
-// SendCode 发送登录邮箱验证码
+// Login 三方登录，openid 命中绑定代理后签发令牌
 //
-// @Summary       发送登录邮箱验证码
-// @Description   校验业务员登录邮箱后，向该邮箱下发 6 位数字验证码（有效期 10 分钟，同账号 60 秒重发冷却）
+// @Summary       三方登录
+// @Description   按 openid 查业务库第三方绑定表取平台用户 ID，命中主库绑定该用户的代理后签发登录令牌，
+// @Description   后续请求携带 Authorization: Bearer <token>；openid_response 为透传参数，暂不校验
 // @Tags         auth
 // @Accept       json
 // @Produce      json
-// @Param        body  body      dto.ChannelSendCodeRequest  true  "登录邮箱"
-// @Success      200   {object}  Envelope                    "发送成功；业务失败时 code=1，message 为原因（账号不存在/禁用/冷却中/邮件未配置）"
-// @Router       /api/auth/send_code [post]
-func (h *AuthHandler) SendCode(c *gin.Context) {
-	var req dto.ChannelSendCodeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
-		return
-	}
-
-	if err := h.svc.SendEmailCode(c.Request.Context(), req.Username); err != nil {
-		httpx.Fail(c, httpx.WithMessage(err.Error()))
-		return
-	}
-	httpx.Success(c, httpx.WithMessage("验证码已发送至登录邮箱"))
-}
-
-// Login 邮箱验证码登录，成功后返回令牌
-//
-// @Summary       邮箱验证码登录
-// @Description   校验验证码（一次性消费）后签发业务员登录令牌，后续请求携带 Authorization: Bearer <token>
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        body  body      dto.ChannelLoginRequest  true  "登录邮箱 + 6 位验证码"
-// @Success      200   {object}  loginResp                "登录成功；业务失败时 code=1（验证码错误/失效、账号不存在或禁用）"
+// @Param        body  body      dto.AgentLoginRequest  true  "三方 openid + 透传响应参数"
+// @Success      200   {object}  loginResp                "登录成功；业务失败时 code=1（第三方账号未绑定 / 无登录权限 / 账号已禁用）"
 // @Router       /api/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
-	var req dto.ChannelLoginRequest
+	var req dto.AgentLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
 		return
 	}
 
-	resp, err := h.svc.Login(c.Request.Context(), req.Username, req.Code)
+	resp, err := h.svc.Login(c.Request.Context(), req.OpenID)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage(err.Error()))
 		return
@@ -87,7 +63,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Failure      401   {object}  Envelope  "未登录或令牌失效（HTTP 200，业务码 401）"
 // @Router       /api/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
-	session := middleware.GetChannel(c)
+	session := middleware.GetAgent(c)
 	if session == nil {
 		httpx.Fail(c, httpx.WithMessage("未登录"))
 		return

@@ -11,38 +11,38 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ChannelHandler 业务员中心控制器：资料 / 收益变动 / 积分变动 / 名下用户充值记录
-// 全部只读，数据范围由会话中的业务员身份恒定限定
-type ChannelHandler struct {
-	svc *svcAPI.ChannelService
+// AgentHandler 代理中心控制器：资料 / 收益变动 / 积分变动 / 名下用户充值记录
+// 全部只读，数据范围由会话中的代理身份恒定限定
+type AgentHandler struct {
+	svc *svcAPI.AgentService
 }
 
-// NewChannelHandler 创建业务员中心控制器实例
-func NewChannelHandler(svc *svcAPI.ChannelService) *ChannelHandler {
-	return &ChannelHandler{svc: svc}
+// NewAgentHandler 创建代理中心控制器实例
+func NewAgentHandler(svc *svcAPI.AgentService) *AgentHandler {
+	return &AgentHandler{svc: svc}
 }
 
-// RegisterRoutes 注册业务员中心路由（均需登录认证）
-func (h *ChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
-	authed := group.Group("", middleware.ChannelAuth())
+// RegisterRoutes 注册代理中心路由（均需登录认证）
+func (h *AgentHandler) RegisterRoutes(group *gin.RouterGroup) {
+	authed := group.Group("", middleware.AgentAuth())
 	authed.GET("/user/profile", h.Profile)
 	authed.POST("/user/balance_log/list", h.BalanceLogs)
 	authed.POST("/user/score_log/list", h.ScoreLogs)
 	authed.POST("/user/recharge/list", h.Recharges)
 }
 
-// Profile 业务员资料
+// Profile 代理资料
 //
-// @Summary       业务员资料
-// @Description   当前登录业务员的资料：名称/编码/推广链接/余额/积分/等级/累计收益等，含所属公司与业务部门名称
+// @Summary       代理资料
+// @Description   当前登录代理的资料：编码/所属业务员/推广链接/余额/积分/等级/累计收益等，含所属公司与业务部门名称
 // @Tags         user
 // @Produce      json
 // @Security     BearerAuth
 // @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Success      200   {object}  profileResp  "资料数据；业务员记录不存在时 code=1"
+// @Success      200   {object}  profileResp  "资料数据；代理记录不存在时 code=1"
 // @Router       /api/user/profile [get]
-func (h *ChannelHandler) Profile(c *gin.Context) {
-	session := requireChannel(c)
+func (h *AgentHandler) Profile(c *gin.Context) {
+	session := requireAgent(c)
 	if session == nil {
 		return
 	}
@@ -55,10 +55,10 @@ func (h *ChannelHandler) Profile(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(profile))
 }
 
-// BalanceLogs 本业务员收益变动记录
+// BalanceLogs 本代理收益变动记录
 //
 // @Summary       收益变动记录
-// @Description   本业务员的收益变动日志，按 ID 倒序分页；业务员身份取自登录会话，不接受前端指定
+// @Description   本代理的收益变动日志，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
 // @Tags         user
 // @Accept       json
 // @Produce      json
@@ -67,8 +67,8 @@ func (h *ChannelHandler) Profile(c *gin.Context) {
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）"
 // @Success      200   {object}  balanceListResp      "列表数据"
 // @Router       /api/user/balance_log/list [post]
-func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
-	session := requireChannel(c)
+func (h *AgentHandler) BalanceLogs(c *gin.Context) {
+	session := requireAgent(c)
 	if session == nil {
 		return
 	}
@@ -87,10 +87,10 @@ func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
 }
 
-// ScoreLogs 本业务员积分变动记录
+// ScoreLogs 本代理积分变动记录
 //
 // @Summary       积分变动记录
-// @Description   本业务员的积分变动日志（充值结算分成、人工调整等），按 ID 倒序分页
+// @Description   本代理的积分变动日志（充值结算分成、人工调整等），按 ID 倒序分页
 // @Tags         user
 // @Accept       json
 // @Produce      json
@@ -99,8 +99,8 @@ func (h *ChannelHandler) BalanceLogs(c *gin.Context) {
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数"
 // @Success      200   {object}  scoreListResp        "列表数据"
 // @Router       /api/user/score_log/list [post]
-func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
-	session := requireChannel(c)
+func (h *AgentHandler) ScoreLogs(c *gin.Context) {
+	session := requireAgent(c)
 	if session == nil {
 		return
 	}
@@ -119,20 +119,20 @@ func (h *ChannelHandler) ScoreLogs(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
 }
 
-// Recharges 本业务员名下用户充值记录
+// Recharges 本代理名下用户充值记录
 //
 // @Summary       名下用户充值记录
-// @Description   本业务员名下普通用户与主播的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
+// @Description   本代理名下普通用户与主播的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
 // @Tags         user
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Param        body  body      dto.ApiPageRequest   true  "分页参数"
-// @Success      200   {object}  rechargeListResp     "列表数据（数据源为外部业务库，业务员编码缺失时返回空集）"
+// @Success      200   {object}  rechargeListResp     "列表数据（数据源为外部业务库）"
 // @Router       /api/user/recharge/list [post]
-func (h *ChannelHandler) Recharges(c *gin.Context) {
-	session := requireChannel(c)
+func (h *AgentHandler) Recharges(c *gin.Context) {
+	session := requireAgent(c)
 	if session == nil {
 		return
 	}
@@ -143,7 +143,7 @@ func (h *ChannelHandler) Recharges(c *gin.Context) {
 		return
 	}
 
-	list, total, err := h.svc.Recharges(c.Request.Context(), channelCode(session), req.Page, req.Limit)
+	list, total, err := h.svc.Recharges(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
 		return
@@ -151,20 +151,12 @@ func (h *ChannelHandler) Recharges(c *gin.Context) {
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
 }
 
-// requireChannel 取业务员会话，缺失时统一响应未登录并返回 nil（中间件已拦截，此处仅为兜底防御）
-func requireChannel(c *gin.Context) *dto.ChannelSession {
-	session := middleware.GetChannel(c)
+// requireAgent 取代理会话，缺失时统一响应未登录并返回 nil（中间件已拦截，此处仅为兜底防御）
+func requireAgent(c *gin.Context) *dto.AgentSession {
+	session := middleware.GetAgent(c)
 	if session == nil {
 		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
 		return nil
 	}
 	return session
-}
-
-// channelCode 安全取会话中的业务员编码指针
-func channelCode(session *dto.ChannelSession) string {
-	if session.Code == nil {
-		return ""
-	}
-	return *session.Code
 }

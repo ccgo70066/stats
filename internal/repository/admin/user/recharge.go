@@ -66,6 +66,8 @@ type RechargeQuery struct {
 	// ChannelCodes 业务员编码白名单，非 nil 时追加用户业务员的 IN 过滤
 	// nil 表示不限制（超管），空切片表示无任何可见业务员
 	ChannelCodes []string
+	// AgentIDs 代理记录 ID 白名单（aa_user.agent_id），非 nil 时追加用户所属代理的 IN 过滤
+	AgentIDs []int64
 	// Types 下单用户的类型白名单（如仅普通用户），非 nil 时追加用户类型的 IN 过滤
 	Types     []int
 	SortField string
@@ -137,6 +139,9 @@ func (r *RechargeRepository) ListRows(ctx context.Context, q RechargeQuery) ([]d
 
 		if q.ChannelCodes != nil {
 			tx = tx.Where(orderUserAlias+".channel_code IN ?", q.ChannelCodes)
+		}
+		if q.AgentIDs != nil {
+			tx = tx.Where(orderUserAlias+".agent_id IN ?", q.AgentIDs)
 		}
 		if q.Types != nil {
 			tx = tx.Where(orderUserAlias+".type IN ?", q.Types)

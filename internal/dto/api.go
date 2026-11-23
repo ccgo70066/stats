@@ -4,36 +4,31 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 )
 
-// ChannelSession 业务员端会话信息，由业务员认证中间件注入到请求上下文
-// 业务员信息沿用 *model.PromotionChannel 并非 DTO，与 AdminSession 口径一致
-type ChannelSession struct {
-	*model.PromotionChannel
+// AgentSession 代理端会话信息，由代理认证中间件注入到请求上下文
+// 代理信息沿用 *model.PromotionAgent 并非 DTO，与 AdminSession 口径一致
+type AgentSession struct {
+	*model.PromotionAgent
 	Token string `json:"token"`
 }
 
-// ChannelSendCodeRequest 业务员端登录验证码发送请求
-type ChannelSendCodeRequest struct {
-	Username string `json:"username" binding:"required,email" example:"test@example.com"` // 登录邮箱（promotion_channel.username）
+// AgentLoginRequest 代理端三方登录请求，openid 为三方账号标识，
+// openid_response 为三方回调透传参数（暂不参与校验）
+type AgentLoginRequest struct {
+	OpenID         string `json:"openid" binding:"required" example:"7d1d8f00abcdef12"` // 三方 openid（业务库 aa_user_third.openid）
+	OpenIDResponse string `json:"openid_response"`                                      // 三方响应透传参数，暂不校验
 }
 
-// ChannelLoginRequest 业务员端登录请求，Code 为邮箱收到的 6 位数字验证码
-type ChannelLoginRequest struct {
-	Username string `json:"username" binding:"required,email" example:"test@example.com"`
-	Code     string `json:"code" binding:"required,len=6,number" example:"123123"`
-}
-
-// ChannelLoginResponse 业务员端登录响应，前端持 Token 以后请求走 Authorization: Bearer
-type ChannelLoginResponse struct {
+// AgentLoginResponse 代理端登录响应，前端持 Token 以后请求走 Authorization: Bearer
+type AgentLoginResponse struct {
 	Token     string `json:"token"`
 	ExpiredAt string `json:"expired_at"`
 }
 
-// ChannelProfile 业务员资料（业务员中心首页），指针字段已归一为零值，便于前端直接消费
-type ChannelProfile struct {
+// AgentProfile 代理资料（代理中心首页），指针字段已归一为零值，便于前端直接消费
+type AgentProfile struct {
 	ID            uint    `json:"id"`
-	Name          string  `json:"name"`
 	Code          string  `json:"code"`
-	Username      string  `json:"username"`
+	ChannelName   string  `json:"channel_name"`
 	LinkURL       string  `json:"link_url"`
 	CompanyName   string  `json:"company_name"`
 	PromoterName  string  `json:"promoter_name"`

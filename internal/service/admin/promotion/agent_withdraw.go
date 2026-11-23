@@ -94,8 +94,7 @@ func (s *PromotionAgentWithdrawService) loadRule(ctx context.Context) (*withdraw
 	}, nil
 }
 
-// Rule 后台代操作提现须知：代理可提现余额 + 各项限额 + 已维护的收款账号 + 绑定的平台用户，
-// 先校验代理在当前管理员可见范围内
+// Rule 后台代操作提现须知：先校验代理在当前管理员可见范围内，再装配 RuleByAgent
 func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string, adminID uint) (*dto.AgentWithdrawRule, error) {
 	agentPK = strings.TrimSpace(agentPK)
 	if agentPK == "" {
@@ -105,7 +104,19 @@ func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string
 		return nil, err
 	}
 
-	agent, err := s.agentRepo.Get(ctx, repository.Options{PrimaryKeyValue: agentPK})
+	pk, err := strconv.ParseUint(agentPK, 10, 64)
+	if err != nil {
+		return nil, errors.New("代理 ID 非法")
+	}
+	return s.RuleByAgent(ctx, uint(pk))
+}
+
+// RuleByAgent 代理端提现须知：可提现余额 + 各项限额 + 已维护的收款账号 + 绑定的平台用户，
+// 身份取自登录会话，不做管理员数据权限校验
+func (s *PromotionAgentWithdrawService) RuleByAgent(ctx context.Context, agentID uint) (*dto.AgentWithdrawRule, error) {
+	agent, err := s.agentRepo.Get(ctx, repository.Options{
+		PrimaryKeyValue: strconv.FormatUint(uint64(agentID), 10),
+	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("代理不存在")
@@ -119,7 +130,7 @@ func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string
 	}
 
 	payments, err := gorm.G[model.PromotionAgentPayment](s.paymentRepo.DB()).
-		Where("agent_id = ?", agentPK).
+		Where("agent_id = ?", agentID).
 		Order("type").
 		Find(ctx)
 	if err != nil {
@@ -139,53 +150,63 @@ func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string
 	}, nil
 }
 
-// Apply 后台代代理提交提现申请：校验代理可见、方式与额度，取收款信息快照，
-// 在同一事务内冻结扣减代理余额并落单，命中免审核额度时直接置为已到账（平台币随后执行加币）
+// Apply 后台代代理提交提现申请：校验代理可见后执行 apply 核心逻辑
 func (s *PromotionAgentWithdrawService) Apply(ctx context.Context, req dto.AgentWithdrawCreateRequest, adminID uint) error {
 	agentPK := strconv.FormatUint(uint64(req.AgentID), 10)
 	if err := s.AssertAgentsVisible(ctx, adminID, []string{agentPK}); err != nil {
 		return err
 	}
 
-	typ := strings.TrimSpace(req.Type)
+	_, err := s.apply(ctx, req.AgentID, req.Type, req.Amount, req.UserID, req.Memo, adminID)
+	return err
+}
+
+// ApplyByAgent 代理端自助提交提现申请：身份取自登录会话，资金口径与后台代操作完全一致
+func (s *PromotionAgentWithdrawService) ApplyByAgent(ctx context.Context, agentID uint, req dto.WithdrawApplyRequest) (*dto.WithdrawApplyResponse, error) {
+	return s.apply(ctx, agentID, req.Type, req.Amount, req.UserID, req.Memo, 0)
+}
+
+// apply 提现申请核心：校验方式与额度、生成单号、取收款信息快照，
+// 在同一事务内冻结扣减代理余额并落单，命中免审核额度时直接置为已到账（平台币随后执行加币）
+func (s *PromotionAgentWithdrawService) apply(ctx context.Context, agentID uint, typ string, amount float64, userID int64, memo string, adminID uint) (*dto.WithdrawApplyResponse, error) {
+	typ = strings.TrimSpace(typ)
 	if !isWithdrawType(typ) {
-		return errors.New("提现方式不支持")
+		return nil, errors.New("提现方式不支持")
 	}
 
-	amount := roundMoney(req.Amount)
+	amount = roundMoney(amount)
 	if amount <= 0 {
-		return errors.New("提现金额必须大于 0")
+		return nil, errors.New("提现金额必须大于 0")
 	}
 
 	rule, err := s.loadRule(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if rule.MinAmount > 0 && amount < rule.MinAmount {
-		return fmt.Errorf("单笔提现金额不得低于 %.2f", rule.MinAmount)
+		return nil, fmt.Errorf("单笔提现金额不得低于 %.2f", rule.MinAmount)
 	}
 
 	fee := roundMoney(amount * rule.FeeRate / 100)
 	realAmount := roundMoney(amount - fee)
 	if realAmount <= 0 {
-		return errors.New("扣除手续费后实际到账金额必须大于 0")
+		return nil, errors.New("扣除手续费后实际到账金额必须大于 0")
 	}
 
 	withdrawNo, err := s.generateWithdrawNo(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	agentID := int64(req.AgentID)
 	row := model.PromotionAgentWithdraw{
 		WithdrawNo: withdrawNo,
-		AgentID:    agentID,
+		AgentID:    int64(agentID),
 		Type:       typ,
 		Amount:     amount,
 		Fee:        fee,
 		RealAmount: realAmount,
 		Status:     model.WithdrawStatusPending,
-		Memo:       strings.TrimSpace(req.Memo),
+		Memo:       strings.TrimSpace(memo),
 	}
 
 	// 免审核判定：额度需大于 0，平台币与其他方式分别取各自配置
@@ -202,45 +223,88 @@ func (s *PromotionAgentWithdrawService) Apply(ctx context.Context, req dto.Agent
 	// 收款信息取申请时的快照：银行卡 / 钱包必须已有后台维护的账号，平台币须是状态正常的普通用户或主播
 	switch typ {
 	case model.WithdrawTypeBank:
-		payment, perr := s.agentPayment(ctx, agentID, model.PaymentTypeBank)
+		payment, perr := s.agentPayment(ctx, int64(agentID), model.PaymentTypeBank)
 		if perr != nil {
-			return perr
+			return nil, perr
 		}
 		row.PayeeName = payment.PayeeName
 		row.Account = payment.Account
 		row.BankName = payment.BankName
 	case model.WithdrawTypeWallet:
-		payment, perr := s.agentPayment(ctx, agentID, model.PaymentTypeWallet)
+		payment, perr := s.agentPayment(ctx, int64(agentID), model.PaymentTypeWallet)
 		if perr != nil {
-			return perr
+			return nil, perr
 		}
 		row.Currency = payment.Currency
 		row.Address = payment.Address
 	case model.WithdrawTypeCoin:
-		user, uerr := s.coinTargetUser(ctx, req.UserID)
+		user, uerr := s.coinTargetUser(ctx, userID)
 		if uerr != nil {
-			return uerr
+			return nil, uerr
 		}
 		row.UserID = int64(user.ID)
 		row.UserNickname = user.Nickname
 	}
 
-	if _, err := s.freeze(ctx, &row, auditFree); err != nil {
-		return err
+	balanceAfter, err := s.freeze(ctx, &row, auditFree)
+	if err != nil {
+		return nil, err
 	}
 
 	// 免审核的平台币提现即时到账，业务库写入失败则回落「到账异常」，可在后台重发
 	if auditFree && typ == model.WithdrawTypeCoin {
 		if cerr := s.creditCoin(ctx, &row, adminID); cerr != nil {
-			// 单据与冻结金额已落库，本笔提现已被受理：失败只影响到账状态，仍返回成功，
-			// 避免管理员把「已受理」误读成「申请失败」而重复提交，导致同一笔资金被重复冻结
+			// 单据与冻结金额已落库，本笔提现已被受理：失败只影响到账状态，仍返回受理成功并带上异常状态，
+			// 避免把「已受理」误读成「申请失败」而重复提交，导致同一笔资金被重复冻结
 			log.Printf("代理提现单 %s 免审核发放平台币失败: %v", row.WithdrawNo, cerr)
 			if markErr := s.markFailed(ctx, row.ID, withdrawCoinFailedRemark); markErr != nil {
 				log.Printf("代理提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
+			} else {
+				row.Status = model.WithdrawStatusFailed
 			}
 		}
 	}
-	return nil
+
+	created := row.CreatedAt
+	createdAt := ""
+	if created != nil {
+		createdAt = created.Format("2006-01-02 15:04:05")
+	}
+	return &dto.WithdrawApplyResponse{
+		ID:           row.ID,
+		WithdrawNo:   row.WithdrawNo,
+		Type:         row.Type,
+		Amount:       row.Amount,
+		Fee:          row.Fee,
+		RealAmount:   row.RealAmount,
+		Status:       row.Status,
+		AuditFree:    row.AuditFree,
+		BalanceAfter: balanceAfter,
+		CreatedAt:    createdAt,
+	}, nil
+}
+
+// ListByAgent 代理端提现历史，代理 ID 由登录会话恒定限定，按主键倒序分页
+func (s *PromotionAgentWithdrawService) ListByAgent(ctx context.Context, agentID uint, page, limit int) ([]model.PromotionAgentWithdraw, int64, error) {
+	opts := service.Options{
+		Wheres: []service.WhereGroup{{
+			Wheres: []service.Where{{Field: "agent_id", Operator: "eq", Value: agentID}},
+		}},
+		SortField: "id",
+		SortOrder: "desc",
+		Page:      page,
+		Limit:     limit,
+	}
+
+	list, err := s.IService.List(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.IService.Count(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
 }
 
 // agentPayment 取代理指定方式的收款账号，未维护或信息不完整时返回可读错误

@@ -15,7 +15,7 @@ import (
 // 令牌类型标识
 const (
 	TypeAdminLogin   = "admin_login"   // 管理员登录令牌
-	TypeChannelLogin = "channel_login" // 业务员端登录令牌
+	TypeChannelLogin = "channel_login" // 代理端登录令牌（沿用存量类型值，不随主体由业务员切换为代理而变更）
 )
 
 // Driver 令牌存储驱动接口

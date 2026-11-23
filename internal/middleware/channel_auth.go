@@ -15,16 +15,16 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 上下文中存储业务员会话信息的键
-const CtxChannelKey = "channel"
+// 上下文中存储代理会话信息的键
+const CtxAgentKey = "agent"
 
-// ChannelAuth 业务员端认证中间件，未登录时阻断请求
-// 业务员端接口仅做登录认证（不设权限节点），数据范围由会话中的业务员身份在服务层恒定限定
-func ChannelAuth() gin.HandlerFunc {
+// AgentAuth 代理端认证中间件，未登录时阻断请求
+// 代理端接口仅做登录认证（不设权限节点），数据范围由会话中的代理身份在服务层恒定限定
+func AgentAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		session, msg := extractChannel(c)
+		session, msg := extractAgent(c)
 		if session != nil {
-			c.Set(CtxChannelKey, session)
+			c.Set(CtxAgentKey, session)
 			c.Next()
 		} else {
 			httpx.Fail(c,
@@ -37,17 +37,17 @@ func ChannelAuth() gin.HandlerFunc {
 	}
 }
 
-// GetChannel 从上下文中取出业务员会话信息，未登录时返回 nil
-func GetChannel(c *gin.Context) *dto.ChannelSession {
-	session, ok := c.Get(CtxChannelKey)
+// GetAgent 从上下文中取出代理会话信息，未登录时返回 nil
+func GetAgent(c *gin.Context) *dto.AgentSession {
+	session, ok := c.Get(CtxAgentKey)
 	if !ok {
 		return nil
 	}
-	return session.(*dto.ChannelSession)
+	return session.(*dto.AgentSession)
 }
 
-// extractChannel 提取并验证业务员登录令牌，返回 (会话信息, 错误消息)
-func extractChannel(c *gin.Context) (*dto.ChannelSession, string) {
+// extractAgent 提取并验证代理登录令牌，返回 (会话信息, 错误消息)
+func extractAgent(c *gin.Context) (*dto.AgentSession, string) {
 	// 提取请求 token
 	authHeader := c.GetHeader("authorization")
 
@@ -62,14 +62,14 @@ func extractChannel(c *gin.Context) (*dto.ChannelSession, string) {
 		return nil, "身份认证令牌失效，请重新登录"
 	}
 
-	// 仅允许业务员登录类型的令牌，避免管理员令牌越权访问业务员端接口
+	// 仅允许代理端登录类型的令牌，避免管理员令牌越权访问代理端接口
 	if tk.Type != token.TypeChannelLogin {
 		return nil, "请重新登录"
 	}
 
-	// 查询业务员信息（以会话时刻为准取最新数据，禁用 / 删除后立即生效）
-	channelRepo := repoPromotion.NewPromotionChannelRepository()
-	channel, err := channelRepo.Get(c, repository.Options{
+	// 查询代理信息（以会话时刻为准取最新数据，禁用 / 删除后立即生效）
+	agentRepo := repoPromotion.NewPromotionAgentRepository()
+	agent, err := agentRepo.Get(c, repository.Options{
 		PrimaryKeyValue: strconv.FormatUint(uint64(tk.UserID), 10),
 	})
 	if err != nil {
@@ -77,9 +77,9 @@ func extractChannel(c *gin.Context) (*dto.ChannelSession, string) {
 	}
 
 	// 检查账号状态
-	if !channel.Status {
+	if !agent.Status {
 		return nil, "账号已被禁用"
 	}
 
-	return &dto.ChannelSession{PromotionChannel: channel, Token: parts[1]}, ""
+	return &dto.AgentSession{PromotionAgent: agent, Token: parts[1]}, ""
 }

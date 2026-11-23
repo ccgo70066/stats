@@ -9,9 +9,9 @@ import (
 
 // Swagger 通用信息与安全定义（不带 @Router 的注解块会被 swag 识别为文档头部信息）
 //
-// @title                         业务员端 API（/api）
+// @title                         代理端 API（/api）
 // @version                       1.0
-// @description                   业务员端接口文档：邮箱验证码登录 / 注销 / 业务员资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
+// @description                   代理端接口文档：三方登录 / 注销 / 代理资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
 // @description                   统一响应体 {code, message, time, data}，HTTP 恒为 200：code=0 成功、code=1 业务失败；
 // @description                   业务码 401 表示未登录（data.type=need_login），需携带 Authorization: Bearer <token> 访问受保护接口。
 // @BasePath                      /
@@ -31,19 +31,19 @@ type Envelope struct {
 // loginResp 登录成功响应
 type loginResp struct {
 	Envelope
-	Data dto.ChannelLoginResponse `json:"data"`
+	Data dto.AgentLoginResponse `json:"data"`
 }
 
-// profileResp 业务员资料响应
+// profileResp 代理资料响应
 type profileResp struct {
 	Envelope
-	Data dto.ChannelProfile `json:"data"`
+	Data dto.AgentProfile `json:"data"`
 }
 
 // balanceListData 收益变动记录分页数据
 type balanceListData struct {
-	List  []model.PromotionBalancelog `json:"list"`
-	Total int64                       `json:"total"`
+	List  []model.PromotionAgentBalancelog `json:"list"`
+	Total int64                            `json:"total"`
 }
 
 // balanceListResp 收益变动记录响应
@@ -54,8 +54,8 @@ type balanceListResp struct {
 
 // scoreListData 积分变动记录分页数据
 type scoreListData struct {
-	List  []model.PromotionScoreLog `json:"list"`
-	Total int64                     `json:"total"`
+	List  []model.PromotionAgentScoreLog `json:"list"`
+	Total int64                          `json:"total"`
 }
 
 // scoreListResp 积分变动记录响应
@@ -79,7 +79,7 @@ type rechargeListResp struct {
 // withdrawRuleResp 提现须知响应
 type withdrawRuleResp struct {
 	Envelope
-	Data dto.WithdrawRule `json:"data"`
+	Data dto.AgentWithdrawRule `json:"data"`
 }
 
 // withdrawApplyResp 提现申请响应
@@ -101,8 +101,8 @@ type withdrawUserListResp struct {
 
 // withdrawListData 提现历史分页数据
 type withdrawListData struct {
-	List  []model.PromotionWithdraw `json:"list"`
-	Total int64                     `json:"total"`
+	List  []model.PromotionAgentWithdraw `json:"list"`
+	Total int64                          `json:"total"`
 }
 
 // withdrawListResp 提现历史响应
