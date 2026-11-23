@@ -19,9 +19,12 @@ type AgentLoginRequest struct {
 }
 
 // AgentLoginResponse 代理端登录响应，前端持 Token 以后请求走 Authorization: Bearer
+// Nickname / Avatar 取自绑定 openid 的平台用户（aa_user），用户行缺失时为空
 type AgentLoginResponse struct {
 	Token     string `json:"token"`
 	ExpiredAt string `json:"expired_at"`
+	Nickname  string `json:"nickname"`
+	Avatar    string `json:"avatar"`
 }
 
 // AgentProfile 代理资料（代理中心首页），指针字段已归一为零值，便于前端直接消费

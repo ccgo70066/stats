@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,11 +25,17 @@ const defaultChannelExpireHours = 72 // 代理端 token 默认有效期（小时
 type AuthService struct {
 	agentRepo     *repoPromotion.PromotionAgentRepository
 	userThirdRepo *repoUser.UserThirdRepository
+	// 用户仓储无状态（统一基于 extra db），在构造内自行装配，避免构造参数膨胀
+	userRepo *repoUser.UserRepository
 }
 
 // NewAuthService 创建代理端三方认证服务实例
 func NewAuthService(agentRepo *repoPromotion.PromotionAgentRepository, userThirdRepo *repoUser.UserThirdRepository) *AuthService {
-	return &AuthService{agentRepo: agentRepo, userThirdRepo: userThirdRepo}
+	return &AuthService{
+		agentRepo:     agentRepo,
+		userThirdRepo: userThirdRepo,
+		userRepo:      repoUser.NewUserRepository(),
+	}
 }
 
 // Login 以三方 openid 登录：查业务库第三方绑定表取 openid 绑定的平台用户 ID，
@@ -72,10 +79,19 @@ func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLogin
 		return nil, errors.New("failed to save token")
 	}
 
-	return &dto.AgentLoginResponse{
+	resp := &dto.AgentLoginResponse{
 		Token:     tokenStr,
 		ExpiredAt: expiredAt.Format(time.DateTime),
-	}, nil
+	}
+	// 昵称 / 头像仅供前端展示，取不到时不阻断登录
+	if user, err := s.userRepo.Get(ctx, repository.Options{
+		PrimaryKeyValue: strconv.FormatInt(userID, 10),
+		SelectFields:    []string{"nickname", "avatar"},
+	}); err == nil {
+		resp.Nickname = strings.TrimSpace(user.Nickname)
+		resp.Avatar = strings.TrimSpace(user.Avatar)
+	}
+	return resp, nil
 }
 
 // Logout 注销当前代理令牌
