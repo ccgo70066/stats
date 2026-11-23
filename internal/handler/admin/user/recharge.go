@@ -36,19 +36,19 @@ func (h *RechargeHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *RechargeHandler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	list, total, err := h.svc.ListRows(c.Request.Context(), h.BuildSerOpts(c, "List", req.Request), admin.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 

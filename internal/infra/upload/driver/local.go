@@ -31,17 +31,17 @@ func (l *Local) Save(reader io.Reader, storedFilename string) error {
 	}
 
 	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
-		return fmt.Errorf("创建目录: %w", err)
+		return fmt.Errorf("create directory: %w", err)
 	}
 
 	// O_EXCL 防竞争条件: 文件或符号链接已存在则失败，不跟随链接写入
 	dst, err := os.OpenFile(fullPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return fmt.Errorf("创建文件: %w", err)
+		return fmt.Errorf("create file: %w", err)
 	}
 	defer dst.Close()
 	if _, err := io.Copy(dst, reader); err != nil {
-		return fmt.Errorf("写入文件: %w", err)
+		return fmt.Errorf("write file: %w", err)
 	}
 	return nil
 }
@@ -88,12 +88,12 @@ func (l *Local) Exists(storedFilename string) bool {
 func (l *Local) FullPath(path string) (string, error) {
 	clean := strings.TrimPrefix(strings.TrimPrefix(path, l.urlPrefix), "/")
 	if clean == "" || clean == "." {
-		return "", fmt.Errorf("文件路径不能为空")
+		return "", fmt.Errorf("file path must not be empty")
 	}
 
 	nativePath := filepath.FromSlash(clean)
 	if filepath.IsAbs(nativePath) {
-		return "", fmt.Errorf("文件路径不能是绝对路径: %s", path)
+		return "", fmt.Errorf("file path must not be absolute: %s", path)
 	}
 
 	root, err := l.root()
@@ -113,10 +113,10 @@ func (l *Local) validatePath(fullPath string) error {
 	// 确保路径位于根目录内，且不能是根目录本身
 	rel, err := filepath.Rel(root, fullPath)
 	if err != nil {
-		return fmt.Errorf("校验路径归属: %w", err)
+		return fmt.Errorf("verify path ownership: %w", err)
 	}
 	if rel == "." || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("文件路径越出存储根目录: %s", fullPath)
+		return fmt.Errorf("file path escapes storage root: %s", fullPath)
 	}
 
 	// 逐层向上检查，拒绝路径中已存在的符号链接，避免通过链接访问根目录外的文件
@@ -126,10 +126,10 @@ func (l *Local) validatePath(fullPath string) error {
 			if os.IsNotExist(err) {
 				continue
 			}
-			return fmt.Errorf("读取路径信息: %w", err)
+			return fmt.Errorf("read path info: %w", err)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("文件路径不允许包含符号链接: %s", current)
+			return fmt.Errorf("file path must not contain symlinks: %s", current)
 		}
 	}
 	return nil
@@ -139,7 +139,7 @@ func (l *Local) validatePath(fullPath string) error {
 func (l *Local) root() (string, error) {
 	root, err := filepath.Abs(l.dir)
 	if err != nil {
-		return "", fmt.Errorf("解析上传根目录: %w", err)
+		return "", fmt.Errorf("parse upload root dir: %w", err)
 	}
 	return filepath.Clean(root), nil
 }

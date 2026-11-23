@@ -123,7 +123,7 @@ type RebuildResult struct {
 func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, error) {
 	from, to = dayStart(from), dayStart(to)
 	if from.After(to) {
-		return nil, fmt.Errorf("起始日 %s 晚于结束日 %s", from.Format(time.DateOnly), to.Format(time.DateOnly))
+		return nil, fmt.Errorf("start date %s is after end date %s", from.Format(time.DateOnly), to.Format(time.DateOnly))
 	}
 
 	rules, err := loadLevelRules(ctx)
@@ -132,7 +132,7 @@ func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, 
 	}
 	agentUsers, err := r.userRepo.CountUsersByAgent(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计代理在册用户: %w", err)
+		return nil, fmt.Errorf("count active agent users: %w", err)
 	}
 	diffs, orphans, err := r.rebuildAgentAccounts(ctx, rules, agentUsers)
 	if err != nil {
@@ -142,11 +142,11 @@ func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, 
 	// 实体在累计写回之后重新读取，统计行的分成列自然取到重算后的快照
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询业务员: %w", err)
+		return nil, fmt.Errorf("query promoter: %w", err)
 	}
 	agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询代理: %w", err)
+		return nil, fmt.Errorf("query agent: %w", err)
 	}
 
 	// 日桶一次取回整段区间：窗口最远要覆盖到起始日所在月的上月整月，右端到结束日次日
@@ -171,7 +171,7 @@ func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, 
 	for day := from; !day.After(to); day = day.AddDate(0, 0, 1) {
 		w := newDayWindowFromDay(day)
 		if err := r.rebuildDay(ctx, w, channels, agents, rules.rates(), src); err != nil {
-			return nil, fmt.Errorf("重构 %s 统计: %w", day.Format(time.DateOnly), err)
+			return nil, fmt.Errorf("rebuild %s stats: %w", day.Format(time.DateOnly), err)
 		}
 		result.Days++
 	}
@@ -186,11 +186,11 @@ func (r *Rebuild) Run(ctx context.Context, from, to time.Time) (*RebuildResult, 
 func (r *Rebuild) EarliestDataDate(ctx context.Context) (time.Time, error) {
 	userAt, err := r.userRepo.MinUserJoinTime(ctx)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("查询最早注册时间: %w", err)
+		return time.Time{}, fmt.Errorf("query earliest registration time: %w", err)
 	}
 	orderAt, err := r.rechargeRepo.MinOrderCreatedAt(ctx)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("查询最早订单时间: %w", err)
+		return time.Time{}, fmt.Errorf("query earliest order time: %w", err)
 	}
 
 	earliest := userAt
@@ -206,10 +206,10 @@ func (r *Rebuild) EarliestDataDate(ctx context.Context) (time.Time, error) {
 // rebuildDay 重构单个统计日：推广统计与代理统计整批重建，运营统计只覆盖可溯源列
 func (r *Rebuild) rebuildDay(ctx context.Context, w dayWindow, channels []model.PromotionChannel, agents []model.PromotionAgent, rates map[int64]float64, src *rebuildSources) error {
 	if err := r.dailyPromotion.collectWith(ctx, w, channels, rates, src.promotionTeam(w)); err != nil {
-		return fmt.Errorf("重建推广统计: %w", err)
+		return fmt.Errorf("rebuild promotion stats: %w", err)
 	}
 	if err := r.dailyAgent.collectWith(ctx, w, agents, rates, src.agentTeam(w)); err != nil {
-		return fmt.Errorf("重建代理统计: %w", err)
+		return fmt.Errorf("rebuild agent stats: %w", err)
 	}
 
 	metrics := make(map[int64]repoStats.OperationDailyMetrics, len(channels))
@@ -221,7 +221,7 @@ func (r *Rebuild) rebuildDay(ctx context.Context, w dayWindow, channels []model.
 		}
 	}
 	if err := r.operRepo.UpsertDailyMetrics(ctx, w.day, metrics); err != nil {
-		return fmt.Errorf("重建运营统计: %w", err)
+		return fmt.Errorf("rebuild operation stats: %w", err)
 	}
 	return nil
 }
@@ -245,7 +245,7 @@ type orphanReplay struct {
 func (r *Rebuild) rebuildAgentAccounts(ctx context.Context, rules levelRules, agentUsers map[int64]int64) ([]AgentAccountDiff, orphanReplay, error) {
 	agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return nil, orphanReplay{}, fmt.Errorf("查询代理: %w", err)
+		return nil, orphanReplay{}, fmt.Errorf("query agent: %w", err)
 	}
 
 	states := make(map[int64]*agentReplay, len(agents))
@@ -295,7 +295,7 @@ func (r *Rebuild) replayOrders(ctx context.Context, states map[int64]*agentRepla
 	for {
 		orders, err := r.rechargeRepo.ScanSuccessOrdersAfter(ctx, after, replayBatchSize)
 		if err != nil {
-			return orphanReplay{}, fmt.Errorf("读取成功订单: %w", err)
+			return orphanReplay{}, fmt.Errorf("read successful orders: %w", err)
 		}
 		if len(orders) == 0 {
 			break
@@ -379,7 +379,7 @@ func (r *Rebuild) persistAgentAccounts(ctx context.Context, rows []model.Promoti
 func (r *Rebuild) rebuildChannelAccounts(ctx context.Context, channels []model.PromotionChannel, counts map[string]int64) ([]ChannelAccountDiff, error) {
 	amounts, err := r.rechargeRepo.SumRechargeByChannel(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计业务员累计充值: %w", err)
+		return nil, fmt.Errorf("count promoter total recharges: %w", err)
 	}
 
 	diffs := make([]ChannelAccountDiff, 0, len(channels))
@@ -437,23 +437,23 @@ type rebuildSources struct {
 func (r *Rebuild) loadSources(ctx context.Context, from, to time.Time, agentUsers map[int64]int64) (*rebuildSources, error) {
 	channelUserRows, err := r.userRepo.AggregateUsersByChannelDays(ctx, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("按日统计业务员新增用户: %w", err)
+		return nil, fmt.Errorf("count daily new promoter users: %w", err)
 	}
 	channelAmountRows, err := r.rechargeRepo.AggregateRechargeByChannelDays(ctx, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("按日统计业务员团队充值: %w", err)
+		return nil, fmt.Errorf("count daily promoter team recharges: %w", err)
 	}
 	agentUserRows, err := r.userRepo.AggregateUsersByAgentDays(ctx, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("按日统计代理新增用户: %w", err)
+		return nil, fmt.Errorf("count daily new agent users: %w", err)
 	}
 	agentAmountRows, err := r.rechargeRepo.AggregateRechargeByAgentDays(ctx, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("按日统计代理团队充值: %w", err)
+		return nil, fmt.Errorf("count daily agent team recharges: %w", err)
 	}
 	channelUsers, err := r.userRepo.CountUsersByChannel(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计业务员在册用户: %w", err)
+		return nil, fmt.Errorf("count active promoter users: %w", err)
 	}
 
 	src := &rebuildSources{
@@ -582,7 +582,7 @@ func loadLevelRules(ctx context.Context) (levelRules, error) {
 		Order("score ASC, level ASC").
 		Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询等级配置: %w", err)
+		return nil, fmt.Errorf("query level config: %w", err)
 	}
 
 	rules := make(levelRules, 0, len(levels))

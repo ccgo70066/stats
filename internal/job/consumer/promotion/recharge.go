@@ -44,10 +44,10 @@ func newRechargeSettle() (registry.Handler, error) {
 
 		var msg dto.RechargeSettleMessage
 		if err := json.Unmarshal(body, &msg); err != nil {
-			return fmt.Errorf("解析业务员充值结算消息 %s: %w", string(body), err)
+			return fmt.Errorf("parse promoter recharge settle message %s: %w", string(body), err)
 		}
 		if err := settle.Settle(ctx, msg); err != nil {
-			return fmt.Errorf("结算业务员充值 [%s %s]: %w", msg.ChannelCode, msg.Date, err)
+			return fmt.Errorf("settle promoter recharge [%s %s]: %w", msg.ChannelCode, msg.Date, err)
 		}
 		return nil
 	}

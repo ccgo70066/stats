@@ -273,7 +273,7 @@ func buildHandlerRemoteSelectsAdapterOptions(fields []dto.CRUDFields, modelPkg, 
 	b.WriteString("handler.WithAdapter(handler.Adapter{\n")
 	b.WriteString("\t\tList: func(ctx context.Context, data any, opts service.Options) (any, error) {\n")
 	fmt.Fprintf(&b, "\t\t\titems, ok := data.([]%s.%s)\n", modelPkg, modelName)
-	b.WriteString("\t\t\tif !ok {\n\t\t\t\treturn nil, errors.New(\"列表数据类型错误\")\n\t\t\t}\n")
+	b.WriteString("\t\t\tif !ok {\n\t\t\t\treturn nil, errors.New(\"invalid list data type\")\n\t\t\t}\n")
 	for _, blk := range blocks {
 		b.WriteString(blk)
 	}

@@ -60,7 +60,7 @@ func accumulateDaily(ctx context.Context, tx *gorm.DB, day time.Time, channelID 
 
 	count, err := gorm.G[model.StatsOperation](tx).Where(where, args...).Count(ctx, "id")
 	if err != nil {
-		return fmt.Errorf("查询当日运营统计行: %w", err)
+		return fmt.Errorf("query daily operation stats row: %w", err)
 	}
 	if count == 0 {
 		row := model.StatsOperation{
@@ -73,7 +73,7 @@ func accumulateDaily(ctx context.Context, tx *gorm.DB, day time.Time, channelID 
 			Amount:    util.Ptr(acc.Amount),
 		}
 		if err := gorm.G[model.StatsOperation](tx).Create(ctx, &row); err != nil {
-			return fmt.Errorf("新建运营统计行: %w", err)
+			return fmt.Errorf("create operation stats row: %w", err)
 		}
 		return nil
 	}
@@ -97,7 +97,7 @@ func accumulateDaily(ctx context.Context, tx *gorm.DB, day time.Time, channelID 
 		})
 	}
 	if _, err := gorm.G[model.StatsOperation](tx).Where(where, args...).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("累加业务员 %d 运营统计: %w", channelID, err)
+		return fmt.Errorf("accumulate operation stats for promoter %d: %w", channelID, err)
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (r *StatsOperationRepository) UpsertDailyMetrics(ctx context.Context, day t
 			Where("date >= ? AND date < ? AND channel_id IN ?", day, next, channelIDs).
 			Find(ctx)
 		if err != nil {
-			return fmt.Errorf("查询当日运营统计行: %w", err)
+			return fmt.Errorf("query daily operation stats row: %w", err)
 		}
 		present := make(map[int64]struct{}, len(existing))
 		for _, row := range existing {
@@ -160,12 +160,12 @@ func (r *StatsOperationRepository) UpsertDailyMetrics(ctx context.Context, day t
 					clause.Assignment{Column: clause.Column{Name: "count"}, Value: m.Count},
 					clause.Assignment{Column: clause.Column{Name: "amount"}, Value: m.Amount},
 				).Update(ctx); err != nil {
-				return fmt.Errorf("覆盖业务员 %v 运营统计指标: %w", ids, err)
+				return fmt.Errorf("overwrite operation stats for promoter %v: %w", ids, err)
 			}
 		}
 		if len(missing) > 0 {
 			if err := gorm.G[model.StatsOperation](tx).CreateInBatches(ctx, &missing, dailyBatchSize); err != nil {
-				return fmt.Errorf("新建运营统计行: %w", err)
+				return fmt.Errorf("create operation stats row: %w", err)
 			}
 		}
 		return nil
@@ -192,7 +192,7 @@ func (r *StatsOperationRepository) UpsertDailyActive(ctx context.Context, day ti
 			Where("date >= ? AND date < ? AND channel_id IN ?", day, next, channelIDs).
 			Find(ctx)
 		if err != nil {
-			return fmt.Errorf("查询当日运营统计行: %w", err)
+			return fmt.Errorf("query daily operation stats row: %w", err)
 		}
 		present := make(map[int64]struct{}, len(existing))
 		for _, row := range existing {
@@ -221,12 +221,12 @@ func (r *StatsOperationRepository) UpsertDailyActive(ctx context.Context, day ti
 			if _, err := gorm.G[model.StatsOperation](tx).
 				Where("date >= ? AND date < ? AND channel_id IN ?", day, next, ids).
 				Update(ctx, "active", active); err != nil {
-				return fmt.Errorf("更新业务员 %v 活跃人数: %w", ids, err)
+				return fmt.Errorf("update active users for promoter %v: %w", ids, err)
 			}
 		}
 		if len(missing) > 0 {
 			if err := gorm.G[model.StatsOperation](tx).CreateInBatches(ctx, &missing, dailyBatchSize); err != nil {
-				return fmt.Errorf("新建运营统计行: %w", err)
+				return fmt.Errorf("create operation stats row: %w", err)
 			}
 		}
 		return nil

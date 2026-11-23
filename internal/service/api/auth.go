@@ -39,12 +39,12 @@ func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLogin
 	userID, err := s.userThirdRepo.GetUserIDByOpenID(ctx, openid)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("第三方账号未绑定平台用户")
+			return nil, errors.New("third-party account is not bound to a platform user")
 		}
-		return nil, errors.New("查询第三方绑定信息失败")
+		return nil, errors.New("query third-party binding failed")
 	}
 	if userID <= 0 {
-		return nil, errors.New("第三方账号未绑定平台用户")
+		return nil, errors.New("third-party account is not bound to a platform user")
 	}
 
 	agent, err := s.findByUserID(ctx, userID)
@@ -52,7 +52,7 @@ func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLogin
 		return nil, err
 	}
 	if !agent.Status {
-		return nil, errors.New("账号已被禁用")
+		return nil, errors.New("account has been disabled")
 	}
 
 	// 签发令牌（UUID v7，与管理员登录口径一致；入库前由 token 服务做 SHA256）
@@ -69,7 +69,7 @@ func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLogin
 		CreatedAt: time.Now(),
 		ExpiredAt: expiredAt,
 	}); err != nil {
-		return nil, errors.New("保存令牌失败")
+		return nil, errors.New("failed to save token")
 	}
 
 	return &dto.AgentLoginResponse{
@@ -90,7 +90,7 @@ func (s *AuthService) findByUserID(ctx context.Context, userID int64) (*model.Pr
 	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("无登录权限")
+			return nil, errors.New("no login permission")
 		}
 		return nil, err
 	}

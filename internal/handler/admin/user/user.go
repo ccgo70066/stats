@@ -46,7 +46,7 @@ func (h *Handler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *Handler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -57,7 +57,7 @@ func (h *Handler) List(c *gin.Context) {
 
 	list, total, err := h.svc.ListRows(c.Request.Context(), h.BuildSerOpts(c, "List", req.Request), adminID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -76,12 +76,12 @@ func (h *Handler) SetAnchor(c *gin.Context) {
 
 	var req dto.UserSetAnchorRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.SetAnchor(c.Request.Context(), c.Param("pk"), req.Powers, adminID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("设置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("set failed: "+err.Error()))
 		return
 	}
 
@@ -99,12 +99,12 @@ func (h *Handler) UpdateChannel(c *gin.Context) {
 
 	var req dto.UserUpdateChannelRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.UpdateChannel(c.Request.Context(), c.Param("pk"), req, adminID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("修改失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("modify failed: "+err.Error()))
 		return
 	}
 
@@ -136,12 +136,12 @@ func (h *Handler) Ban(c *gin.Context) {
 
 	var req dto.UserBanRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.SetBan(c.Request.Context(), c.Param("pk"), req.Banned, adminID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("操作失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("operation failed: "+err.Error()))
 		return
 	}
 
@@ -152,7 +152,7 @@ func (h *Handler) Ban(c *gin.Context) {
 func (h *Handler) FundLogs(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -163,7 +163,7 @@ func (h *Handler) FundLogs(c *gin.Context) {
 
 	list, total, err := h.svc.FundLogs(c.Request.Context(), c.Param("pk"), h.BuildSerOpts(c, "List", req.Request), adminID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -182,12 +182,12 @@ func (h *Handler) adjustBalance(c *gin.Context, resolveOp func(dto.UserBalanceRe
 
 	var req dto.UserBalanceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.AdjustBalance(c.Request.Context(), c.Param("pk"), req, resolveOp(req), adminID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("操作失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("operation failed: "+err.Error()))
 		return
 	}
 
@@ -198,7 +198,7 @@ func (h *Handler) adjustBalance(c *gin.Context, resolveOp func(dto.UserBalanceRe
 func (h *Handler) currentAdmin(c *gin.Context) (uint, bool) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return 0, false
 	}
 	return admin.ID, true

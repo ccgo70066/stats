@@ -49,7 +49,7 @@ func (l *Limiter) Wrap(h registry.Handler) registry.Handler {
 	return func(ctx context.Context, body []byte) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
-				err = fmt.Errorf("消费者 %s 处理消息 panic: %v", l.queue, r)
+				err = fmt.Errorf("consumer %s panicked while handling message: %v", l.queue, r)
 			}
 			err = l.dropAfterFailures(ctx, body, err)
 		}()

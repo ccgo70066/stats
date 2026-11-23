@@ -35,7 +35,7 @@ func (h *AuthAdminProfileHandler) Get(c *gin.Context) {
 	pk := c.Param("pk")
 	admin := middleware.GetAdmin(c)
 	if admin == nil || strconv.FormatUint(uint64(admin.ID), 10) != pk {
-		httpx.Fail(c, httpx.WithMessage("无权限"))
+		httpx.Fail(c, httpx.WithMessage("permission denied"))
 		return
 	}
 	h.AuthAdminHandler.Get(c)
@@ -46,7 +46,7 @@ func (h *AuthAdminProfileHandler) Update(c *gin.Context) {
 	pk := c.Param("pk")
 	admin := middleware.GetAdmin(c)
 	if admin == nil || strconv.FormatUint(uint64(admin.ID), 10) != pk {
-		httpx.Fail(c, httpx.WithMessage("无权限"))
+		httpx.Fail(c, httpx.WithMessage("permission denied"))
 		return
 	}
 	h.AuthAdminHandler.Update(c)

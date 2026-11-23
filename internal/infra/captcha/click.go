@@ -220,19 +220,19 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 	record, err := repo.GetByKey(context.Background(), req.Key)
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return false, fmt.Errorf("验证码不存在或已过期")
+			return false, fmt.Errorf("captcha not found or expired")
 		}
-		return false, fmt.Errorf("查询验证码: %w", err)
+		return false, fmt.Errorf("query captcha: %w", err)
 	}
 
 	if record.Type != TypeClick {
 		_ = repo.DeleteByKey(context.Background(), record.Key)
-		return false, fmt.Errorf("验证码类型错误")
+		return false, fmt.Errorf("incorrect captcha type")
 	}
 
 	if time.Now().After(record.ExpiredAt) {
 		_ = repo.DeleteByKey(context.Background(), record.Key)
-		return false, fmt.Errorf("验证码已过期")
+		return false, fmt.Errorf("captcha expired")
 	}
 
 	userValues := make([]string, len(req.Clicks))
@@ -242,13 +242,13 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 	userJSON, _ := json.Marshal(userValues)
 	if md5Hex(userJSON) != record.Code {
 		_ = repo.DeleteByKey(context.Background(), record.Key)
-		return false, fmt.Errorf("点击元素不正确")
+		return false, fmt.Errorf("incorrect clicked element")
 	}
 
 	var info storedInfo
 	if err := json.Unmarshal([]byte(record.Info), &info); err != nil {
 		_ = repo.DeleteByKey(context.Background(), record.Key)
-		return false, fmt.Errorf("解析验证码坐标: %w", err)
+		return false, fmt.Errorf("parse captcha coordinates: %w", err)
 	}
 
 	scaleX := float64(req.Width) / float64(info.ImageWidth)
@@ -258,7 +258,7 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 	const minScale = 0.6
 	if scaleX < minScale || scaleY < minScale {
 		_ = repo.DeleteByKey(context.Background(), record.Key)
-		return false, fmt.Errorf("验证码尺寸不正确")
+		return false, fmt.Errorf("invalid captcha size")
 	}
 
 	const tolerance = 0
@@ -266,7 +266,7 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 		ei := findElement(info.Elements, click.Element)
 		if ei == nil {
 			_ = repo.DeleteByKey(context.Background(), record.Key)
-			return false, fmt.Errorf("未找到元素 %s 的坐标信息", click.Element)
+			return false, fmt.Errorf("coordinate info of element %s not found", click.Element)
 		}
 
 		ex := int(float64(ei.X) * scaleX)
@@ -277,7 +277,7 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 		dy := click.Y - ey
 		if dx*dx+dy*dy > r*r {
 			_ = repo.DeleteByKey(context.Background(), record.Key)
-			return false, fmt.Errorf("第 %d 个元素点击位置不正确", i+1)
+			return false, fmt.Errorf("click position of element %d is incorrect", i+1)
 		}
 	}
 
@@ -285,10 +285,10 @@ func Check(req Request, deleteOnSuccess bool) (bool, error) {
 		// 原子消费，并发重复校验时仅第一路删除命中，其余视为已消费直接返回 false
 		rows, err := repo.DeleteByKeyCounted(context.Background(), record.Key, TypeClick)
 		if err != nil {
-			return false, fmt.Errorf("删除验证码: %w", err)
+			return false, fmt.Errorf("delete captcha: %w", err)
 		}
 		if rows == 0 {
-			return false, fmt.Errorf("验证码不存在或已过期")
+			return false, fmt.Errorf("captcha not found or expired")
 		}
 	}
 

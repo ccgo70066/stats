@@ -50,7 +50,7 @@ func (h *WithdrawHandler) Rule(c *gin.Context) {
 
 	rule, err := h.svc.RuleByAgent(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(rule))
@@ -77,13 +77,13 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 
 	var req dto.WithdrawUserSearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, err := h.svc.SearchCoinUsers(c.Request.Context(), req.Keyword)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list}))
@@ -111,13 +111,13 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 
 	var req dto.WithdrawApplyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	result, err := h.svc.ApplyByAgent(c.Request.Context(), session.ID, req)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("提现申请失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("withdrawal application failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(result))
@@ -144,13 +144,13 @@ func (h *WithdrawHandler) List(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.ListByAgent(c.Request.Context(), session.ID, clampPage(req.Page), clampLimit(req.Limit))
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))

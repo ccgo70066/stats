@@ -68,13 +68,13 @@ func (h *Handler) TableList(c *gin.Context) {
 		Wheres     []service.WhereGroup `json:"wheres"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	tables, err := h.svc.TableList(c.Request.Context(), req.Exclusions)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询数据表失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query table failed: "+err.Error()))
 		return
 	}
 
@@ -99,13 +99,13 @@ func (h *Handler) TableFieldList(c *gin.Context) {
 	}
 	table := c.Query("table")
 	if table == "" {
-		httpx.Fail(c, httpx.WithMessage("参数错误: table 不能为空"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: table must not be empty"))
 		return
 	}
 
 	pk, fields, err := h.svc.TableFieldList(c.Request.Context(), table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询数据表字段失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query table columns failed: "+err.Error()))
 		return
 	}
 
@@ -125,13 +125,13 @@ func (h *Handler) ModelList(c *gin.Context) {
 		Wheres     []service.WhereGroup `json:"wheres"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	models, err := h.svc.ModelList(req.Exclusions)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("读取模型列表失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("read model list failed: "+err.Error()))
 		return
 	}
 
@@ -157,7 +157,7 @@ func (h *Handler) GenerateBasicData(c *gin.Context) {
 	app := c.Query("app")
 	path := c.Query("path")
 	if path == "" || app == "" {
-		httpx.Fail(c, httpx.WithMessage("参数错误: 不能为空"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: must not be empty"))
 		return
 	}
 
@@ -180,13 +180,13 @@ func (h *Handler) CheckLog(c *gin.Context) {
 	}
 	table := c.Query("table")
 	if table == "" {
-		httpx.Fail(c, httpx.WithMessage("参数错误: table 不能为空"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: table must not be empty"))
 		return
 	}
 
 	log, err := h.repo.FindSucceededByName(c.Request.Context(), table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询 CRUD 记录失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query CRUD records failed: "+err.Error()))
 		return
 	}
 
@@ -211,28 +211,28 @@ func (h *Handler) CheckGenerate(c *gin.Context) {
 		RoutePath   string `json:"route"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	// 检查 handler 文件是否存在（存在则生成时会覆盖）
 	fileExists, err := filesystem.Exists(req.HandlerFile)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("检查控制器文件失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("check controller file failed: "+err.Error()))
 		return
 	}
 
 	// 检查数据表是否存在
 	tableExists, err := h.svc.TableExists(c.Request.Context(), req.Table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("检查数据表失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("check table failed: "+err.Error()))
 		return
 	}
 
 	// 检查菜单规则是否存在（未查得时 menu 返回 false，不报错）
 	menu, err := h.repoAuth.FindByPath(c.Request.Context(), req.RoutePath)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		httpx.Fail(c, httpx.WithMessage("检查菜单规则失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("check menu rules failed: "+err.Error()))
 		return
 	}
 	menuExists := menu != nil
@@ -257,26 +257,26 @@ func (h *Handler) ParseTableData(c *gin.Context) {
 
 	table := c.Query("table")
 	if table == "" {
-		httpx.Fail(c, httpx.WithMessage("参数错误: table 不能为空"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: table must not be empty"))
 		return
 	}
 
 	columns, err := h.svc.ParseFieldData(c.Request.Context(), table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("解析字段数据失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("parse field data failed: "+err.Error()))
 		return
 	}
 
 	comment, err := svcCrud.TableComment(c.Request.Context(), table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询数据表注释失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query table comment failed: "+err.Error()))
 		return
 	}
 
 	// 判断对应数据表是否为空
 	empty, err := h.svc.TableEmpty(c.Request.Context(), table)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询数据表是否为空失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("failed to check whether table is empty: "+err.Error()))
 		return
 	}
 
@@ -294,7 +294,7 @@ func (h *Handler) LogStart(c *gin.Context) {
 	}
 	id := c.Query("id")
 	if id == "" {
-		httpx.Fail(c, httpx.WithMessage("参数错误: 记录 id 不能为空"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: record id must not be empty"))
 		return
 	}
 
@@ -303,17 +303,17 @@ func (h *Handler) LogStart(c *gin.Context) {
 	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			httpx.Fail(c, httpx.WithMessage("CRUD 记录不存在"))
+			httpx.Fail(c, httpx.WithMessage("CRUD record not found"))
 			return
 		}
-		httpx.Fail(c, httpx.WithMessage("查询 CRUD 记录失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query CRUD records failed: "+err.Error()))
 		return
 	}
 
 	// 判断对应数据表是否为空
 	empty, err := h.svc.TableEmpty(c.Request.Context(), log.Name)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询数据表是否为空失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("failed to check whether table is empty: "+err.Error()))
 		return
 	}
 
@@ -335,7 +335,7 @@ func (h *Handler) Generate(c *gin.Context) {
 		Fields []dto.CRUDFields `json:"fields"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -350,7 +350,7 @@ func (h *Handler) Generate(c *gin.Context) {
 		Status: "generating",
 	})
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("记录生成日志失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("write generation log failed: "+err.Error()))
 		return
 	}
 
@@ -382,7 +382,7 @@ func (h *Handler) Generate(c *gin.Context) {
 	// 按需删除原表
 	if req.Type == "create" || req.Table.Rebuild == "Yes" {
 		if err := tbl.DropTable(c.Request.Context(), svcCrud.WithPrefix(req.Table.Name)); err != nil {
-			failLog("删除数据表失败: " + err.Error())
+			failLog("drop table failed: " + err.Error())
 			return
 		}
 	}
@@ -390,7 +390,7 @@ func (h *Handler) Generate(c *gin.Context) {
 	// 同步数据表结构变更，并收集执行的 SQL
 	sqls, err := svcCrud.HandleTableDesign(c.Request.Context(), req.Table, req.Fields)
 	if err != nil {
-		failLog("同步数据表结构失败: " + err.Error())
+		failLog("sync table structure failed: " + err.Error())
 		return
 	}
 	// 记录执行的 SQL 到 CRUD 日志
@@ -400,63 +400,63 @@ func (h *Handler) Generate(c *gin.Context) {
 			ID:  &logID,
 			Sql: &sqlText,
 		}); err != nil {
-			failLog("记录执行的 SQL 失败: " + err.Error())
+			failLog("record executed SQL failed: " + err.Error())
 			return
 		}
 	}
 
 	// 创建模型文件
 	if err := svcGen.CreateModelFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成模型文件失败: " + err.Error())
+		failLog("generate model file failed: " + err.Error())
 		return
 	}
 
 	// 创建仓储、服务、控制器、路由文件
 	if err := svcGen.CreateRepositoryFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成仓储文件失败: " + err.Error())
+		failLog("generate repository file failed: " + err.Error())
 		return
 	}
 	if err := svcGen.CreateServiceFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成服务文件失败: " + err.Error())
+		failLog("generate service file failed: " + err.Error())
 		return
 	}
 	if err := svcGen.CreateHandlerFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成控制器文件失败: " + err.Error())
+		failLog("generate handler file failed: " + err.Error())
 		return
 	}
 	if err := svcGen.CreateRouterFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成路由文件失败: " + err.Error())
+		failLog("generate router file failed: " + err.Error())
 		return
 	}
 
 	// 生成前端中英文语言包文件
 	if err := svcGen.CreateLangFile(c.Request.Context(), generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成语言包文件失败: " + err.Error())
+		failLog("generate lang file failed: " + err.Error())
 		return
 	}
 
 	// 生成 index.vue
 	if err := svcGen.CreateIndexVueFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成 index.vue 文件失败: " + err.Error())
+		failLog("generate index.vue file failed: " + err.Error())
 		return
 	}
 
 	// 生成 dialogForm.vue
 	if err := svcGen.CreateDialogFormFile(generateFileBasicData, req.Table, req.Fields); err != nil {
-		failLog("生成 dialogForm.vue 文件失败: " + err.Error())
+		failLog("generate dialogForm.vue file failed: " + err.Error())
 		return
 	}
 
 	// 同时格式化 index.vue / dialogForm.vue 的代码
 	if err := filesystem.FormatWithPrettier(generateFileBasicData["views"].Dir); err != nil {
-		failLog("格式化 index.vue / dialogForm.vue 文件失败: " + err.Error())
+		failLog("format index.vue / dialogForm.vue failed: " + err.Error())
 		return
 	}
 
 	// 写入后台菜单与权限节点
 	if generateFileBasicData["router"].App == "admin" {
 		if err := svcCrud.CreateMenuRule(c.Request.Context(), h.repoAuth, generateFileBasicData, req.Table, req.Fields); err != nil {
-			failLog("写入菜单数据失败: " + err.Error())
+			failLog("write menu data failed: " + err.Error())
 			return
 		}
 	}
@@ -467,7 +467,7 @@ func (h *Handler) Generate(c *gin.Context) {
 			ID:     &logID,
 			Status: "succeeded",
 		}); err != nil {
-			failLog("更新生成日志失败: " + err.Error())
+			failLog("update generation log failed: " + err.Error())
 			return
 		}
 	}
@@ -493,7 +493,7 @@ func (h *Handler) ChatStream(c *gin.Context) {
 	}
 	var req dto.ChatRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -599,20 +599,20 @@ func extractKeywords(wheres []service.WhereGroup) []string {
 func (h *Handler) checkPermission(c *gin.Context, node []string) bool {
 	// 模块总开关兜底：路由注册处已按开关跳过注册，此处防止后续新增注册点绕过开关
 	if !config.Get().CRUD.Enabled {
-		httpx.Fail(c, httpx.WithMessage("CRUD 代码生成模块已关闭"))
+		httpx.Fail(c, httpx.WithMessage("CRUD code generation module is disabled"))
 		return false
 	}
 
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithData(gin.H{"type": middleware.FlagNeedLogin}), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithData(gin.H{"type": middleware.FlagNeedLogin}), httpx.WithMessage("not logged in"))
 		return false
 	}
 
 	perm := permission.New()
 	hasPermission, err := perm.Check(c.Request.Context(), admin.ID, node, "AND")
 	if err != nil || !hasPermission {
-		httpx.Fail(c, httpx.WithMessage("无权限"))
+		httpx.Fail(c, httpx.WithMessage("permission denied"))
 		return false
 	}
 	return true

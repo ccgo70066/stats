@@ -486,7 +486,7 @@ func (s *Service) assertUserVisible(ctx context.Context, adminID uint, userID ui
 	user, err := gorm.G[biz.User](s.repo.DB().WithContext(ctx)).Where("id = ?", userID).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("用户不存在")
+			return nil, errors.New("user not found")
 		}
 		return nil, err
 	}
@@ -496,7 +496,7 @@ func (s *Service) assertUserVisible(ctx context.Context, adminID uint, userID ui
 		return nil, err
 	}
 	if !unrestricted && !slices.Contains(codes, user.ChannelCode) {
-		return nil, errors.New("无权操作该用户")
+		return nil, errors.New("no permission to operate this user")
 	}
 	return &user, nil
 }
@@ -532,7 +532,7 @@ func descendantIDs(all []model.PromotionPromoter, roots []int64) []int64 {
 func parseID(pk string) (uint, error) {
 	id, err := strconv.ParseUint(strings.TrimSpace(pk), 10, 64)
 	if err != nil || id == 0 {
-		return 0, errors.New("用户 ID 无效")
+		return 0, errors.New("invalid user ID")
 	}
 	return uint(id), nil
 }

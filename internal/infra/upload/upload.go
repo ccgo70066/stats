@@ -64,24 +64,24 @@ func (s *Service) Upload(ctx context.Context, header *multipart.FileHeader, driv
 
 	// 校验文件大小
 	if cfg.MaxSize > 0 && header.Size > int64(cfg.MaxSize) {
-		return nil, fmt.Errorf("文件大小 %s 超过最大上传限制 %s", filesystem.FormatBytes(header.Size), filesystem.FormatBytes(int64(cfg.MaxSize)))
+		return nil, fmt.Errorf("file size %s exceeds upload limit %s", filesystem.FormatBytes(header.Size), filesystem.FormatBytes(int64(cfg.MaxSize)))
 	}
 
 	// 校验后缀白名单
 	ext := filesystem.Extension(header.Filename)
 	if !s.AllowSuffix(ext, cfg.AllowSuffix) {
-		return nil, fmt.Errorf("不允许的文件后缀: %s", ext)
+		return nil, fmt.Errorf("file suffix not allowed: %s", ext)
 	}
 
 	// 读取文件内容（计算 SHA1 需要完整内容）
 	src, err := header.Open()
 	if err != nil {
-		return nil, fmt.Errorf("打开上传文件: %w", err)
+		return nil, fmt.Errorf("open uploaded file: %w", err)
 	}
 	defer src.Close()
 	data, err := io.ReadAll(src)
 	if err != nil {
-		return nil, fmt.Errorf("读取上传文件: %w", err)
+		return nil, fmt.Errorf("read uploaded file: %w", err)
 	}
 
 	// 按 sha1 查询是否已存在（秒传去重）
@@ -89,12 +89,12 @@ func (s *Service) Upload(ctx context.Context, header *multipart.FileHeader, driv
 	sha1Hex := sha1HexOf(data)
 	att, err := s.repo.FindBySha1(ctx, sha1Hex)
 	if err != nil {
-		return nil, fmt.Errorf("查询附件: %w", err)
+		return nil, fmt.Errorf("query attachment: %w", err)
 	}
 	if att != nil {
 		// 已存在: 引用计数 +1，更新最后上传时间与上传者，复用已存文件
 		if err := s.repo.IncrementQuote(ctx, att.ID, now, userID, userType); err != nil {
-			return nil, fmt.Errorf("更新附件引用: %w", err)
+			return nil, fmt.Errorf("update attachment references: %w", err)
 		}
 		return s.buildResult(att.URL, att.Size, ext), nil
 	}
@@ -125,7 +125,7 @@ func (s *Service) Upload(ctx context.Context, header *multipart.FileHeader, driv
 		LastUploadAt: now,
 	}
 	if err := s.repo.Save(ctx, att); err != nil {
-		return nil, fmt.Errorf("入库附件: %w", err)
+		return nil, fmt.Errorf("save attachment: %w", err)
 	}
 
 	return s.buildResult(att.URL, header.Size, ext), nil
@@ -235,6 +235,6 @@ func NewDriver(name string) (Driver, error) {
 			URLPrefix: cfg.CDN.URL,
 		})
 	default:
-		return nil, fmt.Errorf("不支持的上传驱动: %s", name)
+		return nil, fmt.Errorf("unsupported upload driver: %s", name)
 	}
 }

@@ -60,10 +60,10 @@ func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID
 
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少代理 ID")
+		return errors.New("missing agent ID")
 	}
 	if len(codes) == 0 {
-		return errors.New("无权操作代理")
+		return errors.New("no permission to operate this agent")
 	}
 
 	count, err := gorm.G[model.PromotionAgent](s.repo.DB()).
@@ -73,7 +73,7 @@ func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID
 	}
 	// 数量对不上即为目标行不存在或不在可见范围，两种情形统一按无权处理，避免借报错探测他人数据是否存在
 	if count != int64(len(pks)) {
-		return errors.New("代理不存在或无权操作")
+		return errors.New("agent not found or no permission")
 	}
 	return nil
 }
@@ -95,7 +95,7 @@ func (s *PromotionAgentService) ScoreLogs(ctx context.Context, pk string, opts s
 // 代理 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人代理的记录
 func agentLogs[T any](ctx context.Context, s *PromotionAgentService, pk string, adminID uint, opts service.Options, svc service.IService[T]) ([]T, int64, error) {
 	if strings.TrimSpace(pk) == "" {
-		return nil, 0, errors.New("缺少代理 ID")
+		return nil, 0, errors.New("missing agent ID")
 	}
 	if err := s.AssertAgentsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, 0, err
@@ -121,7 +121,7 @@ func agentLogs[T any](ctx context.Context, s *PromotionAgentService, pk string, 
 func (s *PromotionAgentService) AgentPayments(ctx context.Context, pk string, adminID uint) ([]model.PromotionAgentPayment, error) {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return nil, errors.New("缺少代理 ID")
+		return nil, errors.New("missing agent ID")
 	}
 	if err := s.AssertAgentsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, err
@@ -138,14 +138,14 @@ func (s *PromotionAgentService) AgentPayments(ctx context.Context, pk string, ad
 func (s *PromotionAgentService) SaveAgentPayments(ctx context.Context, pk string, req dto.AgentPaymentSaveRequest, adminID uint) error {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return errors.New("缺少代理 ID")
+		return errors.New("missing agent ID")
 	}
 	if err := s.AssertAgentsVisible(ctx, adminID, []string{pk}); err != nil {
 		return err
 	}
 	agentID, err := strconv.ParseInt(pk, 10, 64)
 	if err != nil {
-		return errors.New("代理 ID 格式错误")
+		return errors.New("invalid agent ID format")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -159,7 +159,7 @@ func (s *PromotionAgentService) SaveAgentPayments(ctx context.Context, pk string
 				}
 			} else {
 				if payee == "" || account == "" || bankName == "" {
-					return errors.New("银行卡收款需完整填写收款人姓名、收款账号、收款银行名称")
+					return errors.New("bank transfer requires payee name, account number and bank name")
 				}
 				row := &model.PromotionAgentPayment{
 					AgentID:   agentID,
@@ -183,7 +183,7 @@ func (s *PromotionAgentService) SaveAgentPayments(ctx context.Context, pk string
 				}
 			} else {
 				if currency == "" || address == "" {
-					return errors.New("钱包收款需完整填写币种与交易地址")
+					return errors.New("wallet payment requires currency and address")
 				}
 				row := &model.PromotionAgentPayment{
 					AgentID:  agentID,
@@ -223,10 +223,10 @@ func deleteAgentPayment(ctx context.Context, tx *gorm.DB, agentID, typ string) e
 func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID uint, memo string, adminID uint) error {
 	memo = strings.TrimSpace(memo)
 	if pk == "" {
-		return errors.New("缺少代理 ID")
+		return errors.New("missing agent ID")
 	}
 	if memo == "" {
-		return errors.New("请填写调整原因")
+		return errors.New("please fill in the adjustment reason")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -234,7 +234,7 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 		var agent model.PromotionAgent
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&agent, "id = ?", pk).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("代理不存在")
+				return errors.New("agent not found")
 			}
 			return err
 		}
@@ -245,13 +245,13 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 			return err
 		}
 		if codes != nil && !slices.Contains(codes, agent.Code) {
-			return errors.New("代理不存在或无权操作")
+			return errors.New("agent not found or no permission")
 		}
 
 		level, err := gorm.G[model.PromotionLevel](tx).Where("id = ? AND status = ?", levelID, true).First(ctx)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("等级不存在或已禁用")
+				return errors.New("level not found or disabled")
 			}
 			return err
 		}

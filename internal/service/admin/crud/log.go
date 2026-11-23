@@ -42,7 +42,7 @@ func NewCrudLogService(repo *repoCrud.CrudLogRepository, repoAuth *repoAuth.Admi
 // Delete 读取 CRUD 记录，并删除对应记录中已生成的代码文件、语言包与视图目录（不删除记录本身）
 func (s *CrudLogService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("缺少主键")
+		return errors.New("missing primary key")
 	}
 
 	logs, err := s.repo.ListByIDs(ctx, opts.PrimaryKeyValues)

@@ -50,7 +50,7 @@ func NewStatsOperationHandler(svc *svcStats.StatsOperationService, channelSvc *s
 func (h *StatsOperationHandler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -59,25 +59,25 @@ func (h *StatsOperationHandler) List(c *gin.Context) {
 
 	wheres, err := h.ApplyFilterWheres(ctx, opts.Wheres)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询条件处理失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("filter processing failed: "+err.Error()))
 		return
 	}
 	opts.Wheres = wheres
 
 	if err := h.ApplyDataLimitFilter(c, &opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("数据权限校验失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("data permission check failed: "+err.Error()))
 		return
 	}
 
 	list, err := h.svc.DailyAggregate(ctx, opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
 	total, err := h.svc.DailyCount(ctx, opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("总数查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("count query failed: "+err.Error()))
 		return
 	}
 

@@ -48,14 +48,14 @@ func (h *ConfigHandler) List(c *gin.Context) {
 		SortOrder: "desc",
 	})
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询配置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query config failed: "+err.Error()))
 		return
 	}
 
 	// 获取分组定义，仅保留推广分组
 	allGroups, err := h.repo.GetConfigGroups(c.Request.Context())
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询配置分组失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query config groups failed: "+err.Error()))
 		return
 	}
 
@@ -87,35 +87,35 @@ func (h *ConfigHandler) List(c *gin.Context) {
 // Update 按推广分组批量更新配置值，路径参数 pk 固定为 promotion
 func (h *ConfigHandler) Update(c *gin.Context) {
 	if c.Param("pk") != promotionConfigGroup {
-		httpx.Fail(c, httpx.WithMessage("分组不存在"))
+		httpx.Fail(c, httpx.WithMessage("group not found"))
 		return
 	}
 
 	var entity map[string]string
 	if err := c.ShouldBindJSON(&entity); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.BatchSave(c.Request.Context(), promotionConfigGroup, entity); err != nil {
-		httpx.Fail(c, httpx.WithMessage("更新失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
 		return
 	}
 
-	httpx.Success(c, httpx.WithMessage("当前页面配置项更新成功"))
+	httpx.Success(c, httpx.WithMessage("config items on this page updated successfully"))
 }
 
 // Create 新增配置项，强制归属到 promotion 分组
 func (h *ConfigHandler) Create(c *gin.Context) {
 	body, err := c.GetRawData()
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	var tri bindx.Tri[model.Config]
 	if err := bindx.ShouldBindTri(body, &tri); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -124,7 +124,7 @@ func (h *ConfigHandler) Create(c *gin.Context) {
 
 	opts := h.BuildSerOpts(c, "Create", handler.Request{})
 	if err := h.svc.Create(c.Request.Context(), &tri, opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("创建失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("create failed: "+err.Error()))
 		return
 	}
 

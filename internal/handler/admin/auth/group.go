@@ -39,27 +39,27 @@ func NewAuthAdminGroupHandler(svc *svcAuth.AuthAdminGroupService) *AuthAdminGrou
 func (h *AuthAdminGroupHandler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	opts := h.BuildSerOpts(c, "List", req.Request)
 	groups, err := h.svc.List(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
 	total, err := h.svc.Count(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("总数查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("count query failed: "+err.Error()))
 		return
 	}
 
 	// 批量构建每个分组的 rules 摘要文本（例如: 控制台等 60 项）
 	titles, err := h.svc.BuildRulesTitles(c.Request.Context(), groups)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("规则标题查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query rule titles failed: "+err.Error()))
 		return
 	}
 
@@ -92,13 +92,13 @@ func (h *AuthAdminGroupHandler) Get(c *gin.Context) {
 
 	entity, err := h.svc.Get(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("记录不存在"))
+		httpx.Fail(c, httpx.WithMessage("record not found"))
 		return
 	}
 
 	stripped, err := h.svc.StripParentRuleIDs(c.Request.Context(), entity)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("规则数据处理失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("process rule data failed: "+err.Error()))
 		return
 	}
 	if stripped != nil {

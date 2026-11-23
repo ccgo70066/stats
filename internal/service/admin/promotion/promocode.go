@@ -118,7 +118,7 @@ func (s *PromocodeService) buildFilters(ctx context.Context, wg []service.WhereG
 func (s *PromocodeService) CreateRow(ctx context.Context, adminID uint, req dto.PromocodeFormRequest) error {
 	code := strings.TrimSpace(req.Code)
 	if code == "" {
-		return errors.New("促销码不能为空")
+		return errors.New("promo code must not be empty")
 	}
 
 	if err := s.assertValue(ctx, req.Type, req.Value); err != nil {
@@ -147,7 +147,7 @@ func (s *PromocodeService) CreateRow(ctx context.Context, adminID uint, req dto.
 func (s *PromocodeService) UpdateRow(ctx context.Context, adminID uint, pk string, req dto.PromocodeFormRequest) error {
 	code := strings.TrimSpace(req.Code)
 	if code == "" {
-		return errors.New("促销码不能为空")
+		return errors.New("promo code must not be empty")
 	}
 
 	// 目标记录本身须在可见范围内（以其当前所属用户的业务员判定）
@@ -180,7 +180,7 @@ func (s *PromocodeService) UpdateRow(ctx context.Context, adminID uint, pk strin
 // Delete 删除促销码：已有使用次数的不允许删除，并批量校验每条记录所属用户是否在数据权限可见范围内
 func (s *PromocodeService) DeleteRows(ctx context.Context, adminID uint, pks []string) error {
 	if len(pks) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 
 	// 已被使用过的促销码涉及业务数据，不允许删除
@@ -189,7 +189,7 @@ func (s *PromocodeService) DeleteRows(ctx context.Context, adminID uint, pks []s
 		return err
 	}
 	if used > 0 {
-		return fmt.Errorf("有 %d 条促销码已有使用次数，不允许删除", used)
+		return fmt.Errorf("%d promo codes have been used and cannot be deleted", used)
 	}
 
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)
@@ -207,7 +207,7 @@ func (s *PromocodeService) DeleteRows(ctx context.Context, adminID uint, pks []s
 				return err
 			}
 			if !found || !slices.Contains(codes, ch) {
-				return errors.New("存在无权操作的促销码，请检查所属用户")
+				return errors.New("some promo codes are not allowed to operate, check their owners")
 			}
 		}
 	}
@@ -229,7 +229,7 @@ func (s *PromocodeService) GetRow(ctx context.Context, adminID uint, pk string) 
 	}
 	row, err := gorm.G[biz.PayxPromocode](s.repo.DB().WithContext(ctx)).Where("id = ?", pk).First(ctx)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errors.New("记录不存在")
+		return nil, errors.New("record not found")
 	}
 	if err != nil {
 		return nil, err
@@ -249,7 +249,7 @@ func (s *PromocodeService) GetRow(ctx context.Context, adminID uint, pk string) 
 // assertValue 校验数值：比例类型受 promocode_max_limit 封顶，固定类型为金额不封顶；数值不得为负
 func (s *PromocodeService) assertValue(ctx context.Context, promoType int, value float64) error {
 	if value < 0 {
-		return errors.New("数值不能为负")
+		return errors.New("value must not be negative")
 	}
 	if promoType != biz.PromocodeTypeRatio {
 		return nil
@@ -260,7 +260,7 @@ func (s *PromocodeService) assertValue(ctx context.Context, promoType int, value
 	}
 	// 配置缺失或不可解析时不设上限，交由业务系统兜底
 	if ok && value > max {
-		return fmt.Errorf("比例不得超过上限 %v%%", max)
+		return fmt.Errorf("ratio must not exceed the limit %v%%", max)
 	}
 	return nil
 }
@@ -276,10 +276,10 @@ func (s *PromocodeService) assertUserVisible(ctx context.Context, adminID uint, 
 		return err
 	}
 	if !found {
-		return errors.New("所属用户不存在")
+		return errors.New("owning user not found")
 	}
 	if !unrestricted && !slices.Contains(codes, ch) {
-		return errors.New("无权为该用户创建促销码")
+		return errors.New("no permission to create promo codes for this user")
 	}
 	return nil
 }
@@ -296,7 +296,7 @@ func (s *PromocodeService) assertPromocodeVisible(ctx context.Context, adminID u
 
 	row, err := gorm.G[biz.PayxPromocode](s.repo.DB().WithContext(ctx)).Where("id = ?", pk).First(ctx)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return errors.New("记录不存在")
+		return errors.New("record not found")
 	}
 	if err != nil {
 		return err
@@ -306,7 +306,7 @@ func (s *PromocodeService) assertPromocodeVisible(ctx context.Context, adminID u
 		return err
 	}
 	if !found || !slices.Contains(codes, ch) {
-		return errors.New("无权操作该促销码")
+		return errors.New("no permission to operate this promo code")
 	}
 	return nil
 }
@@ -322,7 +322,7 @@ func (s *PromocodeService) ensureUniqueCode(ctx context.Context, code, excludePK
 		return err
 	}
 	if n > 0 {
-		return fmt.Errorf("促销码已存在：%s", code)
+		return fmt.Errorf("promo code already exists: %s", code)
 	}
 	return nil
 }

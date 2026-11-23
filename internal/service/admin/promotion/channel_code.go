@@ -42,7 +42,7 @@ func channelSqids() *sqids.Sqids {
 func encodeChannelCode(id uint) (string, error) {
 	code, err := channelSqids().Encode([]uint64{uint64(id)})
 	if err != nil {
-		return "", fmt.Errorf("业务员编码生成失败: %w", err)
+		return "", fmt.Errorf("generate promoter code failed: %w", err)
 	}
 	return code, nil
 }

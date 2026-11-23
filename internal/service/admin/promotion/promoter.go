@@ -55,7 +55,7 @@ func (s *PromotionPromoterService) Create(ctx context.Context, tri *bindx.Tri[mo
 // Delete 覆写通用删除方法: 在同一事务内删除业务部门记录并一并删除其关联的 admin 登录账号
 func (s *PromotionPromoterService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 先查出待删记录绑定的 admin_id，供删记录后同步删除账号

@@ -48,14 +48,14 @@ func (h *ConfigHandler) List(c *gin.Context) {
 		SortOrder: "desc",
 	})
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询配置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query config failed: "+err.Error()))
 		return
 	}
 
 	// 获取分组定义
 	allGroups, err := h.repo.GetConfigGroups(c.Request.Context())
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询配置分组失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query config groups failed: "+err.Error()))
 		return
 	}
 
@@ -101,16 +101,16 @@ func (h *ConfigHandler) Update(c *gin.Context) {
 
 	var entity map[string]string
 	if err := c.ShouldBindJSON(&entity); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.BatchSave(c.Request.Context(), group, entity); err != nil {
-		httpx.Fail(c, httpx.WithMessage("更新失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
 		return
 	}
 
-	httpx.Success(c, httpx.WithMessage("当前页面配置项更新成功"))
+	httpx.Success(c, httpx.WithMessage("config items on this page updated successfully"))
 }
 
 // SendTestMail 发送测试邮件
@@ -126,13 +126,13 @@ func (h *ConfigHandler) SendTestMail(c *gin.Context) {
 		Name           string `json:"name"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	port, err := strconv.Atoi(req.SMTPPort)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("SMTP 端口格式错误"))
+		httpx.Fail(c, httpx.WithMessage("invalid SMTP port"))
 		return
 	}
 
@@ -148,8 +148,8 @@ func (h *ConfigHandler) SendTestMail(c *gin.Context) {
 	}
 
 	if err := d.DialAndSend(m); err != nil {
-		httpx.Fail(c, httpx.WithMessage("邮件发送失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("failed to send email: "+err.Error()))
 		return
 	}
-	httpx.Success(c, httpx.WithMessage("测试邮件发送成功~"))
+	httpx.Success(c, httpx.WithMessage("test email sent successfully"))
 }

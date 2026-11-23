@@ -29,11 +29,11 @@ func NewCommand() *cobra.Command {
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.Init(); err != nil {
-				return fmt.Errorf("初始化配置: %w", err)
+				return fmt.Errorf("initialize config: %w", err)
 			}
 			loc, err := time.LoadLocation(config.Get().App.Timezone)
 			if err != nil {
-				return fmt.Errorf("加载时区: %w", err)
+				return fmt.Errorf("load timezone: %w", err)
 			}
 			time.Local = loc
 			return nil
@@ -57,7 +57,7 @@ func dialect() string {
 func newMigrate() (*migrate.Migrate, error) {
 	src, err := iofs.New(migrationFS, "migrations/"+dialect())
 	if err != nil {
-		return nil, fmt.Errorf("加载内嵌迁移文件: %w", err)
+		return nil, fmt.Errorf("load embedded migration files: %w", err)
 	}
 
 	// 将 __PREFIX__ 占位符替换为数据库表前缀
@@ -68,7 +68,7 @@ func newMigrate() (*migrate.Migrate, error) {
 
 	m, err := migrate.NewWithSourceInstance("iofs", src, dsn())
 	if err != nil {
-		return nil, fmt.Errorf("连接数据库: %w", err)
+		return nil, fmt.Errorf("connect database: %w", err)
 	}
 	return m, nil
 }

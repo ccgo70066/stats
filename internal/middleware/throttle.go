@@ -74,7 +74,7 @@ func Throttle() gin.HandlerFunc {
 		// 真实服务里 RemoteAddr 恒为 host:port，所以此处仅为防御性兜底
 		if ip == "" {
 			c.JSON(cfg.StatusCode, httpx.Response{
-				Code: 1, Message: "无法解析 IP", Time: time.Now().Unix(),
+				Code: 1, Message: "unable to resolve IP", Time: time.Now().Unix(),
 			})
 			c.Abort()
 			return

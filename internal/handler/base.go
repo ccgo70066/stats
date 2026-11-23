@@ -214,13 +214,13 @@ func (h *Handler[T]) ApplyFilterWheres(ctx context.Context, groups []service.Whe
 func (h *Handler[T]) Create(c *gin.Context) {
 	body, err := c.GetRawData()
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	var tri bindx.Tri[T]
 	if err := bindx.ShouldBindTri(body, &tri); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -234,7 +234,7 @@ func (h *Handler[T]) Create(c *gin.Context) {
 	}
 
 	if err := h.svc.Create(c.Request.Context(), &tri, opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("创建失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("create failed: "+err.Error()))
 		return
 	}
 
@@ -254,13 +254,13 @@ func (h *Handler[T]) Update(c *gin.Context) {
 
 	body, err := c.GetRawData()
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	var tri bindx.Tri[T]
 	if err := bindx.ShouldBindTri(body, &tri); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -269,7 +269,7 @@ func (h *Handler[T]) Update(c *gin.Context) {
 	})
 
 	if err := h.svc.Update(c.Request.Context(), &tri, opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("更新失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
 		return
 	}
 
@@ -280,7 +280,7 @@ func (h *Handler[T]) Update(c *gin.Context) {
 func (h *Handler[T]) List(c *gin.Context) {
 	var req ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -289,7 +289,7 @@ func (h *Handler[T]) List(c *gin.Context) {
 	// 筛选条件预处理（如树形筛选的子树展开），须在数据权限条件追加之前完成
 	wheres, err := h.ApplyFilterWheres(c.Request.Context(), opts.Wheres)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询条件处理失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("filter processing failed: "+err.Error()))
 		return
 	}
 	opts.Wheres = wheres
@@ -301,13 +301,13 @@ func (h *Handler[T]) List(c *gin.Context) {
 
 	list, err := h.svc.List(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
 	total, err := h.svc.Count(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("总数查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("count query failed: "+err.Error()))
 		return
 	}
 
@@ -319,7 +319,7 @@ func (h *Handler[T]) List(c *gin.Context) {
 	if h.cfg.Adapter.List != nil {
 		adapted, err := h.cfg.Adapter.List(c.Request.Context(), list, opts)
 		if err != nil {
-			httpx.Fail(c, httpx.WithMessage("数据适配器错误: "+err.Error()))
+			httpx.Fail(c, httpx.WithMessage("data adapter error: "+err.Error()))
 			return
 		}
 		resp["list"] = adapted
@@ -329,7 +329,7 @@ func (h *Handler[T]) List(c *gin.Context) {
 	if h.cfg.Adapter.Summary != nil {
 		summary, err := h.cfg.Adapter.Summary(c.Request.Context(), opts)
 		if err != nil {
-			httpx.Fail(c, httpx.WithMessage("汇总数据查询失败: "+err.Error()))
+			httpx.Fail(c, httpx.WithMessage("summary query failed: "+err.Error()))
 			return
 		}
 		resp["summary"] = summary
@@ -350,7 +350,7 @@ func (h *Handler[T]) Get(c *gin.Context) {
 
 	entity, err := h.svc.Get(c.Request.Context(), opts)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("记录不存在"))
+		httpx.Fail(c, httpx.WithMessage("record not found"))
 		return
 	}
 
@@ -361,7 +361,7 @@ func (h *Handler[T]) Get(c *gin.Context) {
 	if h.cfg.Adapter.Get != nil {
 		adapted, err := h.cfg.Adapter.Get(c.Request.Context(), entity, opts)
 		if err != nil {
-			httpx.Fail(c, httpx.WithMessage("数据适配器错误: "+err.Error()))
+			httpx.Fail(c, httpx.WithMessage("data adapter error: "+err.Error()))
 			return
 		}
 		resp["row"] = adapted
@@ -374,7 +374,7 @@ func (h *Handler[T]) Get(c *gin.Context) {
 func (h *Handler[T]) Delete(c *gin.Context) {
 	var req DeleteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -386,7 +386,7 @@ func (h *Handler[T]) Delete(c *gin.Context) {
 	if err := h.svc.Delete(c.Request.Context(), h.BuildSerOpts(c, "Delete", Request{
 		PrimaryKeyValues: req.PrimaryKeyValues,
 	})); err != nil {
-		httpx.Fail(c, httpx.WithMessage("删除失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("delete failed: "+err.Error()))
 		return
 	}
 
@@ -397,7 +397,7 @@ func (h *Handler[T]) Delete(c *gin.Context) {
 func (h *Handler[T]) Sort(c *gin.Context) {
 	var req SortRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -413,7 +413,7 @@ func (h *Handler[T]) Sort(c *gin.Context) {
 	}
 
 	if err := h.svc.Sort(c.Request.Context(), opts, req.Move, req.Target, req.Direction, req.Weigh); err != nil {
-		httpx.Fail(c, httpx.WithMessage("调整排序失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("reorder failed: "+err.Error()))
 		return
 	}
 

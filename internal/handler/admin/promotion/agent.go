@@ -79,18 +79,18 @@ func (h *PromotionAgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *PromotionAgentHandler) SetScore(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.AgentSetScoreRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.SetScore(c.Request.Context(), c.Param("pk"), req.LevelID, req.Memo, admin.ID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("设置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("set failed: "+err.Error()))
 		return
 	}
 
@@ -106,7 +106,7 @@ func (h *PromotionAgentHandler) BalanceLogs(c *gin.Context) {
 
 	list, total, err := h.svc.BalanceLogs(c.Request.Context(), c.Param("pk"), opts, adminID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -122,7 +122,7 @@ func (h *PromotionAgentHandler) ScoreLogs(c *gin.Context) {
 
 	list, total, err := h.svc.ScoreLogs(c.Request.Context(), c.Param("pk"), opts, adminID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -134,13 +134,13 @@ func (h *PromotionAgentHandler) ScoreLogs(c *gin.Context) {
 func (h *PromotionAgentHandler) bindLogListRequest(c *gin.Context) (service.Options, uint, bool) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return service.Options{}, 0, false
 	}
 
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return service.Options{}, 0, false
 	}
 
@@ -159,13 +159,13 @@ func respondAgentLogs(c *gin.Context, list any, total int64) {
 func (h *PromotionAgentHandler) Payments(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	list, err := h.svc.AgentPayments(c.Request.Context(), c.Param("pk"), admin.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -176,18 +176,18 @@ func (h *PromotionAgentHandler) Payments(c *gin.Context) {
 func (h *PromotionAgentHandler) SavePayments(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.AgentPaymentSaveRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.SaveAgentPayments(c.Request.Context(), c.Param("pk"), req, admin.ID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("保存失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("save failed: "+err.Error()))
 		return
 	}
 

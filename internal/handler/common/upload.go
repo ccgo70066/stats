@@ -26,14 +26,14 @@ func (h *UploadHandler) Upload(c *gin.Context) {
 
 	file, err := c.FormFile("file")
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("没有文件被上传: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("no file uploaded: "+err.Error()))
 		return
 	}
 
 	// 获取当前登录用户信息，当前仅管理员一种，未登录禁止上传文件
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithMessage("请先登录"))
+		httpx.Fail(c, httpx.WithMessage("please log in first"))
 		return
 	}
 

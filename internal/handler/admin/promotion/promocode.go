@@ -43,7 +43,7 @@ func (h *PromocodeHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *PromocodeHandler) List(c *gin.Context) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -54,7 +54,7 @@ func (h *PromocodeHandler) List(c *gin.Context) {
 
 	list, total, err := h.svc.ListRows(c.Request.Context(), h.BuildSerOpts(c, "List", req.Request), adminID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -73,7 +73,7 @@ func (h *PromocodeHandler) Get(c *gin.Context) {
 
 	row, err := h.svc.GetRow(c.Request.Context(), adminID, c.Param("pk"))
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("记录不存在: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("record not found: "+err.Error()))
 		return
 	}
 
@@ -89,12 +89,12 @@ func (h *PromocodeHandler) Create(c *gin.Context) {
 
 	var req dto.PromocodeFormRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.CreateRow(c.Request.Context(), adminID, req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("创建失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("create failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c)
@@ -109,12 +109,12 @@ func (h *PromocodeHandler) Update(c *gin.Context) {
 
 	var req dto.PromocodeFormRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.UpdateRow(c.Request.Context(), adminID, c.Param("pk"), req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("更新失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c)
@@ -129,12 +129,12 @@ func (h *PromocodeHandler) Delete(c *gin.Context) {
 
 	var req handler.DeleteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.DeleteRows(c.Request.Context(), adminID, req.PrimaryKeyValues); err != nil {
-		httpx.Fail(c, httpx.WithMessage("删除失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("delete failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c)
@@ -144,7 +144,7 @@ func (h *PromocodeHandler) Delete(c *gin.Context) {
 func (h *PromocodeHandler) MaxLimit(c *gin.Context) {
 	max, ok, err := h.svc.MaxLimit(c.Request.Context())
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"max_limit": max, "enabled": ok}))
@@ -154,7 +154,7 @@ func (h *PromocodeHandler) MaxLimit(c *gin.Context) {
 func (h *PromocodeHandler) currentAdmin(c *gin.Context) (uint, bool) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return 0, false
 	}
 	return admin.ID, true

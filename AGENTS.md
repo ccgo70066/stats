@@ -17,6 +17,7 @@
 - **包名**：全小写、单数、无下划线（`handler`、`service`）
 - **文件名**：全小写、下划线分隔（`user_service.go`）
 - **只使用 GET 和 POST 请求方式**：大多数 CDN/全站加速 服务对 PUT、DELETE 兼容性差
+- **接口文案一律英文**：统一响应的 `message` 字段及向 handler 冒泡的错误文案（`errors.New` / `fmt.Errorf`）禁止出现中文；`data` 中的业务数据（名称、备注等录入内容）不受此限
 - **GORM**：使用 `GORM` 的 `Generics API（gorm.G[Model](db)....）`，而不是 `Traditional API`，且在使用 `Generics API` 时，一般应直接使用全局 db 实例（`internal\infra\database\database.go` 中的 `DB` 可获取），调用操作方法时再传递合适的 ctx 即可
 - **避免 stutter**：包名已经表达的含义，结构体 / 函数不要再重复，如 `admin.AdminService` 改用 `admin.Service`
 - **源代码文件**：统一采用 UTF-8（无 BOM）编码；换行符统一使用 LF（\n）；文件末尾保留一个空行，行尾禁止空白空格

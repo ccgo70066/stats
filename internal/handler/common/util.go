@@ -49,7 +49,7 @@ func (h *UtilHandler) SiteConfig(c *gin.Context) {
 	siteConfigNames := []string{"name", "record_number", "ps_record_number", "version"}
 	result, err := h.configRepo.GetConfigs(c.Request.Context(), siteConfigNames)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("获取站点配置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("get site config failed: "+err.Error()))
 		return
 	}
 
@@ -109,7 +109,7 @@ func Area(c *gin.Context) {
 
 	areas, err := repoCommon.NewAreaRepository().FindByPidAndLevel(c.Request.Context(), pid, level)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("地区数据查询失败"))
+		httpx.Fail(c, httpx.WithMessage("query region data failed"))
 		return
 	}
 

@@ -232,7 +232,7 @@ func LastDirName(path string) string {
 func WriteGeneratedFile(relPath, content string) error {
 	path, ok := filesystem.AbsInProject(relPath)
 	if !ok {
-		return errors.New("生成文件路径不合法: " + relPath)
+		return errors.New("generated file path is invalid: " + relPath)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

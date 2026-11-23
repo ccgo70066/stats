@@ -33,12 +33,12 @@ func NewOperationAccumulate(repo *repoStats.StatsOperationRepository) *Operation
 func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccumulateMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
-		return fmt.Errorf("业务员编码为空")
+		return fmt.Errorf("promoter code is empty")
 	}
 	channel, err := gorm.G[model.PromotionChannel](a.repo.DB().WithContext(ctx)).
 		Where("code = ?", code).First(ctx)
 	if err != nil {
-		return fmt.Errorf("按业务员编码 %q 查询业务员: %w", code, err)
+		return fmt.Errorf("query promoter by code %q: %w", code, err)
 	}
 
 	day, err := ParseStatDate(msg.Date)
@@ -67,12 +67,12 @@ func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccum
 				},
 			}
 			if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
-				return fmt.Errorf("累加业务员 %d 累计人数: %w", channel.ID, err)
+				return fmt.Errorf("accumulate total users for promoter %d: %w", channel.ID, err)
 			}
 			// agent_id 非 0 且含新增人数时，同口径累加代理表累计人数；
 			if msg.AgentID != 0 {
 				if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", msg.AgentID).Set(asgs...).Update(ctx); err != nil {
-					return fmt.Errorf("累加代理 %d 累计人数: %w", msg.AgentID, err)
+					return fmt.Errorf("accumulate total users for agent %d: %w", msg.AgentID, err)
 				}
 			}
 		}
@@ -87,14 +87,14 @@ func (a *OperationAccumulate) Handle(ctx context.Context, msg dto.OperationAccum
 func ParseStatDate(s string) (time.Time, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return time.Time{}, fmt.Errorf("统计日期为空")
+		return time.Time{}, fmt.Errorf("stats date is empty")
 	}
 	if i := strings.IndexAny(s, " tT"); i > 0 {
 		s = s[:i]
 	}
 	t, err := time.ParseInLocation(time.DateOnly, s, time.Local)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("解析统计日期 %q: %w", s, err)
+		return time.Time{}, fmt.Errorf("parse stats date %q: %w", s, err)
 	}
 	return dayStart(t), nil
 }

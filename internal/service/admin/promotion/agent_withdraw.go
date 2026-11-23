@@ -98,7 +98,7 @@ func (s *PromotionAgentWithdrawService) loadRule(ctx context.Context) (*withdraw
 func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string, adminID uint) (*dto.AgentWithdrawRule, error) {
 	agentPK = strings.TrimSpace(agentPK)
 	if agentPK == "" {
-		return nil, errors.New("缺少代理 ID")
+		return nil, errors.New("missing agent ID")
 	}
 	if err := s.AssertAgentsVisible(ctx, adminID, []string{agentPK}); err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func (s *PromotionAgentWithdrawService) Rule(ctx context.Context, agentPK string
 
 	pk, err := strconv.ParseUint(agentPK, 10, 64)
 	if err != nil {
-		return nil, errors.New("代理 ID 非法")
+		return nil, errors.New("invalid agent ID")
 	}
 	return s.RuleByAgent(ctx, uint(pk))
 }
@@ -119,7 +119,7 @@ func (s *PromotionAgentWithdrawService) RuleByAgent(ctx context.Context, agentID
 	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("代理不存在")
+			return nil, errors.New("agent not found")
 		}
 		return nil, err
 	}
@@ -194,12 +194,12 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 	agentID, userID, adminID := r.agentID, r.userID, r.adminID
 	typ := strings.TrimSpace(r.typ)
 	if !isWithdrawType(typ) {
-		return nil, errors.New("提现方式不支持")
+		return nil, errors.New("unsupported withdrawal method")
 	}
 
 	amount := roundMoney(r.amount)
 	if amount <= 0 {
-		return nil, errors.New("提现金额必须大于 0")
+		return nil, errors.New("withdrawal amount must be greater than 0")
 	}
 
 	rule, err := s.loadRule(ctx)
@@ -207,13 +207,13 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 		return nil, err
 	}
 	if rule.MinAmount > 0 && amount < rule.MinAmount {
-		return nil, fmt.Errorf("单笔提现金额不得低于 %.2f", rule.MinAmount)
+		return nil, fmt.Errorf("single withdrawal amount cannot be lower than %.2f", rule.MinAmount)
 	}
 
 	fee := roundMoney(amount * rule.FeeRate / 100)
 	realAmount := roundMoney(amount - fee)
 	if realAmount <= 0 {
-		return nil, errors.New("扣除手续费后实际到账金额必须大于 0")
+		return nil, errors.New("net amount after fee must be greater than 0")
 	}
 
 	withdrawNo, err := s.generateWithdrawNo(ctx)
@@ -341,7 +341,7 @@ func (s *PromotionAgentWithdrawService) resolveBankPayment(ctx context.Context, 
 	account := strings.TrimSpace(in.Account)
 	bankName := strings.TrimSpace(in.BankName)
 	if payee == "" || account == "" || bankName == "" {
-		return nil, errors.New("银行卡提现需完整填写收款人姓名、收款账号、收款银行名称")
+		return nil, errors.New("bank withdrawal requires payee name, account number and bank name")
 	}
 	row := &model.PromotionAgentPayment{
 		AgentID:   agentID,
@@ -364,7 +364,7 @@ func (s *PromotionAgentWithdrawService) resolveWalletPayment(ctx context.Context
 	currency := strings.TrimSpace(in.Currency)
 	address := strings.TrimSpace(in.Address)
 	if currency == "" || address == "" {
-		return nil, errors.New("钱包提现需完整填写币种与交易地址")
+		return nil, errors.New("wallet withdrawal requires currency and address")
 	}
 	row := &model.PromotionAgentPayment{
 		AgentID:  agentID,
@@ -385,17 +385,17 @@ func (s *PromotionAgentWithdrawService) agentPayment(ctx context.Context, agentI
 		First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("该代理尚未维护%s收款账号，请先在推广代理中添加后再发起提现", paymentTypeName(typ))
+			return nil, fmt.Errorf("this agent has no %s payment account, please add it in promotion agents first", paymentTypeName(typ))
 		}
 		return nil, err
 	}
 
 	if typ == model.PaymentTypeBank {
 		if strings.TrimSpace(payment.PayeeName) == "" || strings.TrimSpace(payment.Account) == "" || strings.TrimSpace(payment.BankName) == "" {
-			return nil, errors.New("银行卡收款账号信息不完整，请先在推广代理中补全后再发起提现")
+			return nil, errors.New("bank payment account is incomplete, please complete it in promotion agents first")
 		}
 	} else if strings.TrimSpace(payment.Currency) == "" || strings.TrimSpace(payment.Address) == "" {
-		return nil, errors.New("钱包收款账号信息不完整，请先在推广代理中补全后再发起提现")
+		return nil, errors.New("wallet payment account is incomplete, please complete it in promotion agents first")
 	}
 	return &payment, nil
 }
@@ -413,7 +413,7 @@ func (s *PromotionAgentWithdrawService) generateWithdrawNo(ctx context.Context) 
 			return candidate, nil
 		}
 	}
-	return "", errors.New("提现单号生成失败，请重试")
+	return "", errors.New("failed to generate withdrawal number, please retry")
 }
 
 // AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（代理以 code 列即业务员编码归属），
@@ -429,10 +429,10 @@ func (s *PromotionAgentWithdrawService) AssertAgentsVisible(ctx context.Context,
 
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少代理 ID")
+		return errors.New("missing agent ID")
 	}
 	if len(codes) == 0 {
-		return errors.New("无权操作代理")
+		return errors.New("no permission to operate this agent")
 	}
 
 	count, err := gorm.G[model.PromotionAgent](s.agentRepo.DB()).
@@ -441,7 +441,7 @@ func (s *PromotionAgentWithdrawService) AssertAgentsVisible(ctx context.Context,
 		return err
 	}
 	if count != int64(len(pks)) {
-		return errors.New("代理不存在或无权操作")
+		return errors.New("agent not found or no permission")
 	}
 	return nil
 }
@@ -459,10 +459,10 @@ func (s *PromotionAgentWithdrawService) AssertWithdrawsVisible(ctx context.Conte
 
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少提现单 ID")
+		return errors.New("missing withdrawal ID")
 	}
 	if len(codes) == 0 {
-		return errors.New("无权操作提现单")
+		return errors.New("no permission to operate this withdrawal")
 	}
 
 	count, err := gorm.G[model.PromotionAgentWithdraw](s.repo.DB()).
@@ -471,7 +471,7 @@ func (s *PromotionAgentWithdrawService) AssertWithdrawsVisible(ctx context.Conte
 		return err
 	}
 	if count != int64(len(pks)) {
-		return errors.New("提现单不存在或无权操作")
+		return errors.New("withdrawal not found or no permission")
 	}
 	return nil
 }
@@ -480,7 +480,7 @@ func (s *PromotionAgentWithdrawService) AssertWithdrawsVisible(ctx context.Conte
 func (s *PromotionAgentWithdrawService) Audit(ctx context.Context, pk string, req dto.WithdrawAuditRequest, adminID uint) error {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return errors.New("缺少提现单 ID")
+		return errors.New("missing withdrawal ID")
 	}
 	if err := s.AssertWithdrawsVisible(ctx, adminID, []string{pk}); err != nil {
 		return err
@@ -494,11 +494,11 @@ func (s *PromotionAgentWithdrawService) Audit(ctx context.Context, pk string, re
 		return s.settle(ctx, pk, remark, adminID, true)
 	case WithdrawActionReject:
 		if remark == "" {
-			return errors.New("驳回必须填写原因")
+			return errors.New("rejection reason is required")
 		}
 		return s.reject(ctx, pk, remark, adminID)
 	default:
-		return errors.New("审核动作不支持")
+		return errors.New("unsupported review action")
 	}
 }
 
@@ -515,16 +515,16 @@ func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark s
 		}
 
 		if !withdrawAuditable(loaded.Status) {
-			return errors.New("该提现单已审核，无需重复操作")
+			return errors.New("this withdrawal has been reviewed, no duplicate action needed")
 		}
 		if retryOnly && loaded.Status == model.WithdrawStatusPending {
-			return errors.New("该提现单不是到账异常状态，无需重发")
+			return errors.New("this withdrawal is not in receipt-exception state, no resend needed")
 		}
 		if !retryOnly && loaded.Status == model.WithdrawStatusFailed {
-			return errors.New("该提现单已处于到账异常状态，请使用重发到账处理")
+			return errors.New("this withdrawal is already in receipt-exception state, please use resend")
 		}
 		if loaded.Status == model.WithdrawStatusProcessing && !withdrawProcessingStale(loaded.UpdatedAt) {
-			return errors.New("该提现单正在处理中，请稍后刷新再试")
+			return errors.New("this withdrawal is being processed, please refresh and try again later")
 		}
 
 		// 占位推进：与上面的校验同处一个持锁事务，原状态条件保证只有一方能拿到处理权
@@ -555,9 +555,9 @@ func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark s
 			log.Printf("代理提现单 %s 发放平台币失败: %v", row.WithdrawNo, cerr)
 			if markErr := s.markFailed(settleCtx, row.ID, withdrawCoinFailedRemark); markErr != nil {
 				log.Printf("代理提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
-				return errors.New("平台币发放失败且状态回落异常，请按提现单号人工核对业务库发放结果")
+				return errors.New("platform coin grant failed and status fell back to exception, please verify by withdrawal number manually")
 			}
-			return errors.New("平台币发放失败，已转为到账异常，可在后台重发到账")
+			return errors.New("platform coin grant failed, marked as receipt exception, can be resent in admin")
 		}
 	}
 
@@ -566,7 +566,7 @@ func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark s
 		return err
 	}
 	if !updated {
-		return errors.New("提现单状态已变化，请刷新后重试")
+		return errors.New("withdrawal status has changed, please refresh and retry")
 	}
 	return nil
 }
@@ -581,10 +581,10 @@ func (s *PromotionAgentWithdrawService) reject(ctx context.Context, pk, remark s
 			return err
 		}
 		if !withdrawAuditable(row.Status) {
-			return errors.New("该提现单已审核，无法驳回")
+			return errors.New("this withdrawal has been reviewed and cannot be rejected")
 		}
 		if row.Status == model.WithdrawStatusProcessing && !withdrawProcessingStale(row.UpdatedAt) {
-			return errors.New("该提现单正在处理中，请稍后刷新再试")
+			return errors.New("this withdrawal is being processed, please refresh and try again later")
 		}
 		if row.Type == model.WithdrawTypeCoin {
 			credited, cerr := s.coinCredited(ctx, row)
@@ -592,7 +592,7 @@ func (s *PromotionAgentWithdrawService) reject(ctx context.Context, pk, remark s
 				return cerr
 			}
 			if credited {
-				return errors.New("该单平台币已实际到账，请使用重发到账收敛状态")
+				return errors.New("platform coins have actually arrived, please use resend to reconcile the status")
 			}
 		}
 
@@ -608,7 +608,7 @@ func (s *PromotionAgentWithdrawService) reject(ctx context.Context, pk, remark s
 			return err
 		}
 		if affected == 0 {
-			return errors.New("提现单状态已变化，请刷新后重试")
+			return errors.New("withdrawal status has changed, please refresh and retry")
 		}
 
 		return refundAgentWithdraw(ctx, tx, row, remark, adminID)
@@ -622,7 +622,7 @@ func refundAgentWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionA
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		First(&agent, "id = ?", row.AgentID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("所属代理不存在，无法退回提现金额")
+			return errors.New("owning agent not found, cannot refund withdrawal amount")
 		}
 		return err
 	}
@@ -634,7 +634,7 @@ func refundAgentWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionA
 		clause.Assignment{Column: clause.Column{Name: "balance"}, Value: gorm.Expr("COALESCE(balance, 0) + ?", row.Amount)},
 	}
 	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agent.ID).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("退回代理 %d 提现金额: %w", agent.ID, err)
+		return fmt.Errorf("refund withdrawal amount to agent %d: %w", agent.ID, err)
 	}
 
 	operator := int64(adminID)
@@ -649,7 +649,7 @@ func refundAgentWithdraw(ctx context.Context, tx *gorm.DB, row *model.PromotionA
 		AdminID: &operator,
 	}
 	if err := gorm.G[model.PromotionAgentBalancelog](tx).Create(ctx, &log); err != nil {
-		return fmt.Errorf("写入提现退回日志: %w", err)
+		return fmt.Errorf("write withdrawal refund log: %w", err)
 	}
 	return nil
 }
@@ -663,15 +663,15 @@ func (s *PromotionAgentWithdrawService) freeze(ctx context.Context, row *model.P
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&agent, "id = ?", row.AgentID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("代理不存在")
+				return errors.New("agent not found")
 			}
 			return err
 		}
 		if !agent.Status {
-			return errors.New("代理已禁用，无法发起提现")
+			return errors.New("agent is disabled and cannot initiate withdrawal")
 		}
 		if agent.Balance < row.Amount {
-			return fmt.Errorf("可提现余额不足，当前余额 %.2f", agent.Balance)
+			return fmt.Errorf("insufficient withdrawable balance, current balance %.2f", agent.Balance)
 		}
 
 		balanceAfter = roundMoney(agent.Balance - row.Amount)
@@ -679,22 +679,28 @@ func (s *PromotionAgentWithdrawService) freeze(ctx context.Context, row *model.P
 			Where("id = ?", agent.ID).
 			Set(clause.Assignment{Column: clause.Column{Name: "balance"}, Value: balanceAfter}).
 			Update(ctx); err != nil {
-			return fmt.Errorf("扣减代理 %d 提现余额: %w", agent.ID, err)
+			return fmt.Errorf("deduct withdrawal balance for agent %d: %w", agent.ID, err)
 		}
 
 		// 归属与代理名称取扣减时的快照，代理后续改绑业务部门不影响历史单据的数据权限归属；
 		// agent.Code 即代理展示标识，同样落快照，使后台展示口径与按 ID 过滤的口径不会因代理改绑而分叉
 		row.AgentName = agent.Code
-		row.CompanyID = agent.CompanyID
-		row.PromoterID = agent.PromoterID
-		row.CompanyName, row.PromoterName = promotionOwnerNames(ctx, tx, agent.CompanyID, agent.PromoterID)
+		// 代理记录上的 company_id / promoter_id 无维护入口，归属以 code 关联的业务员为准（与代理列表同一口径），
+		// 关联不到业务员时回退代理记录自身的归属字段
+		row.CompanyID, row.PromoterID = agent.CompanyID, agent.PromoterID
+		if agent.Code != "" {
+			if channel, cerr := gorm.G[model.PromotionChannel](tx).Where("code = ?", agent.Code).First(ctx); cerr == nil {
+				row.CompanyID, row.PromoterID = channel.CompanyID, channel.PromoterID
+			}
+		}
+		row.CompanyName, row.PromoterName = promotionOwnerNames(ctx, tx, row.CompanyID, row.PromoterID)
 
 		if auditFree {
 			auditedAt := time.Now()
 			row.AuditedAt = &auditedAt
 		}
 		if err := gorm.G[model.PromotionAgentWithdraw](tx).Create(ctx, row); err != nil {
-			return fmt.Errorf("写入提现单: %w", err)
+			return fmt.Errorf("write withdrawal: %w", err)
 		}
 
 		memo := fmt.Sprintf("提现冻结：%s（%s）", row.WithdrawNo, withdrawTypeName(row.Type))
@@ -706,7 +712,7 @@ func (s *PromotionAgentWithdrawService) freeze(ctx context.Context, row *model.P
 			Memo:    &memo,
 		}
 		if err := gorm.G[model.PromotionAgentBalancelog](tx).Create(ctx, &bLog); err != nil {
-			return fmt.Errorf("写入提现冻结日志: %w", err)
+			return fmt.Errorf("write withdrawal freeze log: %w", err)
 		}
 		return nil
 	})
@@ -749,7 +755,7 @@ func (s *PromotionAgentWithdrawService) markFailed(ctx context.Context, id uint,
 			clause.Assignment{Column: clause.Column{Name: "updated_at"}, Value: time.Now()},
 		).Update(ctx)
 	if err != nil {
-		return fmt.Errorf("回落代理提现单 %d 为到账异常: %w", id, err)
+		return fmt.Errorf("fall back agent withdrawal %d to receipt exception: %w", id, err)
 	}
 	return nil
 }
@@ -762,7 +768,7 @@ func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *mod
 		return err
 	}
 	if row.UserID <= 0 {
-		return errors.New("提现单缺少平台币到账用户")
+		return errors.New("withdrawal lacks platform coin recipient user")
 	}
 
 	comment := coinLogCommentPrefixAgent + row.WithdrawNo
@@ -772,12 +778,12 @@ func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *mod
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&user, "id = ?", row.UserID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("目标用户不存在")
+				return errors.New("target user not found")
 			}
 			return err
 		}
 		if user.Status != biz.UserStatusNormal {
-			return errors.New("目标用户已被封禁，无法发放平台币")
+			return errors.New("target user is banned, cannot grant platform coins")
 		}
 
 		var business biz.UserBusiness
@@ -793,7 +799,7 @@ func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *mod
 			Model(&biz.UserBusinessLog{}).
 			Where("user_id = ? AND comment = ?", uint(row.UserID), comment).
 			Count(&credited).Error; err != nil {
-			return fmt.Errorf("校验平台币到账明细: %w", err)
+			return fmt.Errorf("verify platform coin receipt records: %w", err)
 		}
 		if credited > 0 {
 			return nil
@@ -805,14 +811,14 @@ func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *mod
 			if _, err := gorm.G[biz.UserBusiness](tx).Where("id = ?", row.UserID).
 				Set(clause.Assignment{Column: clause.Column{Name: "amount"}, Value: after}).
 				Update(ctx); err != nil {
-				return fmt.Errorf("发放平台币失败: %w", err)
+				return fmt.Errorf("failed to grant platform coins: %w", err)
 			}
 		} else {
 			// 业务扩展表尚无该用户记录（历史数据缺失），按零余额补建
 			business.ID = uint(row.UserID)
 			business.Amount = after
 			if err := tx.Create(&business).Error; err != nil {
-				return fmt.Errorf("发放平台币失败: %w", err)
+				return fmt.Errorf("failed to grant platform coins: %w", err)
 			}
 		}
 
@@ -827,7 +833,7 @@ func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *mod
 			AdminID:      adminID,
 		}
 		if err := gorm.G[biz.UserBusinessLog](tx).Create(ctx, &uLog); err != nil {
-			return fmt.Errorf("写入平台币到账明细: %w", err)
+			return fmt.Errorf("write platform coin receipt records: %w", err)
 		}
 		return nil
 	})
@@ -846,7 +852,7 @@ func (s *PromotionAgentWithdrawService) coinCredited(ctx context.Context, row *m
 		Where("user_id = ? AND comment = ?", uint(row.UserID), coinLogCommentPrefixAgent+row.WithdrawNo).
 		Count(ctx, "id")
 	if err != nil {
-		return false, fmt.Errorf("校验平台币到账明细: %w", err)
+		return false, fmt.Errorf("verify platform coin receipt records: %w", err)
 	}
 	return count > 0, nil
 }
@@ -856,7 +862,7 @@ func (s *PromotionAgentWithdrawService) coinCredited(ctx context.Context, row *m
 func (s *PromotionAgentWithdrawService) SearchCoinUsers(ctx context.Context, keyword string) ([]dto.WithdrawUserOption, error) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {
-		return nil, errors.New("请输入用户 ID 或昵称")
+		return nil, errors.New("please enter user ID or nickname")
 	}
 	db, err := s.bizDB()
 	if err != nil {
@@ -890,7 +896,7 @@ func (s *PromotionAgentWithdrawService) SearchCoinUsers(ctx context.Context, key
 // coinTargetUser 校验平台币提现的目标用户：状态正常的普通用户或主播
 func (s *PromotionAgentWithdrawService) coinTargetUser(ctx context.Context, userID int64) (*biz.User, error) {
 	if userID <= 0 {
-		return nil, errors.New("请选择平台币到账用户")
+		return nil, errors.New("please select the platform coin recipient user")
 	}
 	db, err := s.bizDB()
 	if err != nil {
@@ -900,15 +906,15 @@ func (s *PromotionAgentWithdrawService) coinTargetUser(ctx context.Context, user
 	user, err := gorm.G[biz.User](db.WithContext(ctx)).Where("id = ?", userID).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("提现用户不存在")
+			return nil, errors.New("withdrawal user not found")
 		}
 		return nil, err
 	}
 	if user.Status != biz.UserStatusNormal {
-		return nil, errors.New("提现用户已被封禁")
+		return nil, errors.New("withdrawal user is banned")
 	}
 	if !slices.Contains(coinUserTypes, user.Type) {
-		return nil, errors.New("提现用户身份不支持接收平台币")
+		return nil, errors.New("withdrawal user identity cannot receive platform coins")
 	}
 	return &user, nil
 }
@@ -917,7 +923,7 @@ func (s *PromotionAgentWithdrawService) coinTargetUser(ctx context.Context, user
 func (s *PromotionAgentWithdrawService) bizDB() (*gorm.DB, error) {
 	db := database.ExtraDB(repoUser.ExtraDBName)
 	if db == nil {
-		return nil, fmt.Errorf("业务库 %s 未配置，无法处理平台币提现", repoUser.ExtraDBName)
+		return nil, fmt.Errorf("business database %s is not configured, cannot process platform coin withdrawal", repoUser.ExtraDBName)
 	}
 	return db, nil
 }
@@ -928,7 +934,7 @@ func lockAgentWithdraw(ctx context.Context, tx *gorm.DB, pk string) (*model.Prom
 	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
 		First(&row, "id = ?", pk).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("提现单不存在")
+			return nil, errors.New("withdrawal not found")
 		}
 		return nil, err
 	}

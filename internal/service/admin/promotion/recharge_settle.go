@@ -50,7 +50,7 @@ func NewRechargeSettle(statsRepo *repoStats.StatsOperationRepository, statsPromo
 func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessage) error {
 	code := strings.TrimSpace(msg.ChannelCode)
 	if code == "" {
-		return errors.New("业务员编码为空")
+		return errors.New("promoter code is empty")
 	}
 	day, err := svcStats.ParseStatDate(msg.Date)
 	if err != nil {
@@ -63,9 +63,9 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&channel, "code = ?", code).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("业务员编码 %q 未匹配到业务员", code)
+				return fmt.Errorf("promoter code %q matched no promoter", code)
 			}
-			return fmt.Errorf("锁定业务员 %q: %w", code, err)
+			return fmt.Errorf("lock promoter %q: %w", code, err)
 		}
 
 		rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(channel.Level)))
@@ -93,7 +93,7 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 			clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
 		}
 		if _, err := gorm.G[model.PromotionChannel](tx).Where("id = ?", channel.ID).Set(asgs...).Update(ctx); err != nil {
-			return fmt.Errorf("结算业务员 %d 充值收益: %w", channel.ID, err)
+			return fmt.Errorf("settle recharge income for promoter %d: %w", channel.ID, err)
 		}
 
 		// 运营统计的当日充值金额，与本结算同事务保证两张表不错账
@@ -137,7 +137,7 @@ func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount,
 		Memo:      &memo,
 	}
 	if err := gorm.G[model.PromotionScoreLog](tx).Create(ctx, &scoreLog); err != nil {
-		return fmt.Errorf("写入积分变动日志: %w", err)
+		return fmt.Errorf("write score change log: %w", err)
 	}
 
 	balanceLog := model.PromotionBalancelog{
@@ -148,7 +148,7 @@ func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount,
 		Memo:      &memo,
 	}
 	if err := gorm.G[model.PromotionBalancelog](tx).Create(ctx, &balanceLog); err != nil {
-		return fmt.Errorf("写入收益变动日志: %w", err)
+		return fmt.Errorf("write income change log: %w", err)
 	}
 	return nil
 }
@@ -161,7 +161,7 @@ func giveRateOfLevel(ctx context.Context, tx *gorm.DB, level int64) (float64, er
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("查询等级 %d 赠送比例: %w", level, err)
+		return 0, fmt.Errorf("query gift ratio of level %d: %w", level, err)
 	}
 	return got.GiveRate, nil
 }
@@ -175,7 +175,7 @@ func reachLevel(ctx context.Context, tx *gorm.DB, score float64) (int64, error) 
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("重算等级: %w", err)
+		return 0, fmt.Errorf("recalculate level: %w", err)
 	}
 	return reached.Level, nil
 }
@@ -193,10 +193,10 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 		find = tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&agent, "user_id = ?", agentID).Error
 	}
 	if errors.Is(find, gorm.ErrRecordNotFound) {
-		return fmt.Errorf("代理 ID %d 未按主键或绑定用户 ID 匹配到推广代理", agentID)
+		return fmt.Errorf("agent ID %d matched no promotion agent by primary key or bound user ID", agentID)
 	}
 	if find != nil {
-		return fmt.Errorf("锁定代理 %d: %w", agentID, find)
+		return fmt.Errorf("lock agent %d: %w", agentID, find)
 	}
 	agentID = int64(agent.ID)
 
@@ -225,7 +225,7 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 		clause.Assignment{Column: clause.Column{Name: "level"}, Value: newLevel},
 	}
 	if _, err := gorm.G[model.PromotionAgent](tx).Where("id = ?", agentID).Set(asgs...).Update(ctx); err != nil {
-		return fmt.Errorf("结算代理 %d 充值收益: %w", agentID, err)
+		return fmt.Errorf("settle recharge income for agent %d: %w", agentID, err)
 	}
 
 	memo := fmt.Sprintf("代理充值%.2f", amount)
@@ -238,7 +238,7 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 		Memo:    &memo,
 	}
 	if err := gorm.G[model.PromotionAgentScoreLog](tx).Create(ctx, &scoreLog); err != nil {
-		return fmt.Errorf("写入代理积分变动日志: %w", err)
+		return fmt.Errorf("write agent score change log: %w", err)
 	}
 
 	balanceLog := model.PromotionAgentBalancelog{
@@ -249,7 +249,7 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 		Memo:    &memo,
 	}
 	if err := gorm.G[model.PromotionAgentBalancelog](tx).Create(ctx, &balanceLog); err != nil {
-		return fmt.Errorf("写入代理收益变动日志: %w", err)
+		return fmt.Errorf("write agent income change log: %w", err)
 	}
 
 	return s.statsAgentRepo.AccumulateRechargeTx(ctx, tx, day, agentID, amount)

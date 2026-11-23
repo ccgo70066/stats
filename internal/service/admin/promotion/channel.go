@@ -71,7 +71,7 @@ func (s *PromotionChannelService) ScoreLogs(ctx context.Context, pk string, opts
 // 业务员 ID 取自路径参数并先校验其可见性，避免前端伪造条件翻查他人业务员的记录
 func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk string, adminID uint, opts service.Options, svc service.IService[T]) ([]T, int64, error) {
 	if strings.TrimSpace(pk) == "" {
-		return nil, 0, errors.New("缺少业务员 ID")
+		return nil, 0, errors.New("missing promoter ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, 0, err
@@ -97,7 +97,7 @@ func channelLogs[T any](ctx context.Context, s *PromotionChannelService, pk stri
 func (s *PromotionChannelService) ChannelPayments(ctx context.Context, pk string, adminID uint) ([]model.PromotionChannelPayment, error) {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return nil, errors.New("缺少业务员 ID")
+		return nil, errors.New("missing promoter ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return nil, err
@@ -114,14 +114,14 @@ func (s *PromotionChannelService) ChannelPayments(ctx context.Context, pk string
 func (s *PromotionChannelService) SaveChannelPayments(ctx context.Context, pk string, req dto.ChannelPaymentSaveRequest, adminID uint) error {
 	pk = strings.TrimSpace(pk)
 	if pk == "" {
-		return errors.New("缺少业务员 ID")
+		return errors.New("missing promoter ID")
 	}
 	if err := s.AssertChannelsVisible(ctx, adminID, []string{pk}); err != nil {
 		return err
 	}
 	channelID, err := strconv.ParseInt(pk, 10, 64)
 	if err != nil {
-		return errors.New("业务员 ID 格式错误")
+		return errors.New("invalid promoter ID format")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -135,7 +135,7 @@ func (s *PromotionChannelService) SaveChannelPayments(ctx context.Context, pk st
 				}
 			} else {
 				if payee == "" || account == "" || bankName == "" {
-					return errors.New("银行卡收款需完整填写收款人姓名、收款账号、收款银行名称")
+					return errors.New("bank transfer requires payee name, account number and bank name")
 				}
 				row := &model.PromotionChannelPayment{
 					ChannelID: channelID,
@@ -159,7 +159,7 @@ func (s *PromotionChannelService) SaveChannelPayments(ctx context.Context, pk st
 				}
 			} else {
 				if currency == "" || address == "" {
-					return errors.New("钱包收款需完整填写币种与交易地址")
+					return errors.New("wallet payment requires currency and address")
 				}
 				row := &model.PromotionChannelPayment{
 					ChannelID: channelID,
@@ -243,7 +243,7 @@ func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*p
 
 	channels, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询绑定业务员: %w", err)
+		return nil, fmt.Errorf("query bound promoter: %w", err)
 	}
 	if len(channels) > 0 {
 		b.channelIDs = channelIDsOf(channels)
@@ -259,7 +259,7 @@ func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*p
 
 	promoters, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询绑定业务部门: %w", err)
+		return nil, fmt.Errorf("query bound channel: %w", err)
 	}
 	if len(promoters) > 0 {
 		if err := s.setPromoterScope(ctx, db, b, promoterRootIDs(promoters)); err != nil {
@@ -274,7 +274,7 @@ func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*p
 
 	companies, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ?", adminID).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询绑定公司: %w", err)
+		return nil, fmt.Errorf("query bound company: %w", err)
 	}
 	if len(companies) == 0 {
 		return b, nil
@@ -288,7 +288,7 @@ func (s *PromotionChannelService) binding(ctx context.Context, adminID uint) (*p
 	}
 	owned, err := gorm.G[model.PromotionPromoter](db).Where("company_id IN ?", companyIDs).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询公司名下业务部门: %w", err)
+		return nil, fmt.Errorf("query channels of company: %w", err)
 	}
 	if err := s.setPromoterScope(ctx, db, b, promoterRootIDs(owned)); err != nil {
 		return nil, err
@@ -304,13 +304,13 @@ func (s *PromotionChannelService) setPromoterScope(ctx context.Context, db *gorm
 	}
 	all, err := gorm.G[model.PromotionPromoter](db).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询业务部门树: %w", err)
+		return fmt.Errorf("query channel tree: %w", err)
 	}
 	b.promoterIDs = descendantIDs(all, roots)
 
 	channels, err := gorm.G[model.PromotionChannel](db).Where("promoter_id IN ?", b.promoterIDs).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询可见业务员: %w", err)
+		return fmt.Errorf("query visible promoters: %w", err)
 	}
 	b.channelIDs = channelIDsOf(channels)
 	return nil
@@ -402,7 +402,7 @@ func (s *PromotionChannelService) VisibleChannelCodes(ctx context.Context, admin
 		Where("id IN ?", ids).
 		Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询可见业务员编码: %w", err)
+		return nil, fmt.Errorf("query visible promoter codes: %w", err)
 	}
 	return channelCodesOf(channels), nil
 }
@@ -437,14 +437,14 @@ func (s *PromotionChannelService) AssertChannelsVisible(ctx context.Context, adm
 	}
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少业务员 ID")
+		return errors.New("missing promoter ID")
 	}
 	for _, pk := range pks {
 		id, cerr := strconv.ParseUint(pk, 10, 64)
 		_, ok := visible[uint(id)]
 		// 解析失败、集合为空或目标不在可见范围，统一按无权处理，避免借报错探测他人数据是否存在
 		if cerr != nil || !ok {
-			return errors.New("业务员不存在或无权操作")
+			return errors.New("promoter not found or no permission")
 		}
 	}
 	return nil
@@ -548,10 +548,10 @@ func AssertChannelLinkedVisible[T any](s *PromotionChannelService, ctx context.C
 
 	pks = uniqPrimaryKey(pks)
 	if len(pks) == 0 {
-		return errors.New("缺少记录 ID")
+		return errors.New("missing record ID")
 	}
 	if len(channelIDs) == 0 {
-		return errors.New("无权操作该记录")
+		return errors.New("no permission to operate this record")
 	}
 
 	count, err := gorm.G[T](s.repo.DB()).
@@ -563,7 +563,7 @@ func AssertChannelLinkedVisible[T any](s *PromotionChannelService, ctx context.C
 	}
 	// 数量对不上即为目标行不存在或不在可见范围，两种情形统一按无权处理，避免借报错探测他人数据是否存在
 	if count != int64(len(pks)) {
-		return errors.New("记录不存在或无权操作")
+		return errors.New("record not found or no permission")
 	}
 	return nil
 }
@@ -676,10 +676,10 @@ func (s *PromotionChannelService) Delete(ctx context.Context, opts service.Optio
 		return err
 	}
 	if len(occupied) > 0 {
-		return fmt.Errorf("业务员 %s 名下仍有用户，不允许删除", strings.Join(occupied, "、"))
+		return fmt.Errorf("promoter %s still has users and cannot be deleted", strings.Join(occupied, "、"))
 	}
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 先查出待删业务员绑定的 admin_id，供删记录后同步删除账号
@@ -726,12 +726,12 @@ func (s *PromotionChannelService) occupiedChannels(ctx context.Context, pks []st
 
 	// 仓储实例的业务库未配置时会回落至主库，此处先拦截，避免把用户表查错库
 	if database.ExtraDB(repoUser.ExtraDBName) == nil {
-		return nil, fmt.Errorf("业务库 %s 未配置，无法校验业务员下用户，本次不执行删除", repoUser.ExtraDBName)
+		return nil, fmt.Errorf("business database %s is not configured, cannot verify promoter users, deletion aborted", repoUser.ExtraDBName)
 	}
 
 	counts, err := s.userRepo.CountNormalUsersByCodes(ctx, codes)
 	if err != nil {
-		return nil, fmt.Errorf("校验业务员用户失败: %w", err)
+		return nil, fmt.Errorf("verify promoter users failed: %w", err)
 	}
 
 	occupied := make([]string, 0, len(counts))
@@ -762,10 +762,10 @@ func (s *PromotionChannelService) ChannelLinkPrefix(ctx context.Context) (string
 func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, levelID uint, memo string, adminID uint) error {
 	memo = strings.TrimSpace(memo)
 	if pk == "" {
-		return errors.New("缺少业务员 ID")
+		return errors.New("missing promoter ID")
 	}
 	if memo == "" {
-		return errors.New("请填写调整原因")
+		return errors.New("please fill in the adjustment reason")
 	}
 
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -773,7 +773,7 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 		var channel model.PromotionChannel
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&channel, "id = ?", pk).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("业务员不存在")
+				return errors.New("promoter not found")
 			}
 			return err
 		}
@@ -784,13 +784,13 @@ func (s *PromotionChannelService) SetScore(ctx context.Context, pk string, level
 			return err
 		}
 		if !unrestricted && !slices.Contains(ids, channel.ID) {
-			return errors.New("业务员不存在或无权操作")
+			return errors.New("promoter not found or no permission")
 		}
 
 		level, err := gorm.G[model.PromotionLevel](tx).Where("id = ? AND status = ?", levelID, true).First(ctx)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("等级不存在或已禁用")
+				return errors.New("level not found or disabled")
 			}
 			return err
 		}

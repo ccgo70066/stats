@@ -53,19 +53,19 @@ func (h *PromotionWithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *PromotionWithdrawHandler) Audit(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.WithdrawAuditRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	// 目标单可见性由服务在动作前校验，与列表的数据权限口径完全一致
 	if err := h.svc.Audit(c.Request.Context(), c.Param("pk"), req, admin.ID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("审核失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("review failed: "+err.Error()))
 		return
 	}
 

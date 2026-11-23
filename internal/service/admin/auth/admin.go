@@ -35,23 +35,23 @@ func NewAuthAdminService(repo *repoAdmin.AdminRepository) *AuthAdminService {
 // Create 覆写通用创建方法: 校验用户名唯一 + 加密密码 + 校验分组权限，头像为空时填充默认头像
 func (s *AuthAdminService) Create(ctx context.Context, tri *bindx.Tri[model.Admin], opts service.Options) error {
 	if tri.Model.Username == "" {
-		return errors.New("用户名不能为空")
+		return errors.New("username must not be empty")
 	}
 	if tri.Model.Avatar == nil || *tri.Model.Avatar == "" {
 		tri.Model.Avatar = new(model.DefaultAdminAvatar)
 	}
 	if _, err := s.repo.FindByUsername(ctx, tri.Model.Username); err == nil {
-		return errors.New("用户名已存在")
+		return errors.New("username already exists")
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 
 	if tri.Model.Password == "" {
-		return errors.New("密码不能为空")
+		return errors.New("password must not be empty")
 	}
 	hashed, err := bcrypt.GenerateFromPassword([]byte(tri.Model.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return fmt.Errorf("密码加密失败: %w", err)
+		return fmt.Errorf("password encryption failed: %w", err)
 	}
 	tri.Model.Password = string(hashed)
 
@@ -67,7 +67,7 @@ func (s *AuthAdminService) Create(ctx context.Context, tri *bindx.Tri[model.Admi
 func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admin], opts service.Options) error {
 	pk, err := strconv.ParseUint(opts.PrimaryKeyValue, 10, 32)
 	if err != nil {
-		return errors.New("主键值错误")
+		return errors.New("invalid primary key value")
 	}
 
 	// 校验目标管理员是否在操作者可见范围内，防止低权账号操作更高权限账号
@@ -81,19 +81,19 @@ func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admi
 		return err
 	}
 	if uint(pk) == session.ID && tri.Map["status"] == "disable" {
-		return errors.New("不能禁用自己的账号")
+		return errors.New("cannot disable your own account")
 	}
 
 	// 用户名唯一校验
 	if tri.Model.Username == "" {
-		return errors.New("用户名不能为空")
+		return errors.New("username must not be empty")
 	}
 	userNameExist, err := s.repo.FindByUsername(ctx, tri.Model.Username)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	if userNameExist != nil && strconv.FormatUint(uint64(userNameExist.ID), 10) != opts.PrimaryKeyValue {
-		return errors.New("用户名已存在")
+		return errors.New("username already exists")
 	}
 
 	// 密码为空时移除字段，确保不覆盖旧密码；非空则加密后写入
@@ -101,7 +101,7 @@ func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admi
 	if tri.Model.Password != "" {
 		hashed, err := bcrypt.GenerateFromPassword([]byte(tri.Model.Password), bcrypt.DefaultCost)
 		if err != nil {
-			return fmt.Errorf("密码加密失败: %w", err)
+			return fmt.Errorf("password encryption failed: %w", err)
 		}
 		tri.Map["password"] = string(hashed)
 	} else {
@@ -137,14 +137,14 @@ func (s *AuthAdminService) Update(ctx context.Context, tri *bindx.Tri[model.Admi
 // Delete 覆写通用删除方法: 同时删除关联的分组数据
 func (s *AuthAdminService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 
 	uids := make([]uint, 0, len(opts.PrimaryKeyValues))
 	for _, pk := range opts.PrimaryKeyValues {
 		uid, err := strconv.ParseUint(pk, 10, 32)
 		if err != nil {
-			return errors.New("主键值错误")
+			return errors.New("invalid primary key value")
 		}
 		uids = append(uids, uint(uid))
 	}
@@ -156,7 +156,7 @@ func (s *AuthAdminService) Delete(ctx context.Context, opts service.Options) err
 
 	// 禁止删除自己的账号
 	if slices.Contains(uids, session.ID) {
-		return errors.New("不能删除自己的账号")
+		return errors.New("cannot delete your own account")
 	}
 
 	// 校验目标管理员是否在操作者可见范围内，防止低权账号删除更高权限账号
@@ -205,7 +205,7 @@ func (s *AuthAdminService) ensureTargetsVisible(ctx context.Context, uids []uint
 	}
 	for _, gid := range targetGroupIDs {
 		if _, ok := visibleSet[gid]; !ok {
-			return errors.New("无权操作该管理员")
+			return errors.New("no permission to operate this admin")
 		}
 	}
 	return nil
@@ -314,7 +314,7 @@ func (s *AuthAdminService) validateGroupAccesses(ctx context.Context, accesses [
 
 	for _, acc := range accesses {
 		if _, ok := visibleSet[acc.GroupID]; !ok {
-			return errors.New("无权分配该分组")
+			return errors.New("no permission to assign this group")
 		}
 	}
 	return nil

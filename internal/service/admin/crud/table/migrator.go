@@ -66,7 +66,7 @@ func SyncTableDesign(ctx context.Context, tableName string, table dto.CRUDTable,
 		switch c.Type {
 		case "change-field-name":
 			if !ColumnExists(ctx, tableName, c.Name) {
-				return errors.New("重命名字段不存在: " + c.Name)
+				return errors.New("rename field does not exist: " + c.Name)
 			}
 			if err := execAndLog(db, sqls, d.RenameColumnSQL(tableName, c.Name, c.NewName)); err != nil {
 				return err
@@ -76,7 +76,7 @@ func SyncTableDesign(ctx context.Context, tableName string, table dto.CRUDTable,
 				continue // 跳过主键字段删除
 			}
 			if !ColumnExists(ctx, tableName, c.Name) {
-				return errors.New("删除字段不存在: " + c.Name)
+				return errors.New("field does not exist: " + c.Name)
 			}
 			if err := execAndLog(db, sqls, d.DropColumnSQL(tableName, c.Name)); err != nil {
 				return err
@@ -93,13 +93,13 @@ func SyncTableDesign(ctx context.Context, tableName string, table dto.CRUDTable,
 		case "change-field-attr":
 			f, ok := findFieldByName(fields, c.Name)
 			if !ok {
-				return errors.New("修改属性字段不存在: " + c.Name)
+				return errors.New("property field does not exist: " + c.Name)
 			}
 			if f.PrimaryKey {
 				continue // 主键字段跳过
 			}
 			if !ColumnExists(ctx, tableName, c.Name) {
-				return errors.New("修改属性字段不存在: " + c.Name)
+				return errors.New("property field does not exist: " + c.Name)
 			}
 			for _, sql := range d.AlterColumnSQL(ctx, tableName, f) {
 				if err := execAndLog(db, sqls, sql); err != nil {
@@ -109,13 +109,13 @@ func SyncTableDesign(ctx context.Context, tableName string, table dto.CRUDTable,
 		case "add-field":
 			f, ok := findFieldByName(fields, c.NewName)
 			if !ok {
-				return errors.New("添加字段不存在: " + c.NewName)
+				return errors.New("field does not exist: " + c.NewName)
 			}
 			if f.PrimaryKey {
 				continue // 主键字段跳过
 			}
 			if ColumnExists(ctx, tableName, c.NewName) {
-				return errors.New("添加字段已存在: " + c.NewName)
+				return errors.New("field already exists: " + c.NewName)
 			}
 			for _, sql := range d.AddColumnSQL(tableName, f) {
 				if err := execAndLog(db, sqls, sql); err != nil {

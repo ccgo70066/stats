@@ -20,7 +20,7 @@ func FormatGoFile(path string) error {
 	cmd := exec.Command("go", "fmt", path)
 	cmd.Dir, _ = os.Getwd()
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return errors.New("go fmt 命令执行失败，请自行格式化: " + path + ": " + err.Error() + ": " + strings.TrimSpace(string(out)))
+		return errors.New("go fmt failed, please format manually: " + path + ": " + err.Error() + ": " + strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -35,7 +35,7 @@ func FormatWithPrettier(path string) error {
 	wd, _ := os.Getwd()
 	cmd.Dir = filepath.Join(wd, "web")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return errors.New("prettier 格式化前端代码失败，请手动格式化: " + path + ": " + err.Error() + ": " + strings.TrimSpace(string(out)))
+		return errors.New("prettier formatting failed, please format manually: " + path + ": " + err.Error() + ": " + strings.TrimSpace(string(out)))
 	}
 	return nil
 }

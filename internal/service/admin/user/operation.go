@@ -47,13 +47,13 @@ func (s *Service) SetAnchor(ctx context.Context, pk string, powers biz.AnchorPow
 			return err
 		}
 		if !found {
-			return errors.New("用户不存在")
+			return errors.New("user not found")
 		}
 
 		// 非主播才升级身份，已是主播时只改权限列
 		if user.Type != biz.UserTypeAnchor {
 			if err := tx.Model(&biz.User{}).Where("id = ?", id).Update("type", biz.UserTypeAnchor).Error; err != nil {
-				return fmt.Errorf("设置主播身份失败: %w", err)
+				return fmt.Errorf("failed to set anchor identity: %w", err)
 			}
 		}
 		return saveAnchorPowers(tx, id, powers)
@@ -70,11 +70,11 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 	}
 	amount := roundAmount(req.Amount)
 	if amount <= 0 {
-		return errors.New("金额必须大于 0")
+		return errors.New("amount must be greater than 0")
 	}
 	comment := strings.TrimSpace(req.Comment)
 	if comment == "" {
-		return errors.New("请填写备注")
+		return errors.New("please fill in the remark")
 	}
 	user, err := s.assertUserVisible(ctx, adminID, id)
 	if err != nil {
@@ -93,7 +93,7 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 			return err
 		}
 		if !found {
-			return errors.New("用户不存在")
+			return errors.New("user not found")
 		}
 
 		var business biz.UserBusiness
@@ -113,7 +113,7 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 			from = biz.LogFromOfficialPunishment
 			cate = biz.LogCateDecrease
 			if before < amount {
-				return errors.New("余额不足，无法完成惩罚")
+				return errors.New("insufficient balance to apply the penalty")
 			}
 			after = roundAmount(before - amount)
 		} else {
@@ -122,13 +122,13 @@ func (s *Service) AdjustBalance(ctx context.Context, pk string, req dto.UserBala
 
 		if businessFound {
 			if err := tx.Model(&biz.UserBusiness{}).Where("id = ?", id).Update("amount", after).Error; err != nil {
-				return fmt.Errorf("调整余额失败: %w", err)
+				return fmt.Errorf("adjust balance failed: %w", err)
 			}
 		} else {
 			// 业务扩展表尚无该用户记录（历史数据缺失），增加余额时按零余额补建
 			business.Amount = after
 			if err := tx.Create(&business).Error; err != nil {
-				return fmt.Errorf("调整余额失败: %w", err)
+				return fmt.Errorf("adjust balance failed: %w", err)
 			}
 		}
 
@@ -167,7 +167,7 @@ func (s *Service) SetBan(ctx context.Context, pk string, banned bool, adminID ui
 		return err
 	}
 	if affected == 0 {
-		return errors.New("用户不存在")
+		return errors.New("user not found")
 	}
 	return nil
 }
@@ -196,19 +196,19 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpda
 		First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("目标业务员不存在")
+			return errors.New("target promoter not found")
 		}
 		return err
 	}
 	if !channel.Status {
-		return errors.New("目标业务员已禁用，无法转入")
+		return errors.New("target promoter is disabled and cannot receive transfers")
 	}
 	code := strings.TrimSpace(util.FromPtr(channel.Code))
 	if code == "" {
-		return errors.New("目标业务员缺少业务员编码")
+		return errors.New("target promoter has no promoter code")
 	}
 	if code == user.ChannelCode && req.AgentID == 0 {
-		return errors.New("用户已属于该业务员")
+		return errors.New("user already belongs to this promoter")
 	}
 
 	// 校验目标代理：须启用且归属所选业务员（代理以 code 关联业务员），命中后取其主键写库
@@ -220,15 +220,15 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpda
 			First(ctx)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("目标代理不存在")
+				return errors.New("target agent not found")
 			}
 			return err
 		}
 		if !agent.Status {
-			return errors.New("目标代理已禁用，无法绑定")
+			return errors.New("target agent is disabled and cannot be bound")
 		}
 		if strings.TrimSpace(agent.Code) != code {
-			return errors.New("目标代理不属于所选业务员")
+			return errors.New("target agent does not belong to the selected promoter")
 		}
 		agentID = int64(agent.ID)
 	}
@@ -238,7 +238,7 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpda
 		return err
 	}
 	if !unrestricted && !slices.Contains(codes, code) {
-		return errors.New("无权将用户转移至该业务员")
+		return errors.New("no permission to transfer user to this promoter")
 	}
 
 	// 源用户与其全部下级在同一事务内批量改到目标业务员编码，保证整棵子树一致迁移；
@@ -379,7 +379,7 @@ func (s *Service) createRechargeOrder(ctx context.Context, userID uint, amount f
 		Select("order_no", "user_id", "method_id", "amount", "pay_amount", "status", "is_reorder",
 			"created_at", "reorder_admin", "reorder_at").
 		Create(ctx, &order); err != nil {
-		return fmt.Errorf("创建后台充值订单失败: %w", err)
+		return fmt.Errorf("create admin recharge order failed: %w", err)
 	}
 
 	body, err := json.Marshal(dto.RechargeOrderMessage{
@@ -387,7 +387,7 @@ func (s *Service) createRechargeOrder(ctx context.Context, userID uint, amount f
 		Time:    now.Format(time.DateTime),
 	})
 	if err != nil {
-		return fmt.Errorf("组装后台充值订单消息失败: %w", err)
+		return fmt.Errorf("assemble admin recharge order message failed: %w", err)
 	}
 	if err := queue.Publish(ctx, rechargeOrderQueue, body); err != nil {
 		log.Printf("service/user: 后台充值订单 %s 投递队列 %s 失败: %v", order.OrderNo, rechargeOrderQueue, err)

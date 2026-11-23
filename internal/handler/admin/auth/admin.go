@@ -46,20 +46,20 @@ func NewAuthAdminHandler(svc *svcAuth.AuthAdminService) *AuthAdminHandler {
 func (h *AuthAdminHandler) Create(c *gin.Context) {
 	body, err := c.GetRawData()
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	var tri bindx.Tri[model.Admin]
 	tri.DTO = &dto.AdminCreateRequest{}
 	if err := bindx.ShouldBindTri(body, &tri); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	opts := h.BuildSerOpts(c, "Create", handler.Request{})
 	if err := h.svc.Create(c.Request.Context(), &tri, opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("创建失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("create failed: "+err.Error()))
 		return
 	}
 
@@ -72,14 +72,14 @@ func (h *AuthAdminHandler) Update(c *gin.Context) {
 
 	body, err := c.GetRawData()
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	var tri bindx.Tri[model.Admin]
 	tri.DTO = &dto.AdminUpdateRequest{}
 	if err := bindx.ShouldBindTri(body, &tri); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -88,7 +88,7 @@ func (h *AuthAdminHandler) Update(c *gin.Context) {
 	})
 
 	if err := h.svc.Update(c.Request.Context(), &tri, opts); err != nil {
-		httpx.Fail(c, httpx.WithMessage("更新失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
 		return
 	}
 

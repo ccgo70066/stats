@@ -50,7 +50,7 @@ func (h *AgentHandler) Stats(c *gin.Context) {
 
 	stats, err := h.svc.Stats(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(stats))
@@ -74,7 +74,7 @@ func (h *AgentHandler) Profile(c *gin.Context) {
 
 	profile, err := h.svc.Profile(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(profile))
@@ -100,13 +100,13 @@ func (h *AgentHandler) BalanceLogs(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.BalanceLogs(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -132,13 +132,13 @@ func (h *AgentHandler) ScoreLogs(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.ScoreLogs(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -164,13 +164,13 @@ func (h *AgentHandler) Recharges(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.Recharges(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -180,7 +180,7 @@ func (h *AgentHandler) Recharges(c *gin.Context) {
 func requireAgent(c *gin.Context) *dto.AgentSession {
 	session := middleware.GetAgent(c)
 	if session == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return nil
 	}
 	return session

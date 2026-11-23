@@ -51,7 +51,7 @@ func (h *AdminHandler) GetLoginConfig(c *gin.Context) {
 func (h *AdminHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 	if err := c.ShouldBind(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -70,7 +70,7 @@ func (h *AdminHandler) Login(c *gin.Context) {
 func (h *AdminHandler) LoginConfirm(c *gin.Context) {
 	var req dto.LoginConfirmRequest
 	if err := c.ShouldBind(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -90,7 +90,7 @@ func (h *AdminHandler) ResetTotp(c *gin.Context) {
 	pk := c.Param("pk")
 	targetID, err := strconv.ParseUint(pk, 10, 32)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: 管理员ID无效"))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: invalid admin ID"))
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *AdminHandler) ClearCache(c *gin.Context) {
 	super, err := perm.IsSuperAdmin(c, admin.ID)
 
 	if err != nil || !super {
-		httpx.Fail(c, httpx.WithCode(http.StatusForbidden), httpx.WithMessage("无权限"))
+		httpx.Fail(c, httpx.WithCode(http.StatusForbidden), httpx.WithMessage("permission denied"))
 		return
 	}
 
@@ -148,7 +148,7 @@ func (h *AdminHandler) ClearCache(c *gin.Context) {
 func (h *AdminHandler) Init(c *gin.Context) {
 	result, err := h.svc.Init(c.Request.Context(), middleware.GetAdmin(c))
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("初始化失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("initialize failed: "+err.Error()))
 		return
 	}
 
@@ -159,7 +159,7 @@ func (h *AdminHandler) Init(c *gin.Context) {
 func (h *AdminHandler) AIConfig(c *gin.Context) {
 	cfg, err := h.configRepo.GetConfigsByGroup(c.Request.Context(), "ai")
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("获取 AI 配置失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("get AI config failed: "+err.Error()))
 		return
 	}
 

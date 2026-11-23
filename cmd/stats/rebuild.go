@@ -61,10 +61,10 @@ func rebuildCmd() *cobra.Command {
 func resolveRebuildRange(ctx context.Context, rebuild *svcStats.Rebuild, from, to string) (start, end time.Time, err error) {
 	if from == "" {
 		if start, err = rebuild.EarliestDataDate(ctx); err != nil {
-			return start, end, fmt.Errorf("查询业务库最早数据日: %w", err)
+			return start, end, fmt.Errorf("query earliest data date in business database: %w", err)
 		}
 		if start.IsZero() {
-			return start, end, fmt.Errorf("业务库无可重构数据")
+			return start, end, fmt.Errorf("no data to rebuild in business database")
 		}
 	} else if start, err = svcStats.ParseStatDate(from); err != nil {
 		return start, end, err
@@ -77,10 +77,10 @@ func resolveRebuildRange(ctx context.Context, rebuild *svcStats.Rebuild, from, t
 	}
 
 	if start.After(end) {
-		return start, end, fmt.Errorf("起始日 %s 晚于结束日 %s", start.Format(time.DateOnly), end.Format(time.DateOnly))
+		return start, end, fmt.Errorf("start date %s is after end date %s", start.Format(time.DateOnly), end.Format(time.DateOnly))
 	}
 	if daysBetween(start, end) > maxRebuildDays {
-		return start, end, fmt.Errorf("重构区间超过 %d 天，请缩小范围", maxRebuildDays)
+		return start, end, fmt.Errorf("rebuild range exceeds %d days, please narrow it", maxRebuildDays)
 	}
 	return start, end, nil
 }

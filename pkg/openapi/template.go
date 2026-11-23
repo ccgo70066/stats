@@ -43,13 +43,13 @@ var tmplActions = [][2]string{
 func PatchDocTemplate(source []byte, concrete map[string]any, opts Options) ([]byte, error) {
 	start := strings.Index(string(source), docTemplateDecl)
 	if start < 0 {
-		return nil, fmt.Errorf("未找到 docTemplate 声明，swag 的生成格式可能已变化")
+		return nil, fmt.Errorf("docTemplate declaration not found, swag output format may have changed")
 	}
 
 	bodyStart := start + len(docTemplateDecl)
 	relEnd := strings.Index(string(source[bodyStart:]), "`")
 	if relEnd < 0 {
-		return nil, fmt.Errorf("docTemplate 原始字符串未闭合")
+		return nil, fmt.Errorf("docTemplate raw string is not closed")
 	}
 
 	tmpl := string(source[bodyStart : bodyStart+relEnd])
@@ -58,19 +58,19 @@ func PatchDocTemplate(source []byte, concrete map[string]any, opts Options) ([]b
 		tmpl = strings.ReplaceAll(tmpl, pair[0], pair[1])
 	}
 	if leftover := actionPattern.FindString(tmpl); leftover != "" {
-		return nil, fmt.Errorf("文档模板含未支持的动作 %s，请在 pkg/openapi/template.go 的 tmplActions 中补充映射", leftover)
+		return nil, fmt.Errorf("doc template contains unsupported action %s, add mapping in tmplActions of pkg/openapi/template.go", leftover)
 	}
 
 	v2 := map[string]any{}
 	if err := json.Unmarshal([]byte(tmpl), &v2); err != nil {
-		return nil, fmt.Errorf("解析文档模板失败: %w", err)
+		return nil, fmt.Errorf("parse doc template failed: %w", err)
 	}
 	applyConcreteServers(v2, concrete)
 
 	// 与 FromJSON 同样的缩进，仅不带文件尾换行（模板闭合反引号前保持原样）
 	data, err := json.MarshalIndent(Convert(v2, opts), "", "    ")
 	if err != nil {
-		return nil, fmt.Errorf("序列化 OpenAPI 3.0 文档模板失败: %w", err)
+		return nil, fmt.Errorf("marshal OpenAPI 3.0 doc template failed: %w", err)
 	}
 
 	doc := restoreTmplActions(string(data))

@@ -50,7 +50,7 @@ func (d *DailyAgent) CollectDate(ctx context.Context, day time.Time) error {
 func (d *DailyAgent) collectWindow(ctx context.Context, w dayWindow) error {
 	agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询代理: %w", err)
+		return fmt.Errorf("query agent: %w", err)
 	}
 	if len(agents) == 0 {
 		return nil
@@ -107,7 +107,7 @@ func buildAgentRow(ag model.PromotionAgent, w dayWindow, rates map[int64]float64
 func (d *DailyAgent) loadAgentData(ctx context.Context, w dayWindow) (map[int64]teamData, error) {
 	totals, err := d.userRepo.CountUsersByAgent(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计代理在册用户: %w", err)
+		return nil, fmt.Errorf("count active agent users: %w", err)
 	}
 
 	userPeriods := w.userPeriods()
@@ -115,7 +115,7 @@ func (d *DailyAgent) loadAgentData(ctx context.Context, w dayWindow) (map[int64]
 	for i := range userPeriods {
 		counts, err := d.userRepo.CountUsersByAgent(ctx, &userPeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计代理新增用户: %w", err)
+			return nil, fmt.Errorf("count new agent users: %w", err)
 		}
 		newUsers = append(newUsers, counts)
 	}
@@ -125,7 +125,7 @@ func (d *DailyAgent) loadAgentData(ctx context.Context, w dayWindow) (map[int64]
 	for i := range rechargePeriods {
 		amounts, err := d.rechargeRepo.SumRechargeByAgent(ctx, rechargePeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计代理团队充值: %w", err)
+			return nil, fmt.Errorf("count agent team recharges: %w", err)
 		}
 		recharges = append(recharges, amounts)
 	}

@@ -42,10 +42,10 @@ var ensuredBuckets sync.Map
 func NewMinio(opts MinioOptions) (*Minio, error) {
 	endpoint := strings.TrimSpace(opts.Endpoint)
 	if endpoint == "" {
-		return nil, fmt.Errorf("minio endpoint 不能为空")
+		return nil, fmt.Errorf("minio endpoint must not be empty")
 	}
 	if strings.TrimSpace(opts.Bucket) == "" {
-		return nil, fmt.Errorf("minio bucket 不能为空")
+		return nil, fmt.Errorf("minio bucket must not be empty")
 	}
 	// endpoint 不应携带协议前缀，minio-go 通过 Secure 选项决定 http/https
 	endpoint = strings.TrimPrefix(strings.TrimPrefix(endpoint, "https://"), "http://")
@@ -57,7 +57,7 @@ func NewMinio(opts MinioOptions) (*Minio, error) {
 		Region: opts.Region,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("创建 minio 客户端: %w", err)
+		return nil, fmt.Errorf("create minio client: %w", err)
 	}
 
 	return &Minio{
@@ -74,7 +74,7 @@ func NewMinio(opts MinioOptions) (*Minio, error) {
 func (m *Minio) Save(reader io.Reader, storedFilename string) error {
 	key := m.objectKey(storedFilename)
 	if key == "" {
-		return fmt.Errorf("对象存储路径不能为空")
+		return fmt.Errorf("object storage path must not be empty")
 	}
 
 	ctx := context.Background()
@@ -86,7 +86,7 @@ func (m *Minio) Save(reader io.Reader, storedFilename string) error {
 		ContentType: m.contentType(key),
 	})
 	if err != nil {
-		return fmt.Errorf("上传到 minio: %w", err)
+		return fmt.Errorf("upload to minio: %w", err)
 	}
 	return nil
 }
@@ -95,10 +95,10 @@ func (m *Minio) Save(reader io.Reader, storedFilename string) error {
 func (m *Minio) Delete(storedFilename string) error {
 	key := m.objectKey(storedFilename)
 	if key == "" {
-		return fmt.Errorf("对象存储路径不能为空")
+		return fmt.Errorf("object storage path must not be empty")
 	}
 	if err := m.client.RemoveObject(context.Background(), m.bucket, key, minio.RemoveObjectOptions{}); err != nil {
-		return fmt.Errorf("删除 minio 对象: %w", err)
+		return fmt.Errorf("delete minio object: %w", err)
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func (m *Minio) Exists(storedFilename string) bool {
 
 // FullPath 对象存储无磁盘路径，返回错误
 func (m *Minio) FullPath(storedFilename string) (string, error) {
-	return "", fmt.Errorf("minio 对象存储不支持磁盘路径")
+	return "", fmt.Errorf("minio object storage does not support disk path")
 }
 
 // ensureBucket 确保桶存在并设置为公开读，同一进程内每个桶仅执行一次
@@ -140,11 +140,11 @@ func (m *Minio) ensureBucket(ctx context.Context) error {
 func (m *Minio) setupBucket(ctx context.Context) error {
 	exists, err := m.client.BucketExists(ctx, m.bucket)
 	if err != nil {
-		return fmt.Errorf("检查 minio 桶是否存在: %w", err)
+		return fmt.Errorf("check minio bucket existence: %w", err)
 	}
 	if !exists {
 		if err := m.client.MakeBucket(ctx, m.bucket, minio.MakeBucketOptions{Region: m.region}); err != nil {
-			return fmt.Errorf("创建 minio 桶: %w", err)
+			return fmt.Errorf("create minio bucket: %w", err)
 		}
 	}
 
@@ -154,7 +154,7 @@ func (m *Minio) setupBucket(ctx context.Context) error {
 		m.bucket,
 	)
 	if err := m.client.SetBucketPolicy(ctx, m.bucket, policy); err != nil {
-		return fmt.Errorf("设置 minio 桶公开读策略: %w", err)
+		return fmt.Errorf("set public read policy for minio bucket: %w", err)
 	}
 	return nil
 }

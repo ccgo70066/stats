@@ -64,7 +64,7 @@ func (d *AMQPDriver) connection() (*amqp.Connection, error) {
 	}
 	conn, err := amqp.Dial(d.dsn())
 	if err != nil {
-		return nil, fmt.Errorf("连接 RabbitMQ: %w", err)
+		return nil, fmt.Errorf("connect RabbitMQ: %w", err)
 	}
 	d.conn = conn
 	return conn, nil
@@ -78,12 +78,12 @@ func (d *AMQPDriver) Publish(ctx context.Context, name string, body []byte) erro
 	}
 	ch, err := conn.Channel()
 	if err != nil {
-		return fmt.Errorf("打开发布通道: %w", err)
+		return fmt.Errorf("open publish channel: %w", err)
 	}
 	defer ch.Close()
 	queue := AMQPQueueName(d.opts.Prefix, name)
 	if _, err := ch.QueueDeclare(queue, true, false, false, false, nil); err != nil {
-		return fmt.Errorf("声明队列 %s: %w", queue, err)
+		return fmt.Errorf("declare queue %s: %w", queue, err)
 	}
 	return ch.PublishWithContext(ctx, "", queue, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
@@ -100,7 +100,7 @@ func (d *AMQPDriver) PublishDelay(ctx context.Context, name string, body []byte,
 	}
 	ch, err := conn.Channel()
 	if err != nil {
-		return fmt.Errorf("打开发布通道: %w", err)
+		return fmt.Errorf("open publish channel: %w", err)
 	}
 	defer ch.Close()
 
@@ -108,7 +108,7 @@ func (d *AMQPDriver) PublishDelay(ctx context.Context, name string, body []byte,
 	// 死信回投主队列需经同名自定义 direct 交换机，默认交换机无法定向到队列
 	dlx := queue + ".delay.exchange"
 	if err := ch.ExchangeDeclare(dlx, amqp.ExchangeDirect, true, false, false, false, nil); err != nil {
-		return fmt.Errorf("声明延时交换机 %s: %w", dlx, err)
+		return fmt.Errorf("declare delay exchange %s: %w", dlx, err)
 	}
 	// 延时队列：TTL 即延迟档位，到期消息死信投递主队列
 	delayQueue := queue + ".delay." + strconv.FormatInt(delay.Milliseconds(), 10)
@@ -118,11 +118,11 @@ func (d *AMQPDriver) PublishDelay(ctx context.Context, name string, body []byte,
 		"x-dead-letter-routing-key": queue,
 	}
 	if _, err := ch.QueueDeclare(delayQueue, true, false, false, false, arguments); err != nil {
-		return fmt.Errorf("声明延时队列 %s: %w", delayQueue, err)
+		return fmt.Errorf("declare delay queue %s: %w", delayQueue, err)
 	}
 	// 主队列需绑定到延时交换机才能接收死信回投
 	if err := ch.QueueBind(queue, queue, dlx, true, nil); err != nil {
-		return fmt.Errorf("绑定主队列 %s: %w", queue, err)
+		return fmt.Errorf("bind main queue %s: %w", queue, err)
 	}
 	return ch.PublishWithContext(ctx, dlx, delayQueue, false, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
@@ -152,7 +152,7 @@ func (d *AMQPDriver) Consume(ctx context.Context, name string, h AMQPHandler, wo
 	go func() {
 		if e, ok := <-notifyClose; ok && e != nil {
 			select {
-			case errCh <- fmt.Errorf("RabbitMQ 连接已断开: %w", e):
+			case errCh <- fmt.Errorf("RabbitMQ connection lost: %w", e):
 			default:
 			}
 		}
@@ -206,18 +206,18 @@ func (d *AMQPDriver) Consume(ctx context.Context, name string, h AMQPHandler, wo
 func (d *AMQPDriver) consumeWorker(ctx context.Context, conn *amqp.Connection, queue string, results chan<- amqp.Delivery) error {
 	ch, err := conn.Channel()
 	if err != nil {
-		return fmt.Errorf("打开消费通道: %w", err)
+		return fmt.Errorf("open consume channel: %w", err)
 	}
 	defer ch.Close()
 	if err := ch.Qos(amqpPrefetch, 0, false); err != nil {
-		return fmt.Errorf("设置 QoS: %w", err)
+		return fmt.Errorf("set QoS: %w", err)
 	}
 	if _, err := ch.QueueDeclare(queue, true, false, false, false, nil); err != nil {
-		return fmt.Errorf("声明队列 %s: %w", queue, err)
+		return fmt.Errorf("declare queue %s: %w", queue, err)
 	}
 	msgs, err := ch.Consume(queue, "", false, false, false, false, nil)
 	if err != nil {
-		return fmt.Errorf("订阅队列 %s: %w", queue, err)
+		return fmt.Errorf("subscribe queue %s: %w", queue, err)
 	}
 	for {
 		select {
@@ -225,7 +225,7 @@ func (d *AMQPDriver) consumeWorker(ctx context.Context, conn *amqp.Connection, q
 			return nil
 		case msg, ok := <-msgs:
 			if !ok {
-				return fmt.Errorf("队列 %s 消费通道已关闭", queue)
+				return fmt.Errorf("consumer channel of queue %s is closed", queue)
 			}
 			select {
 			case results <- msg:

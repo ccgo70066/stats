@@ -39,7 +39,7 @@ func NewCrudLogHandler(svc *svcCrud.CrudLogService) *CrudLogHandler {
 				List: func(ctx context.Context, list any, opts service.Options) (any, error) {
 					items, ok := list.([]model.CrudLog)
 					if !ok {
-						return nil, errors.New("列表数据类型错误")
+						return nil, errors.New("invalid list data type")
 					}
 
 					result := make([]CrudLogListItem, 0, len(items))

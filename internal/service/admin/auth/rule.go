@@ -49,7 +49,7 @@ func (s *AuthAdminRuleService) Update(ctx context.Context, tri *bindx.Tri[model.
 // Delete 覆写通用删除方法: 校验被删规则没有游离的子级
 func (s *AuthAdminRuleService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 
 	// 把待删主键转为 uint 集合（与数据库 pid 字段类型一致，避免类型转换开销）
@@ -58,7 +58,7 @@ func (s *AuthAdminRuleService) Delete(ctx context.Context, opts service.Options)
 	for _, pk := range opts.PrimaryKeyValues {
 		id, err := strconv.ParseUint(pk, 10, 32)
 		if err != nil {
-			return errors.New("主键值错误")
+			return errors.New("invalid primary key value")
 		}
 		pks = append(pks, uint(id))
 		pkSet[uint(id)] = struct{}{}
@@ -73,7 +73,7 @@ func (s *AuthAdminRuleService) Delete(ctx context.Context, opts service.Options)
 	// 遍历子级，若子级自身不在待删集合内则视为游离节点
 	for _, id := range childIDs {
 		if _, ok := pkSet[id]; !ok {
-			return errors.New("请先删除子级规则，或使用批量删除")
+			return errors.New("delete child rules first, or use batch delete")
 		}
 	}
 
@@ -155,7 +155,7 @@ func (s *AuthAdminRuleService) Count(ctx context.Context, opts service.Options) 
 // validateRule 校验规则字段、名称与上级规则
 func (s *AuthAdminRuleService) validateRule(ctx context.Context, entity *model.AdminRule, pk string) error {
 	if entity.Type == "menu" && util.FromPtr(entity.OpenType) == "tab" && (util.PtrIsZero(entity.Path) || util.PtrIsZero(entity.Component)) {
-		return errors.New("规则类型为菜单时，菜单路由路径和菜单组件路径不能为空")
+		return errors.New("menu route path and menu component path are required when rule type is menu")
 	}
 
 	// 名称唯一校验（排除自身）
@@ -164,7 +164,7 @@ func (s *AuthAdminRuleService) validateRule(ctx context.Context, entity *model.A
 		return err
 	}
 	if userNameExist != nil && strconv.FormatUint(uint64(userNameExist.ID), 10) != pk {
-		return errors.New("规则名称已存在")
+		return errors.New("rule name already exists")
 	}
 
 	// 非空路径唯一校验（排除自身）
@@ -174,7 +174,7 @@ func (s *AuthAdminRuleService) validateRule(ctx context.Context, entity *model.A
 			return err
 		}
 		if pathExist != nil && strconv.FormatUint(uint64(pathExist.ID), 10) != pk {
-			return errors.New("菜单路由路径已存在")
+			return errors.New("menu route path already exists")
 		}
 	}
 
@@ -182,11 +182,11 @@ func (s *AuthAdminRuleService) validateRule(ctx context.Context, entity *model.A
 	if util.PtrNotZero(entity.Pid) {
 		strPid := strconv.FormatUint(uint64(*entity.Pid), 10)
 		if pk != "" && strPid == pk {
-			return errors.New("上级规则不能是自身")
+			return errors.New("parent rule cannot be itself")
 		}
 		if _, err := s.repo.Get(ctx, repository.Options{PrimaryKeyValue: strPid}); err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("上级规则不存在")
+				return errors.New("parent rule not found")
 			}
 			return err
 		}

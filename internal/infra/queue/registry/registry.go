@@ -41,10 +41,10 @@ func Setup(r Registrar) error {
 	for _, c := range Consumers {
 		h, err := c.Build()
 		if err != nil {
-			return fmt.Errorf("构造队列消费者 %s: %w", c.Name, err)
+			return fmt.Errorf("build queue consumer %s: %w", c.Name, err)
 		}
 		if err := r.Register(c.Name, safe(c.Name, h)); err != nil {
-			return fmt.Errorf("登记队列消费者 %s: %w", c.Name, err)
+			return fmt.Errorf("register queue consumer %s: %w", c.Name, err)
 		}
 	}
 	return nil
@@ -57,7 +57,7 @@ func safe(name string, h Handler) Handler {
 		defer func() {
 			if r := recover(); r != nil {
 				log.Printf("queue: 消费者 %s 处理消息 panic: %v", name, r)
-				err = fmt.Errorf("消费者 %s 处理 panic: %v", name, r)
+				err = fmt.Errorf("consumer %s panicked: %v", name, r)
 			}
 		}()
 		return h(ctx, body)

@@ -92,7 +92,7 @@ func (h *Handler[T]) checkDataLimitWrite(c *gin.Context, pks []string) error {
 
 // failDataLimit 数据权限相关失败的统一响应
 func (h *Handler[T]) failDataLimit(c *gin.Context, err error) {
-	httpx.Fail(c, httpx.WithMessage("数据权限校验失败: "+err.Error()))
+	httpx.Fail(c, httpx.WithMessage("data permission check failed: "+err.Error()))
 }
 
 // fillDataLimitField 将模型的限制字段（按 json 键匹配 field）填充为 adminID

@@ -56,7 +56,7 @@ func AdminLog() gin.HandlerFunc {
 			bodyBytes, err := io.ReadAll(io.LimitReader(c.Request.Body, maxBodyLogSize))
 
 			if err != nil {
-				httpx.Fail(c, httpx.WithMessage("操作日志记录失败: 读取 c.Request.Body 失败"))
+				httpx.Fail(c, httpx.WithMessage("failed to record operation log: read c.Request.Body failed"))
 				c.Abort()
 				return
 			}

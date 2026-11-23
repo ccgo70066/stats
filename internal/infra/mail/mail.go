@@ -16,7 +16,7 @@ import (
 func Send(to, subject, body string) error {
 	cfg := config.Get().Mail
 	if cfg.Host == "" || cfg.Username == "" {
-		return errors.New("邮件服务未配置，无法发送验证码")
+		return errors.New("mail service is not configured, cannot send verification code")
 	}
 
 	from := cfg.From
@@ -37,7 +37,7 @@ func Send(to, subject, body string) error {
 	// gomail 在 465 端口默认走 SSL，其余端口优先 STARTTLS（NewDialer 内置该判定）
 	dialer := gomail.NewDialer(cfg.Host, cfg.Port, cfg.Username, cfg.Password)
 	if err := dialer.DialAndSend(msg); err != nil {
-		return fmt.Errorf("邮件发送失败: %w", err)
+		return fmt.Errorf("failed to send email: %w", err)
 	}
 	return nil
 }

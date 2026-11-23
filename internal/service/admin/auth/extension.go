@@ -17,7 +17,7 @@ type AuthExtension struct {
 func sessionFrom(opts service.Options) (*dto.AdminSession, error) {
 	ext, ok := opts.Extension.(*AuthExtension)
 	if !ok || ext.AdminSession == nil {
-		return nil, errors.New("参数错误，缺少 AdminSession 扩展数据")
+		return nil, errors.New("invalid parameters: AdminSession data missing")
 	}
 	return ext.AdminSession, nil
 }

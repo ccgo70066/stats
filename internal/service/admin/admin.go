@@ -42,7 +42,7 @@ func NewAdminService(repo *repoAdmin.AdminRepository, configRepo *repoCommon.Con
 }
 
 // errWrongCredentials 统一的登录失败文案: 用户名不存在、密码错误均返回同一错误，避免用户名枚举
-var errWrongCredentials = errors.New("用户名或密码错误")
+var errWrongCredentials = errors.New("incorrect username or password")
 
 // 管理员登录安全参数
 const (
@@ -56,7 +56,7 @@ const (
 func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientIP string) (*dto.LoginResponse, error) {
 	if config.Get().Captcha.Switches.AdminLogin {
 		if ok, err := captcha.Check(req.Captcha, true); !ok {
-			return nil, fmt.Errorf("验证码错误：%w", err)
+			return nil, fmt.Errorf("incorrect captcha: %w", err)
 		}
 	}
 
@@ -83,7 +83,7 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 	// 锁定中直接拒绝：不校验密码、不写库，时间锚点保持冻结，锁定时长固定为 loginLockDuration；
 	// 窗口过期后上方已清零计数，自然放行。
 	if admin.LoginFailure >= maxLoginFailures {
-		return nil, errors.New("请求频繁，请改天再试")
+		return nil, errors.New("too many requests, please try another day")
 	}
 
 	// 验证密码
@@ -95,7 +95,7 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 
 	// 检查账号状态
 	if admin.Status == "disable" {
-		return nil, errors.New("账号已被禁用")
+		return nil, errors.New("account has been disabled")
 	}
 
 	// Google 验证器二次验证分流（配置开关 totp.enabled 关闭时直接登录）：
@@ -109,7 +109,7 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 			if !twofa.Verify(admin.TotpSecret, req.Code) {
 				// 动态码错误并入登录失败计数，与密码错误同享锁定阈值
 				_ = s.repo.RecordLoginFailure(ctx, admin.ID, clientIP, maxLoginFailures)
-				return nil, errors.New("动态码错误，请重新获取后重试")
+				return nil, errors.New("invalid dynamic code, please fetch a new one and retry")
 			}
 		} else {
 			return s.startTotpBinding(ctx, admin, req.Remember)
@@ -120,12 +120,12 @@ func (s *AdminService) Login(ctx context.Context, req *dto.LoginRequest, clientI
 }
 
 // errTotpCodeWrong 绑定确认阶段动态码错误的统一文案
-var errTotpCodeWrong = errors.New("动态码错误，请重新获取后重试")
+var errTotpCodeWrong = errors.New("invalid dynamic code, please fetch a new one and retry")
 
 // LoginConfirm 首次绑定 Google 验证器确认：校验动态码，成功后密钥落库并完成登录
 func (s *AdminService) LoginConfirm(ctx context.Context, req *dto.LoginConfirmRequest, clientIP string) (*dto.LoginResponse, error) {
 	if !config.Get().Totp.Enabled {
-		return nil, errors.New("Google 验证器双重认证未启用")
+		return nil, errors.New("Google authenticator 2FA is not enabled")
 	}
 
 	store := twofa.StoreInstance()
@@ -151,16 +151,16 @@ func (s *AdminService) LoginConfirm(ctx context.Context, req *dto.LoginConfirmRe
 
 	admin, err := s.repo.Get(ctx, repository.Options{PrimaryKeyValue: strconv.FormatUint(uint64(ticket.AdminID), 10)})
 	if err != nil {
-		return nil, errors.New("管理员不存在")
+		return nil, errors.New("admin not found")
 	}
 	if admin.Status == "disable" {
-		return nil, errors.New("账号已被禁用")
+		return nil, errors.New("account has been disabled")
 	}
 
 	// 票据一次性消费：先作废再落库，避免并发重放同一票据
 	store.Take(req.Ticket)
 	if err := s.repo.BindTotp(ctx, ticket.AdminID, ticket.Secret); err != nil {
-		return nil, errors.New("保存验证器绑定失败")
+		return nil, errors.New("failed to save authenticator binding")
 	}
 
 	return s.issueLoginToken(ctx, admin, ticket.Remember, clientIP)
@@ -171,15 +171,15 @@ func (s *AdminService) LoginConfirm(ctx context.Context, req *dto.LoginConfirmRe
 // 重置后目标账号下次登录重新走绑定流程
 func (s *AdminService) ResetTotp(ctx context.Context, operator *dto.AdminSession, targetID uint) error {
 	if operator == nil {
-		return errors.New("未登录")
+		return errors.New("not logged in")
 	}
 
 	super, err := permission.New().IsSuperAdmin(ctx, operator.ID)
 	if err != nil || !super {
-		return errors.New("仅超级管理员可重置 Google 验证器绑定")
+		return errors.New("only super admins can reset Google authenticator binding")
 	}
 	if targetID == operator.ID {
-		return errors.New("不能重置自己的绑定，请联系其他超级管理员操作")
+		return errors.New("cannot reset your own binding, ask another super admin")
 	}
 
 	return s.repo.ResetTotp(ctx, targetID)
@@ -189,7 +189,7 @@ func (s *AdminService) ResetTotp(ctx context.Context, operator *dto.AdminSession
 func (s *AdminService) startTotpBinding(ctx context.Context, admin *model.Admin, remember bool) (*dto.LoginResponse, error) {
 	binding, err := twofa.NewBinding(admin.Username)
 	if err != nil {
-		return nil, errors.New("生成验证器密钥失败")
+		return nil, errors.New("failed to generate authenticator secret")
 	}
 
 	ticketID := twofa.StoreInstance().Put(&twofa.Ticket{
@@ -200,7 +200,7 @@ func (s *AdminService) startTotpBinding(ctx context.Context, admin *model.Admin,
 
 	adminDTO, err := dto.NewAdmin(admin)
 	if err != nil {
-		return nil, errors.New("数据转 DTO 失败")
+		return nil, errors.New("failed to convert data to DTO")
 	}
 	return &dto.LoginResponse{
 		Admin:    adminDTO,
@@ -235,12 +235,12 @@ func (s *AdminService) issueLoginToken(ctx context.Context, admin *model.Admin, 
 		ExpiredAt: expiredAt,
 	}
 	if err := token.Manager().Create(ctx, tk); err != nil {
-		return nil, errors.New("保存令牌失败")
+		return nil, errors.New("failed to save token")
 	}
 
 	adminDTO, err := dto.NewAdmin(admin)
 	if err != nil {
-		return nil, errors.New("数据转 DTO 失败")
+		return nil, errors.New("failed to convert data to DTO")
 	}
 	return &dto.LoginResponse{Admin: adminDTO, Token: tokenStr}, nil
 }
@@ -293,7 +293,7 @@ func (s *AdminService) Init(ctx context.Context, adminSession *dto.AdminSession)
 	// 4. 将 AdminSession 内的 *model.Admin 转换为 DTO，转换期间会格式化时间
 	adminDTO, err := dto.NewAdmin(adminSession.Admin)
 	if err != nil {
-		return nil, errors.New("数据转 DTO 失败")
+		return nil, errors.New("failed to convert data to DTO")
 	}
 
 	return &dto.InitResponse{

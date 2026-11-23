@@ -71,18 +71,18 @@ func (h *PromotionAgentWithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *PromotionAgentWithdrawHandler) Create(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.AgentWithdrawCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	if err := h.svc.Apply(c.Request.Context(), req, admin.ID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("提现失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("withdrawal failed: "+err.Error()))
 		return
 	}
 
@@ -93,19 +93,19 @@ func (h *PromotionAgentWithdrawHandler) Create(c *gin.Context) {
 func (h *PromotionAgentWithdrawHandler) Audit(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.WithdrawAuditRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	// 目标单可见性由服务在动作前校验，与列表的数据权限口径完全一致
 	if err := h.svc.Audit(c.Request.Context(), c.Param("pk"), req, admin.ID); err != nil {
-		httpx.Fail(c, httpx.WithMessage("审核失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("review failed: "+err.Error()))
 		return
 	}
 
@@ -116,13 +116,13 @@ func (h *PromotionAgentWithdrawHandler) Audit(c *gin.Context) {
 func (h *PromotionAgentWithdrawHandler) Rule(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	rule, err := h.svc.Rule(c.Request.Context(), c.Param("pk"), admin.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
@@ -133,19 +133,19 @@ func (h *PromotionAgentWithdrawHandler) Rule(c *gin.Context) {
 func (h *PromotionAgentWithdrawHandler) SearchCoinUsers(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	var req dto.WithdrawUserSearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
 	list, err := h.svc.SearchCoinUsers(c.Request.Context(), req.Keyword)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 

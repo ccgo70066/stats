@@ -39,7 +39,7 @@ func (o *OnlineOperation) Run(ctx context.Context) error {
 func (o *OnlineOperation) Sample(ctx context.Context, now time.Time) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询业务员: %w", err)
+		return fmt.Errorf("query promoter: %w", err)
 	}
 	if len(channels) == 0 {
 		return nil
@@ -47,7 +47,7 @@ func (o *OnlineOperation) Sample(ctx context.Context, now time.Time) error {
 
 	online, err := o.userRepo.CountOnlineUsersByChannel(ctx)
 	if err != nil {
-		return fmt.Errorf("统计业务员在线人数: %w", err)
+		return fmt.Errorf("count promoter online users: %w", err)
 	}
 
 	// 以业务员为主线，业务库无在线记录的业务员写 0，避免残留上一次采样值

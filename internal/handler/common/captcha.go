@@ -32,7 +32,7 @@ func (h *CaptchaHandler) Create(c *gin.Context) {
 func (h *CaptchaHandler) Verify(c *gin.Context) {
 	var req captcha.Request
 	if err := c.ShouldBind(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 

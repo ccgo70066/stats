@@ -16,28 +16,28 @@ const minAdminAccountFieldLen = 6
 
 func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, password string, groupID uint) (uint, error) {
 	if username == "" {
-		return 0, errors.New("登录账号名不能为空")
+		return 0, errors.New("login account name must not be empty")
 	}
 	if password == "" {
-		return 0, errors.New("登录账号密码不能为空")
+		return 0, errors.New("login account password must not be empty")
 	}
 	if utf8.RuneCountInString(username) < minAdminAccountFieldLen {
-		return 0, fmt.Errorf("登录账号名长度不能少于 %d 位", minAdminAccountFieldLen)
+		return 0, fmt.Errorf("login account name must be at least %d characters", minAdminAccountFieldLen)
 	}
 	if utf8.RuneCountInString(password) < minAdminAccountFieldLen {
-		return 0, fmt.Errorf("登录账号密码长度不能少于 %d 位", minAdminAccountFieldLen)
+		return 0, fmt.Errorf("account password must be at least %d characters", minAdminAccountFieldLen)
 	}
 
 	// 用户名唯一校验，避免撞上唯一索引给出晦涩的数据库错误
 	if _, err := gorm.G[model.Admin](tx).Where("username = ?", username).First(ctx); err == nil {
-		return 0, fmt.Errorf("登录账号已存在: %s", username)
+		return 0, fmt.Errorf("login account already exists: %s", username)
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return 0, err
 	}
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return 0, fmt.Errorf("密码加密失败: %w", err)
+		return 0, fmt.Errorf("password encryption failed: %w", err)
 	}
 
 	// 昵称为空时回退使用登录账号名
@@ -53,14 +53,14 @@ func createAdminAccount(ctx context.Context, tx *gorm.DB, username, nickname, pa
 		Avatar:   new("/static/images/avatar.png"),
 	}
 	if err := gorm.G[model.Admin](tx).Create(ctx, &admin); err != nil {
-		return 0, fmt.Errorf("创建登录账号失败: %w", err)
+		return 0, fmt.Errorf("create login account failed: %w", err)
 	}
 
 	// 分配固定角色组（groupID 为 0 时跳过）
 	if groupID > 0 {
 		access := model.AdminGroupAccess{UID: admin.ID, GroupID: groupID}
 		if err := gorm.G[model.AdminGroupAccess](tx).Create(ctx, &access); err != nil {
-			return 0, fmt.Errorf("分配登录账号角色组失败: %w", err)
+			return 0, fmt.Errorf("assign login account groups failed: %w", err)
 		}
 	}
 
@@ -82,10 +82,10 @@ func deleteAdminAccounts(ctx context.Context, tx *gorm.DB, adminIDs []int64) err
 
 	// 先删角色组关联，再物理删除账号（Admin 含软删字段，需 Unscoped 硬删，泛型接口未暴露 Unscoped 故用传统 API）
 	if _, err := gorm.G[model.AdminGroupAccess](tx).Where("uid IN ?", uids).Delete(ctx); err != nil {
-		return fmt.Errorf("删除登录账号角色组关联失败: %w", err)
+		return fmt.Errorf("delete login account group relations failed: %w", err)
 	}
 	if err := tx.Unscoped().Where("id IN ?", uids).Delete(new(model.Admin)).Error; err != nil {
-		return fmt.Errorf("删除登录账号失败: %w", err)
+		return fmt.Errorf("delete login account failed: %w", err)
 	}
 	return nil
 }
@@ -97,14 +97,14 @@ func setAdminPassword(ctx context.Context, db *gorm.DB, adminID uint, password s
 		return nil
 	}
 	if utf8.RuneCountInString(password) < minAdminAccountFieldLen {
-		return fmt.Errorf("登录账号密码长度不能少于 %d 位", minAdminAccountFieldLen)
+		return fmt.Errorf("account password must be at least %d characters", minAdminAccountFieldLen)
 	}
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return fmt.Errorf("密码加密失败: %w", err)
+		return fmt.Errorf("password encryption failed: %w", err)
 	}
 	if err := db.WithContext(ctx).Model(new(model.Admin)).Where("id = ?", adminID).Update("password", string(hashed)).Error; err != nil {
-		return fmt.Errorf("更新登录账号密码失败: %w", err)
+		return fmt.Errorf("update login account password failed: %w", err)
 	}
 	return nil
 }
@@ -116,7 +116,7 @@ func setAdminNickname(ctx context.Context, db *gorm.DB, adminID uint, nickname s
 		return nil
 	}
 	if err := db.WithContext(ctx).Model(new(model.Admin)).Where("id = ?", adminID).Update("nickname", nickname).Error; err != nil {
-		return fmt.Errorf("更新登录账号昵称失败: %w", err)
+		return fmt.Errorf("update login account nickname failed: %w", err)
 	}
 	return nil
 }
@@ -129,13 +129,13 @@ func SyncNicknameToPromotionRecords(ctx context.Context, db *gorm.DB, adminID ui
 		return nil
 	}
 	if _, err := gorm.G[model.PromotionCompany](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
-		return fmt.Errorf("同步推广公司名称失败: %w", err)
+		return fmt.Errorf("sync company name failed: %w", err)
 	}
 	if _, err := gorm.G[model.PromotionPromoter](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
-		return fmt.Errorf("同步业务部门名称失败: %w", err)
+		return fmt.Errorf("sync channel name failed: %w", err)
 	}
 	if _, err := gorm.G[model.PromotionChannel](db).Where("admin_id = ? AND name <> ?", adminID, nickname).Update(ctx, "name", nickname); err != nil {
-		return fmt.Errorf("同步业务员名称失败: %w", err)
+		return fmt.Errorf("sync promoter name failed: %w", err)
 	}
 	return nil
 }

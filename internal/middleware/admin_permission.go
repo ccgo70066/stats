@@ -16,7 +16,7 @@ func AdminPermission() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		admin := GetAdmin(c)
 		if admin == nil {
-			httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+			httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 			c.Abort()
 			return
 		}
@@ -44,7 +44,7 @@ func AdminPermission() gin.HandlerFunc {
 		perm := permission.New()
 		hasPermission, err := perm.Check(c.Request.Context(), admin.ID, ruleNames, op)
 		if err != nil || !hasPermission {
-			httpx.Fail(c, httpx.WithCode(http.StatusForbidden), httpx.WithMessage("无权限"))
+			httpx.Fail(c, httpx.WithCode(http.StatusForbidden), httpx.WithMessage("permission denied"))
 			c.Abort()
 			return
 		}

@@ -30,26 +30,26 @@ func NewCommand() *cobra.Command {
 func Run(cmd *cobra.Command, args []string) error {
 	// 初始化文件配置系统
 	if err := config.Init(); err != nil {
-		return fmt.Errorf("初始化配置: %w", err)
+		return fmt.Errorf("initialize config: %w", err)
 	}
 
 	// 设置全局时区
 	loc, err := time.LoadLocation(config.Get().App.Timezone)
 	if err != nil {
-		return fmt.Errorf("加载时区: %w", err)
+		return fmt.Errorf("load timezone: %w", err)
 	}
 	time.Local = loc
 
 	// 初始化数据库连接
 	if err := database.Init(); err != nil {
-		return fmt.Errorf("初始化数据库: %w", err)
+		return fmt.Errorf("initialize database: %w", err)
 	}
 
 	engine := gin.Default()
 
 	// 配置可信代理
 	if err := engine.SetTrustedProxies(config.Get().Server.TrustedProxies); err != nil {
-		return fmt.Errorf("设置可信代理: %w", err)
+		return fmt.Errorf("set trusted proxy: %w", err)
 	}
 
 	// 注册跨域中间件
@@ -66,14 +66,14 @@ func Run(cmd *cobra.Command, args []string) error {
 
 	// 注册业务定时任务并启动定时任务调度器
 	if err := registerCrontabs(); err != nil {
-		return fmt.Errorf("注册定时任务: %w", err)
+		return fmt.Errorf("register crontab job: %w", err)
 	}
 	crontab.Manager().Start()
 	defer crontab.Manager().Stop()
 
 	// 注册业务队列消费者并启动消费（queue.enabled 关闭时不启动消费）
 	if err := registerQueueConsumers(); err != nil {
-		return fmt.Errorf("注册队列消费者: %w", err)
+		return fmt.Errorf("register queue consumer: %w", err)
 	}
 	queue.Manager().Start()
 	defer queue.Manager().Stop()
@@ -81,7 +81,7 @@ func Run(cmd *cobra.Command, args []string) error {
 	cfg := config.Get()
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)
 	if err := engine.Run(addr); err != nil {
-		return fmt.Errorf("启动服务: %w", err)
+		return fmt.Errorf("start service: %w", err)
 	}
 	return nil
 }

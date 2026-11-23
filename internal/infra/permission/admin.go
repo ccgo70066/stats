@@ -369,7 +369,7 @@ func parseGroupRuleIDs(rules string) ([]uint, error) {
 		}
 		id, err := strconv.ParseUint(part, 10, 32)
 		if err != nil {
-			return nil, errors.New("权限规则 ID 格式错误")
+			return nil, errors.New("invalid permission rule ID")
 		}
 		ids = append(ids, uint(id))
 	}

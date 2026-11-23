@@ -37,10 +37,10 @@ func newOperationAccumulate() (registry.Handler, error) {
 
 		var msg dto.OperationAccumulateMessage
 		if err := json.Unmarshal(body, &msg); err != nil {
-			return fmt.Errorf("解析运营统计累加消息 %s: %w", string(body), err)
+			return fmt.Errorf("parse operation accumulate message %s: %w", string(body), err)
 		}
 		if err := accumulate.Handle(ctx, msg); err != nil {
-			return fmt.Errorf("累加运营统计 [%s %s]: %w", msg.ChannelCode, msg.Date, err)
+			return fmt.Errorf("accumulate operation stats [%s %s]: %w", msg.ChannelCode, msg.Date, err)
 		}
 		return nil
 	}

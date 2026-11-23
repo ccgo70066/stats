@@ -64,12 +64,12 @@ func NewService() *Service {
 // Register 注册队列消费处理器，重复注册保留首个；name 全小写、下划线分隔，非法名称忽略并返回错误
 func (s *Service) Register(name string, h Handler) error {
 	if name == "" || h == nil {
-		return fmt.Errorf("注册队列处理器失败: 队列名称或处理器为空")
+		return fmt.Errorf("register queue handler failed: queue name or handler is empty")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, exists := s.handlers[name]; exists {
-		return fmt.Errorf("队列 %s 的处理器已注册，忽略本次注册", name)
+		return fmt.Errorf("handler of queue %s already registered, ignore this registration", name)
 	}
 	s.handlers[name] = h
 	return nil
@@ -156,7 +156,7 @@ func (s *Service) getDriver() (Driver, error) {
 		return s.driver, nil
 	}
 	if s.stopped {
-		return nil, fmt.Errorf("队列服务已停止")
+		return nil, fmt.Errorf("queue service stopped")
 	}
 	d, err := NewDriver()
 	if err != nil {
@@ -243,7 +243,7 @@ func NewDriver() (Driver, error) {
 			workers: workers,
 		}, nil
 	default:
-		return nil, fmt.Errorf("不支持的队列驱动: %s", cfg.Driver)
+		return nil, fmt.Errorf("unsupported queue driver: %s", cfg.Driver)
 	}
 }
 

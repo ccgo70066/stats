@@ -15,10 +15,10 @@ const TicketTTLLimit = 5 * time.Minute
 const MaxTicketAttempts = 5
 
 // ErrTicketInvalid 票据不存在、已过期或已被消费
-var ErrTicketInvalid = errors.New("绑定票据无效或已过期，请重新登录")
+var ErrTicketInvalid = errors.New("binding ticket is invalid or expired, please log in again")
 
 // ErrTicketExhausted 验证次数用尽，需重新登录发起绑定
-var ErrTicketExhausted = errors.New("验证失败次数过多，请重新登录")
+var ErrTicketExhausted = errors.New("too many verification failures, please log in again")
 
 // Ticket 首次绑定 Google 验证器期间的预登录票据，确认成功或次数用尽后作废
 type Ticket struct {

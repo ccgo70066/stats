@@ -98,7 +98,7 @@ func expandCascadeWheres(ctx context.Context, groups []service.WhereGroup, compa
 		e := &promoterExpander{}
 		expanded, err := e.expand(ctx, promoterIDs)
 		if err != nil {
-			return nil, fmt.Errorf("展开业务部门下级: %w", err)
+			return nil, fmt.Errorf("expand channel children: %w", err)
 		}
 		promoterIDs = expanded
 	}
@@ -117,7 +117,7 @@ func expandCascadeWheres(ctx context.Context, groups []service.WhereGroup, compa
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).
 		Select("code").Where(strings.Join(conds, " AND "), args...).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询归属业务员编码: %w", err)
+		return nil, fmt.Errorf("query owning promoter code: %w", err)
 	}
 	codes := channelCodesOf(channels)
 
@@ -127,7 +127,7 @@ func expandCascadeWheres(ctx context.Context, groups []service.WhereGroup, compa
 		agents, err := gorm.G[model.PromotionAgent](database.DB().WithContext(ctx)).
 			Select("id").Where("code IN ?", codes).Find(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("查询归属代理主键: %w", err)
+			return nil, fmt.Errorf("query owning agent ID: %w", err)
 		}
 		agentIDs := make([]uint, 0, len(agents))
 		for _, a := range agents {

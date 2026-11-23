@@ -71,7 +71,7 @@ func SanitizeStruct(v any) error {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
-		return fmt.Errorf("xss: 只支持清洗结构体，收到类型 %s", t)
+		return fmt.Errorf("xss: only struct cleaning is supported, got %s", t)
 	}
 	// 快速跳过: 没有任何 xss tag
 	if len(policiesOf(reflect.TypeOf(v))) == 0 {
@@ -196,7 +196,7 @@ func sanitizeField(fv reflect.Value, p Policy, key string) error {
 		}
 	case reflect.Pointer:
 		if fv.Type().Elem().Kind() != reflect.String {
-			return fmt.Errorf("xss: 字段 %q 为 %s 类型，不支持声明清洗 tag", key, fv.Type().Elem().Kind())
+			return fmt.Errorf("xss: field %q of type %s does not support cleaning tag", key, fv.Type().Elem().Kind())
 		}
 		if !fv.IsNil() && fv.Elem().CanSet() {
 			fv.Elem().SetString(Apply(p, fv.Elem().String()))
@@ -217,7 +217,7 @@ func sanitizeField(fv reflect.Value, p Policy, key string) error {
 				}
 			}
 		default:
-			return fmt.Errorf("xss: 字段 %q 为 %s 类型，不支持声明清洗 tag", key, elem)
+			return fmt.Errorf("xss: field %q of type %s does not support cleaning tag", key, elem)
 		}
 	case reflect.Map:
 		vt := fv.Type().Elem()
@@ -239,10 +239,10 @@ func sanitizeField(fv reflect.Value, p Policy, key string) error {
 				fv.SetMapIndex(k, nv)
 			}
 		default:
-			return fmt.Errorf("xss: 字段 %q 为 %s 类型，不支持声明清洗 tag", key, vt)
+			return fmt.Errorf("xss: field %q of type %s does not support cleaning tag", key, vt)
 		}
 	default:
-		return fmt.Errorf("xss: 字段 %q 为 %s 类型，不支持声明清洗 tag", key, fv.Kind())
+		return fmt.Errorf("xss: field %q of type %s does not support cleaning tag", key, fv.Kind())
 	}
 	return nil
 }

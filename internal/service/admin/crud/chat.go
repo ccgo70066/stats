@@ -49,18 +49,18 @@ func (s *Service) Stream(ctx context.Context, req *dto.ChatRequest) (io.ReadClos
 
 	url := strings.TrimSpace(cfg["ai_api_url"])
 	if url == "" {
-		return nil, errors.New("系统配置 > AI 配置的 API URL 未配置")
+		return nil, errors.New("API URL of system config > AI config is not set")
 	}
 	key := cfg["ai_api_key"]
 	if key == "" {
-		return nil, errors.New("系统配置 > AI 配置的 API Key 未配置")
+		return nil, errors.New("API Key of system config > AI config is not set")
 	}
 	model := req.Model
 	if model == "" {
-		return nil, errors.New("缺少模型")
+		return nil, errors.New("missing model")
 	}
 	if len(req.Messages) == 0 {
-		return nil, errors.New("缺少对话内容")
+		return nil, errors.New("missing conversation content")
 	}
 
 	body := map[string]any{
@@ -86,7 +86,7 @@ func (s *Service) Stream(ctx context.Context, req *dto.ChatRequest) (io.ReadClos
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("上游接口错误 %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("upstream API error %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	return resp.Body, nil
 }
@@ -120,7 +120,7 @@ func streamWithRetry(ctx context.Context, url, key string, payload []byte) (*htt
 		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
-			lastErr = fmt.Errorf("上游响应 %d", resp.StatusCode)
+			lastErr = fmt.Errorf("upstream response %d", resp.StatusCode)
 			continue
 		}
 		return resp, nil

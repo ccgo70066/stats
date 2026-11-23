@@ -79,18 +79,18 @@ func extractAdmin(c *gin.Context) (*dto.AdminSession, string) {
 
 	parts := strings.SplitN(authHeader, " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return nil, "请先登录"
+		return nil, "please log in first"
 	}
 
 	// 校验令牌
 	tk, err := token.Manager().Get(c.Request.Context(), parts[1])
 	if err != nil || tk == nil || time.Now().After(tk.ExpiredAt) {
-		return nil, "身份认证令牌失效，请重新登录"
+		return nil, "authentication token is invalid or expired, please log in again"
 	}
 
 	// 仅允许管理员登录类型的令牌
 	if tk.Type != token.TypeAdminLogin {
-		return nil, "请重新登录"
+		return nil, "please log in again"
 	}
 
 	// 查询管理员信息
@@ -99,12 +99,12 @@ func extractAdmin(c *gin.Context) (*dto.AdminSession, string) {
 		PrimaryKeyValue: strconv.FormatUint(uint64(tk.UserID), 10),
 	})
 	if err != nil {
-		return nil, "请重新登录"
+		return nil, "please log in again"
 	}
 
 	// 检查账号状态
 	if admin.Status == "disable" {
-		return nil, "账号已被禁用"
+		return nil, "account has been disabled"
 	}
 
 	return &dto.AdminSession{Admin: admin, Token: parts[1]}, ""

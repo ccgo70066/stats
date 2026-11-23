@@ -116,16 +116,16 @@ func (s *Service[T]) Sort(ctx context.Context, opts Options, move, target, direc
 
 	weighField := strings.TrimSpace(opts.SortField)
 	if weighField == "" {
-		return errors.New("缺少排序字段")
+		return errors.New("missing sort field")
 	}
 	if exists, _ := s.repo.FieldExists(weighField); !exists {
-		return errors.New("排序字段错误")
+		return errors.New("invalid sort field")
 	}
 
 	move = strings.TrimSpace(move)
 	target = strings.TrimSpace(target)
 	if move == "" || target == "" || move == target {
-		return errors.New("移动行和目标行必填且不能相同")
+		return errors.New("source row and target row are required and must differ")
 	}
 
 	db := s.repo.DB().WithContext(ctx)

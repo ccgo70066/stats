@@ -42,10 +42,10 @@ func Setup(r Registrar) error {
 	for _, t := range Tasks {
 		job, err := t.Build()
 		if err != nil {
-			return fmt.Errorf("构造定时任务 %s: %w", t.Name, err)
+			return fmt.Errorf("build crontab job %s: %w", t.Name, err)
 		}
 		if err := r.AddFunc(t.Spec, run(t.Name, job)); err != nil {
-			return fmt.Errorf("登记定时任务 %s(%s): %w", t.Name, t.Spec, err)
+			return fmt.Errorf("register crontab job %s(%s): %w", t.Name, t.Spec, err)
 		}
 	}
 	return nil

@@ -53,10 +53,10 @@ func (s *AttachmentService) Delete(ctx context.Context, opts service.Options) er
 	for _, att := range attachments {
 		d, err := upload.NewDriver(att.Driver)
 		if err != nil {
-			return fmt.Errorf("驱动 %s 错误，文件删除失败: %w", att.Driver, err)
+			return fmt.Errorf("driver %s error, file deletion failed: %w", att.Driver, err)
 		}
 		if err := d.Delete(att.URL); err != nil {
-			return fmt.Errorf("删除文件失败: %s, 驱动: %s, err: %w", att.URL, att.Driver, err)
+			return fmt.Errorf("delete file failed: %s, driver: %s, err: %w", att.URL, att.Driver, err)
 		}
 	}
 

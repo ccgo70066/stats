@@ -49,7 +49,7 @@ func TestSetup(t *testing.T) {
 	})
 
 	t.Run("构造失败时中断装配并带上队列名", func(t *testing.T) {
-		want := errors.New("缺依赖")
+		want := errors.New("missing dependency")
 		useConsumers(t,
 			Consumer{Name: "ok_demo", Build: func() (Handler, error) {
 				return func(_ context.Context, _ []byte) error { return nil }, nil
@@ -69,7 +69,7 @@ func TestSetup(t *testing.T) {
 	})
 
 	t.Run("注册失败时返回错误", func(t *testing.T) {
-		want := errors.New("重复注册")
+		want := errors.New("duplicate registration")
 		useConsumers(t, Consumer{Name: "dup_demo", Build: func() (Handler, error) {
 			return func(_ context.Context, _ []byte) error { return nil }, nil
 		}})

@@ -41,7 +41,7 @@ func registerSwaggerDocs(r *gin.Engine) {
 func openAPIDoc(c *gin.Context) {
 	spec := swag.GetSwagger(swag.Name)
 	if spec == nil {
-		c.Data(http.StatusNotFound, "text/plain; charset=utf-8", []byte("Swagger 规格未注册，请先执行 make swagger"))
+		c.Data(http.StatusNotFound, "text/plain; charset=utf-8", []byte("swagger spec not registered, please run make swagger first"))
 		return
 	}
 
@@ -57,7 +57,7 @@ func openAPIDoc(c *gin.Context) {
 
 	data, err := openapi.FromJSON(raw, openapi.Options{})
 	if err != nil {
-		c.Data(http.StatusInternalServerError, "text/plain; charset=utf-8", []byte("OpenAPI 3.0 规格生成失败: "+err.Error()))
+		c.Data(http.StatusInternalServerError, "text/plain; charset=utf-8", []byte("generate OpenAPI 3.0 spec failed: "+err.Error()))
 		return
 	}
 	c.Data(http.StatusOK, "application/json; charset=utf-8", data)

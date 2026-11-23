@@ -90,7 +90,7 @@ type migEntry struct {
 func parseMigrations() ([]migEntry, error) {
 	entries, err := fs.ReadDir(migrationFS, "migrations/"+dialect())
 	if err != nil {
-		return nil, fmt.Errorf("读取内嵌迁移文件: %w", err)
+		return nil, fmt.Errorf("read embedded migration files: %w", err)
 	}
 
 	var migs []migEntry
@@ -163,7 +163,7 @@ func forceCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			version, err := strconv.Atoi(args[0])
 			if err != nil {
-				return fmt.Errorf("无效的版本号: %s", args[0])
+				return fmt.Errorf("invalid version: %s", args[0])
 			}
 			m, err := newMigrate()
 			if err != nil {
@@ -211,10 +211,10 @@ func createCmd() *cobra.Command {
 				downContent := fmt.Sprintf("-- 回滚: 删除 %s 相关表（%s 方言）\n", name, d)
 
 				if err := os.WriteFile(upFile, []byte(upContent), 0644); err != nil {
-					return fmt.Errorf("创建 %s: %w", upFile, err)
+					return fmt.Errorf("create %s: %w", upFile, err)
 				}
 				if err := os.WriteFile(downFile, []byte(downContent), 0644); err != nil {
-					return fmt.Errorf("创建 %s: %w", downFile, err)
+					return fmt.Errorf("create %s: %w", downFile, err)
 				}
 
 				fmt.Printf("已创建迁移文件:\n  %s\n  %s\n", upFile, downFile)

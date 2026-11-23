@@ -41,12 +41,12 @@ type Options struct {
 func FromJSON(raw []byte, opts Options) ([]byte, error) {
 	var v2 map[string]any
 	if err := json.Unmarshal(raw, &v2); err != nil {
-		return nil, fmt.Errorf("解析 Swagger 2.0 规格失败: %w", err)
+		return nil, fmt.Errorf("parse Swagger 2.0 spec failed: %w", err)
 	}
 
 	data, err := json.MarshalIndent(Convert(v2, opts), "", "    ")
 	if err != nil {
-		return nil, fmt.Errorf("序列化 OpenAPI 3.0 规格失败: %w", err)
+		return nil, fmt.Errorf("marshal OpenAPI 3.0 spec failed: %w", err)
 	}
 	return append(data, '\n'), nil
 }

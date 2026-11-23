@@ -95,13 +95,13 @@ func (h *PromotionPromoterHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *PromotionPromoterHandler) GetMyCompany(c *gin.Context) {
 	admin := middleware.GetAdmin(c)
 	if admin == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
 		return
 	}
 
 	ids, err := h.GetDataLimitAdminIDs(c.Request.Context(), admin.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("查询失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 	if ids == nil {

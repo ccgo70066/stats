@@ -211,7 +211,7 @@ func (r *Repository[T]) PrimaryKeyField() (string, error) {
 		return "", err
 	}
 	if sch.PrioritizedPrimaryField == nil {
-		return "", errors.New("模型未定义主键")
+		return "", errors.New("model has no primary key defined")
 	}
 	return sch.PrioritizedPrimaryField.DBName, nil
 }

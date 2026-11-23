@@ -39,7 +39,7 @@ func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.AgentLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("参数错误: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
 		return
 	}
 
@@ -65,12 +65,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 func (h *AuthHandler) Logout(c *gin.Context) {
 	session := middleware.GetAgent(c)
 	if session == nil {
-		httpx.Fail(c, httpx.WithMessage("未登录"))
+		httpx.Fail(c, httpx.WithMessage("not logged in"))
 		return
 	}
 
 	if err := h.svc.Logout(c.Request.Context(), session.Token); err != nil {
-		httpx.Fail(c, httpx.WithMessage("注销失败: "+err.Error()))
+		httpx.Fail(c, httpx.WithMessage("logout failed: "+err.Error()))
 		return
 	}
 	httpx.Success(c)

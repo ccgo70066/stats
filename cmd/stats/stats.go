@@ -26,15 +26,15 @@ func NewCommand() *cobra.Command {
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if err := config.Init(); err != nil {
-				return fmt.Errorf("初始化配置: %w", err)
+				return fmt.Errorf("initialize config: %w", err)
 			}
 			loc, err := time.LoadLocation(config.Get().App.Timezone)
 			if err != nil {
-				return fmt.Errorf("加载时区: %w", err)
+				return fmt.Errorf("load timezone: %w", err)
 			}
 			time.Local = loc
 			if err := database.Init(); err != nil {
-				return fmt.Errorf("初始化数据库: %w", err)
+				return fmt.Errorf("initialize database: %w", err)
 			}
 			return nil
 		},
@@ -70,7 +70,7 @@ func promotionCmd() *cobra.Command {
 			ctx := cmd.Context()
 			for _, day := range days {
 				if err := daily.CollectDate(ctx, day); err != nil {
-					return fmt.Errorf("重跑 %s 推广统计: %w", day.Format(time.DateOnly), err)
+					return fmt.Errorf("rerun promotion stats for %s: %w", day.Format(time.DateOnly), err)
 				}
 				fmt.Printf("已重跑推广统计：%s\n", day.Format(time.DateOnly))
 			}
@@ -89,7 +89,7 @@ func promotionCmd() *cobra.Command {
 func resolveDays(date, from, to string) ([]time.Time, error) {
 	if date != "" {
 		if from != "" || to != "" {
-			return nil, fmt.Errorf("--date 与 --from/--to 不可混用")
+			return nil, fmt.Errorf("--date cannot be mixed with --from/--to")
 		}
 		day, err := svcStats.ParseStatDate(date)
 		if err != nil {
@@ -99,10 +99,10 @@ func resolveDays(date, from, to string) ([]time.Time, error) {
 	}
 
 	if (from == "") != (to == "") {
-		return nil, fmt.Errorf("区间补算需同时提供 --from 与 --to")
+		return nil, fmt.Errorf("range backfill requires both --from and --to")
 	}
 	if from == "" {
-		return nil, fmt.Errorf("请用 --date 指定统计日，或同时提供 --from 与 --to")
+		return nil, fmt.Errorf("use --date to specify a stats day, or provide both --from and --to")
 	}
 
 	start, err := svcStats.ParseStatDate(from)
@@ -114,14 +114,14 @@ func resolveDays(date, from, to string) ([]time.Time, error) {
 		return nil, err
 	}
 	if start.After(end) {
-		return nil, fmt.Errorf("起始日 %s 晚于结束日 %s", start.Format(time.DateOnly), end.Format(time.DateOnly))
+		return nil, fmt.Errorf("start date %s is after end date %s", start.Format(time.DateOnly), end.Format(time.DateOnly))
 	}
 
 	days := make([]time.Time, 0)
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 		days = append(days, d)
 		if len(days) > maxBackfillDays {
-			return nil, fmt.Errorf("补算区间超过 %d 天，请缩小范围", maxBackfillDays)
+			return nil, fmt.Errorf("backfill range exceeds %d days, please narrow it", maxBackfillDays)
 		}
 	}
 	return days, nil

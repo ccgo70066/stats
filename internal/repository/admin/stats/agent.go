@@ -33,13 +33,13 @@ func (r *StatsAgentRepository) ReplaceDaily(ctx context.Context, day time.Time, 
 		if _, err := gorm.G[model.StatsAgent](tx).
 			Where("date >= ? AND date < ? AND agent_id IN ?", day, day.AddDate(0, 0, 1), agentIDs).
 			Delete(ctx); err != nil {
-			return fmt.Errorf("清理代理统计日旧数据: %w", err)
+			return fmt.Errorf("clean old agent stats data: %w", err)
 		}
 		if len(rows) == 0 {
 			return nil
 		}
 		if err := gorm.G[model.StatsAgent](tx).CreateInBatches(ctx, &rows, dailyBatchSize); err != nil {
-			return fmt.Errorf("写入代理统计: %w", err)
+			return fmt.Errorf("write agent stats: %w", err)
 		}
 		return nil
 	})
@@ -56,7 +56,7 @@ func (r *StatsAgentRepository) AccumulateRechargeTx(ctx context.Context, tx *gor
 
 	count, err := gorm.G[model.StatsAgent](tx).Where(where, args...).Count(ctx, "id")
 	if err != nil {
-		return fmt.Errorf("查询当日代理统计行: %w", err)
+		return fmt.Errorf("query daily agent stats row: %w", err)
 	}
 	if count == 0 {
 		row := model.StatsAgent{
@@ -65,7 +65,7 @@ func (r *StatsAgentRepository) AccumulateRechargeTx(ctx context.Context, tx *gor
 			TodayRecharge: util.Ptr(amount),
 		}
 		if err := gorm.G[model.StatsAgent](tx).Create(ctx, &row); err != nil {
-			return fmt.Errorf("新建代理统计行: %w", err)
+			return fmt.Errorf("create agent stats row: %w", err)
 		}
 		return nil
 	}
@@ -76,7 +76,7 @@ func (r *StatsAgentRepository) AccumulateRechargeTx(ctx context.Context, tx *gor
 			Value:  gorm.Expr("COALESCE(today_recharge, 0) + ?", amount),
 		},
 	).Update(ctx); err != nil {
-		return fmt.Errorf("累加代理 %d 当日充值统计: %w", agentID, err)
+		return fmt.Errorf("accumulate daily recharge stats for agent %d: %w", agentID, err)
 	}
 	return nil
 }

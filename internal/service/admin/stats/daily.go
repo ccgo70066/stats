@@ -51,7 +51,7 @@ func (d *DailyPromotion) CollectDate(ctx context.Context, day time.Time) error {
 func (d *DailyPromotion) collectWindow(ctx context.Context, w dayWindow) error {
 	channels, err := gorm.G[model.PromotionChannel](database.DB().WithContext(ctx)).Find(ctx)
 	if err != nil {
-		return fmt.Errorf("查询业务员: %w", err)
+		return fmt.Errorf("query promoter: %w", err)
 	}
 	if len(channels) == 0 {
 		return nil
@@ -152,7 +152,7 @@ type teamData struct {
 func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[string]teamData, error) {
 	totals, err := d.userRepo.CountUsersByChannel(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("统计业务员在册用户: %w", err)
+		return nil, fmt.Errorf("count active promoter users: %w", err)
 	}
 
 	userPeriods := w.userPeriods()
@@ -160,7 +160,7 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	for i := range userPeriods {
 		counts, err := d.userRepo.CountUsersByChannel(ctx, &userPeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计业务员新增用户: %w", err)
+			return nil, fmt.Errorf("count new promoter users: %w", err)
 		}
 		newUsers = append(newUsers, counts)
 	}
@@ -170,7 +170,7 @@ func (d *DailyPromotion) loadChannelData(ctx context.Context, w dayWindow) (map[
 	for i := range rechargePeriods {
 		amounts, err := d.rechargeRepo.SumRechargeByChannel(ctx, &rechargePeriods[i])
 		if err != nil {
-			return nil, fmt.Errorf("统计业务员团队充值: %w", err)
+			return nil, fmt.Errorf("count promoter team recharges: %w", err)
 		}
 		recharges = append(recharges, amounts)
 	}
@@ -235,7 +235,7 @@ func giveRateByLevel(ctx context.Context) (map[int64]float64, error) {
 	levels, err := gorm.G[model.PromotionLevel](database.DB().WithContext(ctx)).
 		Where("status = ?", true).Find(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("查询业务员等级: %w", err)
+		return nil, fmt.Errorf("query promoter level: %w", err)
 	}
 
 	rates := make(map[int64]float64, len(levels))

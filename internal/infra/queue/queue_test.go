@@ -33,7 +33,7 @@ func (m *mockDriver) Publish(_ context.Context, name string, body []byte) error 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failPublish {
-		return errors.New("mock 发布失败")
+		return errors.New("mock publish failed")
 	}
 	m.published = append(m.published, &mockMessage{name: name, body: body})
 	return nil

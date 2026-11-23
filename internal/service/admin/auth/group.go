@@ -72,7 +72,7 @@ func (s *AuthAdminGroupService) Create(ctx context.Context, tri *bindx.Tri[model
 func (s *AuthAdminGroupService) Update(ctx context.Context, tri *bindx.Tri[model.AdminGroup], opts service.Options) error {
 	pk, err := strconv.ParseUint(opts.PrimaryKeyValue, 10, 32)
 	if err != nil {
-		return errors.New("主键值错误")
+		return errors.New("invalid primary key value")
 	}
 
 	session, err := sessionFrom(opts)
@@ -91,7 +91,7 @@ func (s *AuthAdminGroupService) Update(ctx context.Context, tri *bindx.Tri[model
 		return err
 	}
 	if _, joined := ownGroups[uint(pk)]; joined && tri.Model.Status != nil && *tri.Model.Status == permission.RuleStatusDisabled {
-		return errors.New("不能禁用自己所在的分组")
+		return errors.New("cannot disable the group you belong to")
 	}
 
 	// 分组基本信息校验
@@ -134,7 +134,7 @@ func (s *AuthAdminGroupService) Update(ctx context.Context, tri *bindx.Tri[model
 // Delete 覆写通用删除方法: 校验被删分组没有游离的子级
 func (s *AuthAdminGroupService) Delete(ctx context.Context, opts service.Options) error {
 	if len(opts.PrimaryKeyValues) == 0 {
-		return errors.New("请选择要删除的记录")
+		return errors.New("please select records to delete")
 	}
 
 	// 把待删主键转为 uint 集合（与数据库 pid 字段类型一致，避免类型转换开销）
@@ -143,7 +143,7 @@ func (s *AuthAdminGroupService) Delete(ctx context.Context, opts service.Options
 	for _, pk := range opts.PrimaryKeyValues {
 		id, err := strconv.ParseUint(pk, 10, 32)
 		if err != nil {
-			return errors.New("主键值错误")
+			return errors.New("invalid primary key value")
 		}
 		pks = append(pks, uint(id))
 		pkSet[uint(id)] = struct{}{}
@@ -161,7 +161,7 @@ func (s *AuthAdminGroupService) Delete(ctx context.Context, opts service.Options
 	}
 	for _, id := range pks {
 		if _, joined := ownGroups[id]; joined {
-			return errors.New("不能删除自己所在的分组")
+			return errors.New("cannot delete the group you belong to")
 		}
 	}
 
@@ -179,7 +179,7 @@ func (s *AuthAdminGroupService) Delete(ctx context.Context, opts service.Options
 	// 遍历子级，若子级自身不在待删集合内则视为游离子级
 	for _, id := range childIDs {
 		if _, ok := pkSet[id]; !ok {
-			return errors.New("请先删除子级分组，或使用批量删除")
+			return errors.New("delete child groups first, or use batch delete")
 		}
 	}
 
@@ -329,18 +329,18 @@ func (s *AuthAdminGroupService) validateGroup(ctx context.Context, entity *model
 		return err
 	}
 	if nameExist != nil && strconv.FormatUint(uint64(nameExist.ID), 10) != opts.PrimaryKeyValue {
-		return errors.New("组名已存在")
+		return errors.New("group name already exists")
 	}
 
 	// 上级分组校验
 	if util.FromPtr(entity.Pid) != 0 {
 		strPid := strconv.FormatUint(uint64(*entity.Pid), 10)
 		if strPid == opts.PrimaryKeyValue {
-			return errors.New("上级分组不能是自身")
+			return errors.New("parent group cannot be itself")
 		}
 		if _, err := s.repo.Get(ctx, repository.Options{PrimaryKeyValue: strPid}); err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("上级分组不存在")
+				return errors.New("parent group not found")
 			}
 			return err
 		}
@@ -362,7 +362,7 @@ func (s *AuthAdminGroupService) validateRules(ctx context.Context, entity *model
 	// 通配符仅超管可用
 	if strings.Contains(util.FromPtr(entity.Rules), "*") {
 		if !super {
-			return errors.New("无权设置超级管理员分组")
+			return errors.New("no permission to set the super admin group")
 		}
 
 		// 是超管直接放行
@@ -388,7 +388,7 @@ func (s *AuthAdminGroupService) validateRules(ctx context.Context, entity *model
 	}
 	for _, id := range ruleIDs {
 		if _, ok := ownedSet[id]; !ok {
-			return errors.New("不能授予自己没有的权限规则")
+			return errors.New("cannot grant rules you do not have")
 		}
 	}
 
@@ -416,7 +416,7 @@ func (s *AuthAdminGroupService) ensureSuperGroupRulesUnchanged(ctx context.Conte
 	}
 
 	if util.FromPtr(tri.Model.Rules) != util.FromPtr(existing.Rules) {
-		return errors.New("超级管理组的权限规则不允许修改")
+		return errors.New("permission rules of the super admin group cannot be modified")
 	}
 	return nil
 }
@@ -442,7 +442,7 @@ func (s *AuthAdminGroupService) ensureVisible(ctx context.Context, groupIDs []ui
 	}
 	for _, id := range groupIDs {
 		if _, ok := visibleSet[id]; !ok {
-			return errors.New("无权操作该分组或分组不存在")
+			return errors.New("no permission to operate this group or group not found")
 		}
 	}
 	return nil
@@ -485,7 +485,7 @@ func (s *AuthAdminGroupService) ensurePidNotDescendant(ctx context.Context, pk u
 	// 收集所有子级分组 ID
 	descendants := descendantIDs(all, pk)
 	if slices.Contains(descendants, pid) {
-		return errors.New("上级分组不能是当前分组的下级")
+		return errors.New("parent group cannot be a descendant of the current group")
 	}
 	return nil
 }
@@ -543,7 +543,7 @@ func parseRuleIDs(rules *string) ([]uint, error) {
 		}
 		id, err := strconv.ParseUint(part, 10, 32)
 		if err != nil {
-			return nil, errors.New("权限规则 ID 格式错误")
+			return nil, errors.New("invalid permission rule ID")
 		}
 		ids = append(ids, uint(id))
 	}
