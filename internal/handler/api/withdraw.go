@@ -34,7 +34,7 @@ func (h *WithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 // Rule 提现须知
 //
 // @Summary       提现须知
-// @Description   当前登录代理的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、已维护的收款账号
+// @Description   当前登录代理的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、最新落库的银行卡 / 钱包收款信息（payments）与绑定的平台用户 ID（coin_user_id）
 // @Description   额度取自推广分组配置，未配置按零值下发（最低额 0 表示不设下限、费率 0 表示不收手续费、免审核额度 0 表示该方式一律人工审核）
 // @Tags         withdraw
 // @Produce      json
@@ -92,7 +92,7 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 // Apply 申请提现
 //
 // @Summary       申请提现
-// @Description   提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡与钱包必须已在后台维护收款账号，平台币须提交状态正常的普通用户或主播 ID（不限归属）
+// @Description   提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币须提交状态正常的普通用户或主播 ID（不限归属，仅本笔到账使用）
 // @Description   提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；申请金额不超过对应方式的免审核额度时直接置为已到账
 // @Description   实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请
 // @Tags         withdraw
@@ -101,7 +101,7 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
 // @Param        body  body      dto.WithdrawApplyRequest   true  "提现申请"
-// @Success      200   {object}  withdrawApplyResp          "受理结果；余额不足、收款账号未维护等为 code=1"
+// @Success      200   {object}  withdrawApplyResp          "受理结果；余额不足、收款信息不完整等为 code=1"
 // @Router       /api/user/withdraw/apply [post]
 func (h *WithdrawHandler) Apply(c *gin.Context) {
 	session := requireAgent(c)

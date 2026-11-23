@@ -72,13 +72,16 @@ type WithdrawRule struct {
 }
 
 // WithdrawApplyRequest 业务员端提现申请请求
-// type: bank=银行卡、wallet=钱包、coin=平台币；bank / wallet 使用后台已维护的收款账号，
-// coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属业务员）
+// type: bank=银行卡、wallet=钱包、coin=平台币；coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属），
+// 用户 ID 仅本笔到账使用不落库；bank / wallet 随申请提交收款信息，服务端按 (代理, 方式) 落库并取快照，
+// 未提交时回退使用已维护的收款账号（rule 接口回显的即最新落库信息）
 type WithdrawApplyRequest struct {
-	Type   string  `json:"type" binding:"required,oneof=bank wallet coin" example:"bank"`
-	Amount float64 `json:"amount" binding:"required,gt=0" example:"100"`
-	UserID int64   `json:"user_id" example:"100048"`
-	Memo   string  `json:"memo" binding:"max=255"`
+	Type   string              `json:"type" binding:"required,oneof=bank wallet coin" example:"bank"`
+	Amount float64             `json:"amount" binding:"required,gt=0" example:"100"`
+	UserID int64               `json:"user_id" example:"100048"`
+	Memo   string              `json:"memo" binding:"max=255"`
+	Bank   *AgentPaymentBank   `json:"bank"`   // 银行卡收款信息，type=bank 时提交
+	Wallet *AgentPaymentWallet `json:"wallet"` // 钱包收款信息，type=wallet 时提交
 }
 
 // WithdrawApplyResponse 提现申请结果，Status 口径与提现单一致（0=待审核,1=已到账,2=已驳回,3=到账异常,4=处理中）

@@ -157,24 +157,47 @@ func (s *PromotionAgentWithdrawService) Apply(ctx context.Context, req dto.Agent
 		return err
 	}
 
-	_, err := s.apply(ctx, req.AgentID, req.Type, req.Amount, req.UserID, req.Memo, adminID)
+	_, err := s.apply(ctx, applyRequest{agentID: req.AgentID, typ: req.Type, amount: req.Amount, userID: req.UserID, memo: req.Memo, adminID: adminID})
 	return err
 }
 
-// ApplyByAgent 代理端自助提交提现申请：身份取自登录会话，资金口径与后台代操作完全一致
+// ApplyByAgent 代理端自助提交提现申请：身份取自登录会话，资金口径与后台代操作完全一致；
+// 银行卡 / 钱包收款信息可随申请提交并落库，未提交时回退使用已维护账号
 func (s *PromotionAgentWithdrawService) ApplyByAgent(ctx context.Context, agentID uint, req dto.WithdrawApplyRequest) (*dto.WithdrawApplyResponse, error) {
-	return s.apply(ctx, agentID, req.Type, req.Amount, req.UserID, req.Memo, 0)
+	return s.apply(ctx, applyRequest{
+		agentID: agentID,
+		typ:     req.Type,
+		amount:  req.Amount,
+		userID:  req.UserID,
+		memo:    req.Memo,
+		bank:    req.Bank,
+		wallet:  req.Wallet,
+	})
+}
+
+// applyRequest 提现申请内部入参：bank / wallet 收款信息指针非 nil 表示随本次申请提交，
+// 按 (代理, 方式) 落库并作为本单快照；nil 表示沿用后台已维护的收款账号，后台代操作恒不传
+type applyRequest struct {
+	agentID uint
+	typ     string
+	amount  float64
+	userID  int64
+	memo    string
+	bank    *dto.AgentPaymentBank
+	wallet  *dto.AgentPaymentWallet
+	adminID uint
 }
 
 // apply 提现申请核心：校验方式与额度、生成单号、取收款信息快照，
 // 在同一事务内冻结扣减代理余额并落单，命中免审核额度时直接置为已到账（平台币随后执行加币）
-func (s *PromotionAgentWithdrawService) apply(ctx context.Context, agentID uint, typ string, amount float64, userID int64, memo string, adminID uint) (*dto.WithdrawApplyResponse, error) {
-	typ = strings.TrimSpace(typ)
+func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyRequest) (*dto.WithdrawApplyResponse, error) {
+	agentID, userID, adminID := r.agentID, r.userID, r.adminID
+	typ := strings.TrimSpace(r.typ)
 	if !isWithdrawType(typ) {
 		return nil, errors.New("提现方式不支持")
 	}
 
-	amount = roundMoney(amount)
+	amount := roundMoney(r.amount)
 	if amount <= 0 {
 		return nil, errors.New("提现金额必须大于 0")
 	}
@@ -206,7 +229,7 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, agentID uint,
 		Fee:        fee,
 		RealAmount: realAmount,
 		Status:     model.WithdrawStatusPending,
-		Memo:       strings.TrimSpace(memo),
+		Memo:       strings.TrimSpace(r.memo),
 	}
 
 	// 免审核判定：额度需大于 0，平台币与其他方式分别取各自配置
@@ -220,10 +243,11 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, agentID uint,
 		row.AuditFree = true
 	}
 
-	// 收款信息取申请时的快照：银行卡 / 钱包必须已有后台维护的账号，平台币须是状态正常的普通用户或主播
+	// 收款信息取申请时的快照：银行卡 / 钱包优先用本次提交并落库的信息，未提交时回退后台已维护账号；
+	// 平台币须是状态正常的普通用户或主播
 	switch typ {
 	case model.WithdrawTypeBank:
-		payment, perr := s.agentPayment(ctx, int64(agentID), model.PaymentTypeBank)
+		payment, perr := s.resolveBankPayment(ctx, int64(agentID), r.bank)
 		if perr != nil {
 			return nil, perr
 		}
@@ -231,7 +255,7 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, agentID uint,
 		row.Account = payment.Account
 		row.BankName = payment.BankName
 	case model.WithdrawTypeWallet:
-		payment, perr := s.agentPayment(ctx, int64(agentID), model.PaymentTypeWallet)
+		payment, perr := s.resolveWalletPayment(ctx, int64(agentID), r.wallet)
 		if perr != nil {
 			return nil, perr
 		}
@@ -305,6 +329,53 @@ func (s *PromotionAgentWithdrawService) ListByAgent(ctx context.Context, agentID
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// resolveBankPayment 银行卡收款信息快照：本次申请提交了则校验完整、按 (代理, 方式) 落库并以提交内容为快照，
+// 未提交时回退后台已维护账号。账号写入独立于单据资金事务：后续冻结失败时账号已更新，不随单回滚
+func (s *PromotionAgentWithdrawService) resolveBankPayment(ctx context.Context, agentID int64, in *dto.AgentPaymentBank) (*model.PromotionAgentPayment, error) {
+	if in == nil {
+		return s.agentPayment(ctx, agentID, model.PaymentTypeBank)
+	}
+	payee := strings.TrimSpace(in.PayeeName)
+	account := strings.TrimSpace(in.Account)
+	bankName := strings.TrimSpace(in.BankName)
+	if payee == "" || account == "" || bankName == "" {
+		return nil, errors.New("银行卡提现需完整填写收款人姓名、收款账号、收款银行名称")
+	}
+	row := &model.PromotionAgentPayment{
+		AgentID:   agentID,
+		Type:      model.PaymentTypeBank,
+		PayeeName: payee,
+		Account:   account,
+		BankName:  bankName,
+	}
+	if err := upsertAgentPayment(ctx, s.paymentRepo.DB().WithContext(ctx), row, []string{"payee_name", "account", "bank_name", "updated_at"}); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// resolveWalletPayment 钱包收款信息快照，口径与 resolveBankPayment 一致
+func (s *PromotionAgentWithdrawService) resolveWalletPayment(ctx context.Context, agentID int64, in *dto.AgentPaymentWallet) (*model.PromotionAgentPayment, error) {
+	if in == nil {
+		return s.agentPayment(ctx, agentID, model.PaymentTypeWallet)
+	}
+	currency := strings.TrimSpace(in.Currency)
+	address := strings.TrimSpace(in.Address)
+	if currency == "" || address == "" {
+		return nil, errors.New("钱包提现需完整填写币种与交易地址")
+	}
+	row := &model.PromotionAgentPayment{
+		AgentID:  agentID,
+		Type:     model.PaymentTypeWallet,
+		Currency: currency,
+		Address:  address,
+	}
+	if err := upsertAgentPayment(ctx, s.paymentRepo.DB().WithContext(ctx), row, []string{"currency", "address", "updated_at"}); err != nil {
+		return nil, err
+	}
+	return row, nil
 }
 
 // agentPayment 取代理指定方式的收款账号，未维护或信息不完整时返回可读错误
