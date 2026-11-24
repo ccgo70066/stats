@@ -32,9 +32,10 @@ const coinLogCommentPrefixAgent = "代理提现到账："
 
 // PromotionAgentWithdrawService 代理收益提现服务：后台代操作申请 + 列表 + 状态审核
 //
-// 资金口径完全对齐业务员提现：
+// 资金口径对齐业务员提现，仅平台币多送一项为代理端特有：
 //   - 申请即冻结：后台代提交时同事务扣减代理余额并写一条负数收益变动日志，驳回时原额退回；
 //   - 免审核：申请金额不超过对应方式的免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；
+//   - 平台币不收手续费并按配置 amount_rate 多送，到账金额即单据的实际到账金额，余额冻结与驳回退回仍按申请金额；
 //   - 平台币到账需写业务库，跨库无法与主库同事务，故先把单据占位为「处理中」再执行加币（按单号幂等），
 //     成功后置为已到账，失败落「到账异常」，后台可重发到账或驳回退回
 //
@@ -74,6 +75,7 @@ func (s *PromotionAgentWithdrawService) loadRule(ctx context.Context) (*withdraw
 		configKeyWithdrawFeeRate,
 		configKeyAuditFreeAmount,
 		configKeyAuditFreeGsAmount,
+		configKeyAmountRate,
 	})
 	if err != nil {
 		return nil, err
@@ -91,6 +93,7 @@ func (s *PromotionAgentWithdrawService) loadRule(ctx context.Context) (*withdraw
 		FeeRate:       pick(configKeyWithdrawFeeRate),
 		AuditFreeBank: pick(configKeyAuditFreeAmount),
 		AuditFreeCoin: pick(configKeyAuditFreeGsAmount),
+		AmountRate:    pick(configKeyAmountRate),
 	}, nil
 }
 
@@ -212,6 +215,12 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 
 	fee := roundMoney(amount * rule.FeeRate / 100)
 	realAmount := roundMoney(amount - fee)
+	// 平台币不扣手续费且按配置比例多送：到账 = 申请金额 × (1 + amount_rate)。
+	// 赠送只体现在单据的实际到账金额上，余额冻结与退回仍按申请金额，多出的部分由平台承担
+	if typ == model.WithdrawTypeCoin {
+		fee = 0
+		realAmount = roundMoney(amount * (1 + rule.AmountRate))
+	}
 	if realAmount <= 0 {
 		return nil, errors.New("net amount after fee must be greater than 0")
 	}

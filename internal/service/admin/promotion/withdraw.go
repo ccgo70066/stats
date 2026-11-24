@@ -31,6 +31,7 @@ const (
 	configKeyWithdrawFeeRate   = "withdraw_fee_rate"
 	configKeyAuditFreeAmount   = "audit_free_amount"
 	configKeyAuditFreeGsAmount = "audit_free_gs_amount"
+	configKeyAmountRate        = "amount_rate" // 平台币提现多送比例，仅代理端提现取用
 )
 
 // 提现审核动作
@@ -122,6 +123,7 @@ type withdrawRule struct {
 	FeeRate       float64 // 手续费百分比，0 表示不收手续费
 	AuditFreeBank float64 // 银行卡 / 钱包免审核额度
 	AuditFreeCoin float64 // 平台币免审核额度
+	AmountRate    float64 // 平台币多送比例（小数，0.35 即多送 35%），仅代理端落单时使用
 }
 
 // Rule 业务员端提现须知：规则 + 当前可提现余额 + 已维护的收款账号 + 绑定的平台用户
