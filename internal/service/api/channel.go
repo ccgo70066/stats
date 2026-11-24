@@ -102,6 +102,13 @@ func (s *AgentService) Profile(ctx context.Context, agentID uint) (*dto.AgentPro
 	return profile, nil
 }
 
+// SwitchLang 将代理选择的界面语言写入 promotion_agent.lang
+func (s *AgentService) SwitchLang(ctx context.Context, agentID uint, lang string) error {
+	return s.agentRepo.Update(ctx, map[string]any{"lang": lang}, repository.Options{
+		PrimaryKeyValue: strconv.FormatUint(uint64(agentID), 10),
+	})
+}
+
 // BalanceLogs 本代理收益变动记录，按 ID 倒序分页
 func (s *AgentService) BalanceLogs(ctx context.Context, agentID uint, page, limit int) ([]model.PromotionAgentBalancelog, int64, error) {
 	page, limit = normalizePage(page, limit)

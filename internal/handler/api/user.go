@@ -27,6 +27,7 @@ func (h *AgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 	authed := group.Group("", middleware.AgentAuth())
 	authed.GET("/user/stats", h.Stats)
 	authed.GET("/user/profile", h.Profile)
+	authed.POST("/user/switch_lang", h.SwitchLang)
 	authed.POST("/user/balance_log/list", h.BalanceLogs)
 	authed.POST("/user/score_log/list", h.ScoreLogs)
 	authed.POST("/user/recharge/list", h.Recharges)
@@ -174,6 +175,37 @@ func (h *AgentHandler) Recharges(c *gin.Context) {
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
+}
+
+// SwitchLang 切换代理界面语言
+//
+//	@Summary		切换语言
+//	@Description	将前端选择的界面语言写入代理记录（promotion_agent.lang），语言标识仅支持 zh-cn / en
+//	@Tags			user
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header	string					true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.AgentSwitchLangRequest	true	"语言标识"
+//	@Success		200				{object}	Envelope					"code=0 表示写入成功"
+//	@Router			/api/user/switch_lang [post]
+func (h *AgentHandler) SwitchLang(c *gin.Context) {
+	session := requireAgent(c)
+	if session == nil {
+		return
+	}
+
+	var req dto.AgentSwitchLangRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		return
+	}
+
+	if err := h.svc.SwitchLang(c.Request.Context(), session.ID, req.Lang); err != nil {
+		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
+		return
+	}
+	httpx.Success(c)
 }
 
 // requireAgent 取代理会话，缺失时统一响应未登录并返回 nil（中间件已拦截，此处仅为兜底防御）

@@ -22,6 +22,7 @@ type PromotionAgent struct {
 	TotalRecharge    *float64          `gorm:"comment:累计充值;type:decimal(25,2);default:0.00" json:"total_recharge"`
 	TotalCount       *int              `gorm:"comment:累计人数;type:int;default:0" json:"total_count"`
 	Remark           string            `gorm:"comment:备注;type:text;not null" json:"remark"`
+	Lang             string            `gorm:"comment:界面语言;type:varchar(20);not null;default:''" json:"lang"`
 	Status           bool              `gorm:"comment:状态;type:tinyint(1);not null;default:1" json:"status"`
 	CreatedAt        *time.Time        `gorm:"comment:创建时间;type:datetime(3)" json:"created_at"`
 }

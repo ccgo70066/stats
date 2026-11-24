@@ -27,6 +27,11 @@ type AgentLoginResponse struct {
 	Avatar    string `json:"avatar"`
 }
 
+// AgentSwitchLangRequest 代理端切换语言请求，Lang 为界面语言标识（与前端 LangKey 口径一致）
+type AgentSwitchLangRequest struct {
+	Lang string `json:"lang" binding:"required,oneof=en ru de es pt" example:"en"`
+}
+
 // AgentProfile 代理资料（代理中心首页），指针字段已归一为零值，便于前端直接消费
 type AgentProfile struct {
 	ID            uint    `json:"id"`
