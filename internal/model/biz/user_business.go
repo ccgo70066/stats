@@ -25,7 +25,7 @@ const (
 	MaxRedLevel  = 10 // 出红功能最高每 10 次必出红
 )
 
-// DefaultAnchorPowers 返回新主播的默认权限：功能开关全开（不走沉底除外），档位与出红均未设置
+// DefaultAnchorPowers 返回新主播的默认权限：功能开关全开（不走沉底与取回除外），档位与出红均未设置
 func DefaultAnchorPowers() AnchorPowers {
 	return AnchorPowers{
 		BaseBoxPower:      1,
@@ -33,7 +33,7 @@ func DefaultAnchorPowers() AnchorPowers {
 		BoxBottomPower:    0,
 		BattleBottomPower: 0,
 		RollPower:         1,
-		RecoveryPower:     1,
+		RecoveryPower:     0,
 	}
 }
 

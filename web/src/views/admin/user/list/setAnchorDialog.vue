@@ -108,7 +108,7 @@ const powerItems = computed<PowerItem[]>(() => [
     { key: 'recovery_power', label: t('user.list.powerRecovery'), toggle: { on: t('user.list.optYes'), off: t('user.list.optNo') } },
 ])
 
-// 默认值与后端 DefaultAnchorPowers 保持一致：开关全开（不走沉底除外），档位与出红未设置
+// 默认值与后端 DefaultAnchorPowers 保持一致：开关全开（不走沉底与取回除外），档位与出红未设置
 const defaultPowers = (): UserAnchorPowers => ({
     base_box_power: 1,
     box_play_level: 0,
@@ -122,7 +122,7 @@ const defaultPowers = (): UserAnchorPowers => ({
     battle_bottom_power: 0,
     amount_level: 0,
     roll_power: 1,
-    recovery_power: 1,
+    recovery_power: 0,
 })
 
 const powers = reactive<UserAnchorPowers>(defaultPowers())
@@ -144,6 +144,9 @@ watch(
             const value = source[key]
             powers[key] = typeof value == 'number' ? value : defaults[key]
         }
+
+        // 普通用户设置为主播时取回功能强制关闭（不沿用历史列值）；已是主播调整权限时仍回显存值
+        if (!isAnchor.value) powers.recovery_power = 0
     }
 )
 
