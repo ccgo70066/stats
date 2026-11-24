@@ -34,14 +34,14 @@ func (h *AgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 // Stats 代理统计概览
 //
-// @Summary       代理统计
-// @Description   当前登录代理的统计概览：今日 / 昨日新增用户数（按加入时间）、名下总用户数、总收益、总提现（已到账）、在途提现（待审核 / 到账异常 / 处理中）、当前可提现余额、当前代理等级、配置表 amount_rate 的值
-// @Tags         user
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Success      200   {object}  statsResp  "统计数据；查询失败时 code=1"
-// @Router       /api/user/stats [get]
+//	@Summary		代理统计
+//	@Description	当前登录代理的统计概览：今日 / 昨日新增用户数（按加入时间）、名下总用户数、总收益、总提现（已到账）、在途提现（待审核 / 到账异常 / 处理中）、当前可提现余额、当前代理等级、配置表 amount_rate 的值
+//	@Tags			user
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string		true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Success		200				{object}	statsResp	"统计数据；查询失败时 code=1"
+//	@Router			/api/user/stats [get]
 func (h *AgentHandler) Stats(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -58,14 +58,14 @@ func (h *AgentHandler) Stats(c *gin.Context) {
 
 // Profile 代理资料
 //
-// @Summary       代理资料
-// @Description   当前登录代理的资料：编码/所属业务员/推广链接/余额/积分/等级/累计收益等，含所属公司与业务部门名称
-// @Tags         user
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Success      200   {object}  profileResp  "资料数据；代理记录不存在时 code=1"
-// @Router       /api/user/profile [get]
+//	@Summary		代理资料
+//	@Description	当前登录代理的资料：编码/所属业务员/推广链接/余额/积分/等级/累计收益等，含所属公司与业务部门名称
+//	@Tags			user
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string		true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Success		200				{object}	profileResp	"资料数据；代理记录不存在时 code=1"
+//	@Router			/api/user/profile [get]
 func (h *AgentHandler) Profile(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -82,16 +82,16 @@ func (h *AgentHandler) Profile(c *gin.Context) {
 
 // BalanceLogs 本代理收益变动记录
 //
-// @Summary       收益变动记录
-// @Description   本代理的收益变动日志，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
-// @Tags         user
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.ApiPageRequest   true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）"
-// @Success      200   {object}  balanceListResp      "列表数据"
-// @Router       /api/user/balance_log/list [post]
+//	@Summary		收益变动记录
+//	@Description	本代理的收益变动日志，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
+//	@Tags			user
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string				true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.ApiPageRequest	true	"分页参数（page 缺省 1，limit 缺省 10、上限 100）"
+//	@Success		200				{object}	balanceListResp		"列表数据"
+//	@Router			/api/user/balance_log/list [post]
 func (h *AgentHandler) BalanceLogs(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -114,16 +114,16 @@ func (h *AgentHandler) BalanceLogs(c *gin.Context) {
 
 // ScoreLogs 本代理积分变动记录
 //
-// @Summary       积分变动记录
-// @Description   本代理的积分变动日志（充值结算分成、人工调整等），按 ID 倒序分页
-// @Tags         user
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.ApiPageRequest   true  "分页参数"
-// @Success      200   {object}  scoreListResp        "列表数据"
-// @Router       /api/user/score_log/list [post]
+//	@Summary		积分变动记录
+//	@Description	本代理的积分变动日志（充值结算分成、人工调整等），按 ID 倒序分页
+//	@Tags			user
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string				true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.ApiPageRequest	true	"分页参数"
+//	@Success		200				{object}	scoreListResp		"列表数据"
+//	@Router			/api/user/score_log/list [post]
 func (h *AgentHandler) ScoreLogs(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -146,16 +146,16 @@ func (h *AgentHandler) ScoreLogs(c *gin.Context) {
 
 // Recharges 本代理名下用户充值记录
 //
-// @Summary       名下用户充值记录
-// @Description   本代理名下普通用户与主播的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
-// @Tags         user
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.ApiPageRequest   true  "分页参数"
-// @Success      200   {object}  rechargeListResp     "列表数据（数据源为外部业务库）"
-// @Router       /api/user/recharge/list [post]
+//	@Summary		名下用户充值记录
+//	@Description	本代理名下普通用户与主播的充值记录，仅呈现支付成功订单，与后台对账口径一致；按订单创建时间倒序分页
+//	@Tags			user
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string				true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.ApiPageRequest	true	"分页参数"
+//	@Success		200				{object}	rechargeListResp	"列表数据（数据源为外部业务库）"
+//	@Router			/api/user/recharge/list [post]
 func (h *AgentHandler) Recharges(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {

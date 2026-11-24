@@ -9,16 +9,16 @@ import (
 
 // Swagger 通用信息与安全定义（不带 @Router 的注解块会被 swag 识别为文档头部信息）
 //
-// @title                         代理端 API（/api）
-// @version                       1.0
-// @description                   代理端接口文档：三方登录 / 注销 / 代理资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
-// @description                   统一响应体 {code, message, time, data}，HTTP 恒为 200：code=0 成功、code=1 业务失败；
-// @description                   业务码 401 表示未登录（data.type=need_login），需携带 Authorization: Bearer <token> 访问受保护接口。
-// @BasePath                      /
-// @securityDefinitions.apikey    BearerAuth
-// @in                            header
-// @name                          Authorization
-// @description                   Bearer 认证，请求头格式：Authorization: Bearer <token>
+//	@title						代理端 API（/api）
+//	@version					1.0
+//	@description				代理端接口文档：三方登录 / 注销 / 代理资料 / 收益与积分变动 / 名下用户充值记录 / 提现申请与历史。
+//	@description				统一响应体 {code, message, time, data}，HTTP 恒为 200：code=0 成功、code=1 业务失败；
+//	@description				业务码 401 表示未登录（data.type=need_login），需携带 Authorization: Bearer <token> 访问受保护接口。
+//	@BasePath					/
+//	@securityDefinitions.apikey	BearerAuth
+//	@in							header
+//	@name						Authorization
+//	@description				Bearer 认证，请求头格式：Authorization: Bearer <token>
 func swaggerDoc() {}
 
 // Envelope 统一响应体（无 data 场景）

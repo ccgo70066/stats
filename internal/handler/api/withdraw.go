@@ -33,15 +33,15 @@ func (h *WithdrawHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 // Rule 提现须知
 //
-// @Summary       提现须知
-// @Description   当前登录代理的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、最新落库的银行卡 / 钱包收款信息（payments）与绑定的平台用户 ID（coin_user_id）
-// @Description   额度取自推广分组配置，未配置按零值下发（最低额 0 表示不设下限、费率 0 表示不收手续费、免审核额度 0 表示该方式一律人工审核）
-// @Tags         withdraw
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Success      200   {object}  withdrawRuleResp  "须知数据"
-// @Router       /api/user/withdraw/rule [get]
+//	@Summary		提现须知
+//	@Description	当前登录代理的提现前置信息：可提现余额、单笔最低提现额、手续费百分比、银行卡/钱包与平台币的免审核额度、最新落库的银行卡 / 钱包收款信息（payments）与绑定的平台用户 ID（coin_user_id）
+//	@Description	额度取自推广分组配置，未配置按零值下发（最低额 0 表示不设下限、费率 0 表示不收手续费、免审核额度 0 表示该方式一律人工审核）
+//	@Tags			withdraw
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string				true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Success		200				{object}	withdrawRuleResp	"须知数据"
+//	@Router			/api/user/withdraw/rule [get]
 func (h *WithdrawHandler) Rule(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -58,17 +58,17 @@ func (h *WithdrawHandler) Rule(c *gin.Context) {
 
 // Users 平台币提现的目标用户检索
 //
-// @Summary       提现用户检索
-// @Description   平台币提现时检索到账用户，返回全量用户中状态正常的普通用户与主播（不限归属业务员），最多 20 条
-// @Description   键值同时模糊匹配用户 ID 与昵称（整型 ID 先转文本再比较）
-// @Tags         withdraw
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.WithdrawUserSearchRequest   true  "检索键值"
-// @Success      200   {object}  withdrawUserListResp            "候选用户列表"
-// @Router       /api/user/withdraw/user/list [post]
+//	@Summary		提现用户检索
+//	@Description	平台币提现时检索到账用户，返回全量用户中状态正常的普通用户与主播（不限归属业务员），最多 20 条
+//	@Description	键值同时模糊匹配用户 ID 与昵称（整型 ID 先转文本再比较）
+//	@Tags			withdraw
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string							true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.WithdrawUserSearchRequest	true	"检索键值"
+//	@Success		200				{object}	withdrawUserListResp			"候选用户列表"
+//	@Router			/api/user/withdraw/user/list [post]
 func (h *WithdrawHandler) Users(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -91,18 +91,18 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 
 // Apply 申请提现
 //
-// @Summary       申请提现
-// @Description   提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币须提交状态正常的普通用户或主播 ID（不限归属，仅本笔到账使用）
-// @Description   提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；申请金额不超过对应方式的免审核额度时直接置为已到账
-// @Description   实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请
-// @Tags         withdraw
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.WithdrawApplyRequest   true  "提现申请"
-// @Success      200   {object}  withdrawApplyResp          "受理结果；余额不足、收款信息不完整等为 code=1"
-// @Router       /api/user/withdraw/apply [post]
+//	@Summary		申请提现
+//	@Description	提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币须提交状态正常的普通用户或主播 ID（不限归属，仅本笔到账使用）
+//	@Description	提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；申请金额不超过对应方式的免审核额度时直接置为已到账
+//	@Description	实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请
+//	@Tags			withdraw
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string						true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.WithdrawApplyRequest	true	"提现申请"
+//	@Success		200				{object}	withdrawApplyResp			"受理结果；余额不足、收款信息不完整等为 code=1"
+//	@Router			/api/user/withdraw/apply [post]
 func (h *WithdrawHandler) Apply(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
@@ -125,19 +125,19 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 
 // List 本代理提现历史
 //
-// @Summary       提现历史
-// @Description   本代理的提现单列表，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
-// @Description   可选过滤：type 提现方式（bank=银行卡、wallet=钱包、coin=平台币）、status 状态档位（applying=申请中、success=成功、failed=失败、rejected=拒绝）、date 日期档位（current_month=当月、last_month=上一个月、recent_3months=近三月），空值不过滤
-// @Description   状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）；档位映射：applying→0、success→1、failed→3、rejected→2
-// @Description   日期区间按服务端本地时区的自然月切分（左闭右开）：当月=本月一号零点起，上一个月=上月整月，近三月=含本月的三个自然月
-// @Tags         withdraw
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        Authorization  header    string  true  "登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）" default(Bearer YOUR_TOKEN)
-// @Param        body  body      dto.WithdrawListRequest    true  "分页参数（page 缺省 1，limit 缺省 10、上限 100）与过滤条件"
-// @Success      200   {object}  withdrawListResp      "列表数据"
-// @Router       /api/user/withdraw/list [post]
+//	@Summary		提现历史
+//	@Description	本代理的提现单列表，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
+//	@Description	可选过滤：type 提现方式（bank=银行卡、wallet=钱包、coin=平台币）、status 状态档位（applying=申请中、success=成功、failed=失败、rejected=拒绝）、date 日期档位（current_month=当月、last_month=上一个月、recent_3months=近三月），空值不过滤
+//	@Description	状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）；档位映射：applying→0、success→1、failed→3、rejected→2
+//	@Description	日期区间按服务端本地时区的自然月切分（左闭右开）：当月=本月一号零点起，上一个月=上月整月，近三月=含本月的三个自然月
+//	@Tags			withdraw
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			Authorization	header		string					true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			body			body		dto.WithdrawListRequest	true	"分页参数（page 缺省 1，limit 缺省 10、上限 100）与过滤条件"
+//	@Success		200				{object}	withdrawListResp		"列表数据"
+//	@Router			/api/user/withdraw/list [post]
 func (h *WithdrawHandler) List(c *gin.Context) {
 	session := requireAgent(c)
 	if session == nil {
