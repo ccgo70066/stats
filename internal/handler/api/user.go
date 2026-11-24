@@ -185,7 +185,7 @@ func (h *AgentHandler) Recharges(c *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			Authorization	header	string					true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
+//	@Param			Authorization	header		string						true	"登录令牌，需带 Bearer 前缀（Bearer + 空格 + 令牌）"	default(Bearer YOUR_TOKEN)
 //	@Param			body			body		dto.AgentSwitchLangRequest	true	"语言标识"
 //	@Success		200				{object}	Envelope					"code=0 表示写入成功"
 //	@Router			/api/user/switch_lang [post]
