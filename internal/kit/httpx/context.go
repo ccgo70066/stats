@@ -66,8 +66,11 @@ func UserAgent(c *gin.Context) string {
 }
 
 // Language 返回当前请求的语言标识
-// 优先取 language 头（前端按用户选择的界面语言下发），为空时回退 Accept-Language 的第一个语言标签
+// 优先取 lang 头，为空时回退历史 language 头，仍为空则回退 Accept-Language 的第一个语言标签
 func Language(c *gin.Context) string {
+	if lang := c.GetHeader("lang"); lang != "" {
+		return strings.ToLower(strings.TrimSpace(lang))
+	}
 	if lang := c.GetHeader("language"); lang != "" {
 		return strings.ToLower(strings.TrimSpace(lang))
 	}

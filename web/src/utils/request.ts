@@ -153,7 +153,7 @@ instance.interceptors.request.use(
         }
 
         // 下发当前界面语言，供后端返回多语言相关内容（如菜单规则标题）
-        config.headers.set('language', useConfig().lang.active)
+        config.headers.set('lang', useConfig().lang.active)
 
         // 自定义后台入口支持: 将请求 URL 中的 /admin 前缀替换为实际配置的后台路径
         if (opts.replaceCustomAdminPath !== false && adminBaseRoutePath !== '/admin' && /^\/admin\//.test(config.url!)) {
