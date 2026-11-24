@@ -32,12 +32,12 @@ optNo: 否
 optClose: 关闭
 optOpen: 开启
 powerBaseBox: 开箱功能
-powerBoxLevel: 开箱出红档位
-powerBoxLevel2: 开箱出金档位
+powerBoxLevel: 开箱出金档位
+powerBoxLevel2: 开箱出红档位
 powerBoxLevel3: 开箱出紫档位
 powerBattle: 对战功能
-powerBattleLevel: 对战出红档位
-powerBattleLevel2: 对战出金档位
+powerBattleLevel: 对战出金档位
+powerBattleLevel2: 对战出红档位
 powerBattleLevel3: 对战出紫档位
 powerBoxBottom: 开箱不走沉底
 powerBattleBottom: 对战不走沉底
