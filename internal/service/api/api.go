@@ -4,6 +4,8 @@
 package api
 
 import (
+	"strings"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -13,6 +15,18 @@ func whereScope(cond string, args ...any) func(*gorm.Statement) {
 	return func(stmt *gorm.Statement) {
 		stmt.AddClause(clause.Where{Exprs: []clause.Expression{gorm.Expr(cond, args...)}})
 	}
+}
+
+// agentLangs 代理端支持的界面语言集合，与前端 LangKey 口径一致
+var agentLangs = map[string]struct{}{"zh": {}, "en": {}, "ru": {}, "de": {}, "es": {}, "pt": {}}
+
+// normalizeAgentLang 归一并校验语言标识（头部传入可能带大小写 / 空白差异），不支持时返回空串
+func normalizeAgentLang(raw string) string {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	if _, ok := agentLangs[v]; ok {
+		return v
+	}
+	return ""
 }
 
 // normalizePage 归一分页参数，口径与泛型基类一致（首页 1、默认每页 10、单页上限 100）

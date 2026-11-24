@@ -39,8 +39,9 @@ func NewAuthService(agentRepo *repoPromotion.PromotionAgentRepository, userThird
 }
 
 // Login 以三方 openid 登录：查业务库第三方绑定表取 openid 绑定的平台用户 ID，
-// 再校验主库存在绑定该用户 ID 的代理，命中即签发代理端登录令牌
-func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLoginResponse, error) {
+// 再校验主库存在绑定该用户 ID 的代理，命中即签发代理端登录令牌；
+// lang 取自请求头，为有效界面语言时随登录写入代理记录，为空或无效时保留原值
+func (s *AuthService) Login(ctx context.Context, openid, lang string) (*dto.AgentLoginResponse, error) {
 	openid = strings.TrimSpace(openid)
 
 	userID, err := s.userThirdRepo.GetUserIDByOpenID(ctx, openid)
@@ -60,6 +61,15 @@ func (s *AuthService) Login(ctx context.Context, openid string) (*dto.AgentLogin
 	}
 	if !agent.Status {
 		return nil, errors.New("account has been disabled")
+	}
+
+	// 界面语言随登录同步落库，仅写入有效值
+	if v := normalizeAgentLang(lang); v != "" {
+		if err := s.agentRepo.Update(ctx, map[string]any{"lang": v}, repository.Options{
+			PrimaryKeyValue: strconv.FormatUint(uint64(agent.ID), 10),
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	// 签发令牌（UUID v7，与管理员登录口径一致；入库前由 token 服务做 SHA256）

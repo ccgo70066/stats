@@ -29,10 +29,12 @@ func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
 //
 //	@Summary		三方登录
 //	@Description	按 openid 查业务库第三方绑定表取平台用户 ID，命中主库绑定该用户的代理后签发登录令牌，
-//	@Description	后续请求携带 Authorization: Bearer <token>；openid_response 为透传参数，暂不校验
+//	@Description	后续请求携带 Authorization: Bearer <token>；openid_response 为透传参数，暂不校验；
+//	@Description	请求头 lang（zh-cn / en）为有效界面语言时，随登录写入代理记录的 lang 字段
 //	@Tags			auth
 //	@Accept			json
 //	@Produce		json
+//	@Param			lang	header	string				false	"界面语言（zh-cn / en），有效时随登录写入代理记录"
 //	@Param			body	body		dto.AgentLoginRequest	true	"三方 openid + 透传响应参数"
 //	@Success		200		{object}	loginResp				"登录成功；业务失败时 code=1（第三方账号未绑定 / 无登录权限 / 账号已禁用）"
 //	@Router			/api/auth/login [post]
@@ -43,7 +45,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.svc.Login(c.Request.Context(), req.OpenID)
+	resp, err := h.svc.Login(c.Request.Context(), req.OpenID, c.GetHeader("lang"))
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage(err.Error()))
 		return
