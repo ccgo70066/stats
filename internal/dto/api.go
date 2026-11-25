@@ -83,7 +83,7 @@ type WithdrawRule struct {
 }
 
 // WithdrawApplyRequest 业务员端提现申请请求
-// type: bank=银行卡、wallet=钱包、coin=平台币；coin 必须提交目标用户 ID（全量用户，限状态正常的普通用户与主播，不限归属），
+// type: bank=银行卡、wallet=钱包、coin=平台币；coin 的 user_id 可选，未提交时默认取代理绑定的平台用户（全量用户，限状态正常的普通用户与主播，不限归属），
 // 用户 ID 仅本笔到账使用不落库；bank / wallet 随申请提交收款信息，服务端按 (代理, 方式) 落库并取快照，
 // 未提交时回退使用已维护的收款账号（rule 接口回显的即最新落库信息）
 type WithdrawApplyRequest struct {
