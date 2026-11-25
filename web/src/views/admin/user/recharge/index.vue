@@ -192,7 +192,7 @@ const tableManager = useTableManager({
                 label: t('user.recharge.isReorder'),
                 prop: 'is_reorder',
                 align: 'center',
-                operator: 'eq',
+                operator: 'IN',
                 sortable: false,
                 width: 100,
                 render: 'tag',

@@ -573,6 +573,9 @@ export function useTableManager(opts: UseTableManagerOptions): TableManagerInsta
                 } else if (field[key].operator == 'NULL' || field[key].operator == 'NOT NULL') {
                     // 复选框
                     form[prop] = false
+                } else if (field[key].operator == 'IN' || field[key].operator == 'NOT IN') {
+                    // 多选下拉：模型须为数组，否则 el-select multiple 绑定异常
+                    form[prop] = []
                 } else {
                     // 普通文本框
                     form[prop] = ''
