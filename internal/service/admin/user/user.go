@@ -56,19 +56,11 @@ func NewService(repo *repoUser.UserRepository, logRepo *repoUser.UserBusinessLog
 	}
 }
 
-// ListRows 用户列表：按数据权限限定可见业务员，再从主库补全业务员/业务部门/公司名称
+// ListRows 用户列表：所有角色不做数据权限范围控制，可查看包含空渠道在内的所有用户，
+// 再从主库补全业务员/业务部门/公司名称
 // 返回的是跨库拼接的行数据（dto.UserRow），方法名避开基类的 List，以免破坏 IService 的接口实现
 func (s *Service) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRow, int64, error) {
-	codes, unrestricted, err := s.visibleChannelCodes(ctx, adminID)
-	if err != nil {
-		return nil, 0, err
-	}
-	// 非超管且无任何可见业务员时直接返回空集，无需查询业务库
-	if !unrestricted && len(codes) == 0 {
-		return []dto.UserRow{}, 0, nil
-	}
-
-	groups, err := s.buildFilters(ctx, opts.Wheres, codes, unrestricted)
+	groups, err := s.buildFilters(ctx, opts.Wheres, nil, true)
 	if err != nil {
 		return nil, 0, err
 	}
