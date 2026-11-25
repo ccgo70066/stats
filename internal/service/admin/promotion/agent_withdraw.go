@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,17 +26,17 @@ import (
 
 // coinLogCommentPrefixAgent 平台币到账写业务库资金明细的备注前缀（代理提现专用），内含提现单号；
 // 与业务员提现前缀区分，保证两类单据即便单号相同、目标用户相同也不会互相幂等命中
-// 重发到账时据此判重，保证同一单不会二次加币
+// 现仅用于驳回前校验历史单是否已实际加币
 const coinLogCommentPrefixAgent = "代理提现到账："
 
 // PromotionAgentWithdrawService 代理收益提现服务：后台代操作申请 + 列表 + 状态审核
 //
 // 资金口径对齐业务员提现，仅平台币多送一项为代理端特有：
 //   - 申请即冻结：后台代提交时同事务扣减代理余额并写一条负数收益变动日志，驳回时原额退回；
-//   - 免审核：申请金额不超过对应方式的免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；
+//   - 免审核仅对银行卡 / 钱包生效：申请金额不超过免审核额度即直接置为已到账，额度为 0 或未配置一律走人工审核；平台币一律进入待审核；
 //   - 平台币不收手续费并按配置 amount_rate 多送，到账金额即单据的实际到账金额，余额冻结与驳回退回仍按申请金额；
-//   - 平台币到账需写业务库，跨库无法与主库同事务，故先把单据占位为「处理中」再执行加币（按单号幂等），
-//     成功后置为已到账，失败落「到账异常」，后台可重发到账或驳回退回
+//   - 到账只推进单据状态（先占位「处理中」再置为已到账，防并发双重处理），stats 端不再写业务库加币，
+//     平台币加币由业务系统按单据自行处理
 //
 // 数据权限口径复用业务员服务：提现单按申请时的业务部门归属快照（promoter_id）判定，与代理列表一致
 type PromotionAgentWithdrawService struct {
@@ -160,7 +159,7 @@ func (s *PromotionAgentWithdrawService) Apply(ctx context.Context, req dto.Agent
 		return err
 	}
 
-	_, err := s.apply(ctx, applyRequest{agentID: req.AgentID, typ: req.Type, amount: req.Amount, userID: req.UserID, memo: req.Memo, adminID: adminID})
+	_, err := s.apply(ctx, applyRequest{agentID: req.AgentID, typ: req.Type, amount: req.Amount, userID: req.UserID, memo: req.Memo})
 	return err
 }
 
@@ -188,13 +187,13 @@ type applyRequest struct {
 	memo    string
 	bank    *dto.AgentPaymentBank
 	wallet  *dto.AgentPaymentWallet
-	adminID uint
 }
 
 // apply 提现申请核心：校验方式与额度、生成单号、取收款信息快照，
-// 在同一事务内冻结扣减代理余额并落单，命中免审核额度时直接置为已到账（平台币随后执行加币）
+// 在同一事务内冻结扣减代理余额并落单；银行卡 / 钱包命中免审核额度时直接置为已到账，
+// 平台币一律进入待审核，由后台审核推进状态
 func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyRequest) (*dto.WithdrawApplyResponse, error) {
-	agentID, userID, adminID := r.agentID, r.userID, r.adminID
+	agentID, userID := r.agentID, r.userID
 	typ := strings.TrimSpace(r.typ)
 	if !isWithdrawType(typ) {
 		return nil, errors.New("unsupported withdrawal method")
@@ -241,12 +240,8 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 		Memo:       strings.TrimSpace(r.memo),
 	}
 
-	// 免审核判定：额度需大于 0，平台币与其他方式分别取各自配置
-	threshold := rule.AuditFreeBank
-	if typ == model.WithdrawTypeCoin {
-		threshold = rule.AuditFreeCoin
-	}
-	auditFree := threshold > 0 && amount <= threshold
+	// 免审核判定仅对银行卡 / 钱包生效且额度需大于 0；平台币提现取消免审核直发，一律进入待审核
+	auditFree := typ != model.WithdrawTypeCoin && rule.AuditFreeBank > 0 && amount <= rule.AuditFreeBank
 	if auditFree {
 		row.Status = model.WithdrawStatusPaid
 		row.AuditFree = true
@@ -282,20 +277,6 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 	balanceAfter, err := s.freeze(ctx, &row, auditFree)
 	if err != nil {
 		return nil, err
-	}
-
-	// 免审核的平台币提现即时到账，业务库写入失败则回落「到账异常」，可在后台重发
-	if auditFree && typ == model.WithdrawTypeCoin {
-		if cerr := s.creditCoin(ctx, &row, adminID); cerr != nil {
-			// 单据与冻结金额已落库，本笔提现已被受理：失败只影响到账状态，仍返回受理成功并带上异常状态，
-			// 避免把「已受理」误读成「申请失败」而重复提交，导致同一笔资金被重复冻结
-			log.Printf("代理提现单 %s 免审核发放平台币失败: %v", row.WithdrawNo, cerr)
-			if markErr := s.markFailed(ctx, row.ID, withdrawCoinFailedRemark); markErr != nil {
-				log.Printf("代理提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
-			} else {
-				row.Status = model.WithdrawStatusFailed
-			}
-		}
 	}
 
 	created := row.CreatedAt
@@ -558,8 +539,8 @@ func (s *PromotionAgentWithdrawService) Audit(ctx context.Context, pk string, re
 	}
 }
 
-// settle 执行到账：先在持锁事务内把单据占位为「处理中」，再执行资金动作，
-// 使同一单的并发审核在主库行锁上串行化，避免「一人加币、一人退余额」的双重支出。
+// settle 执行到账：先在持锁事务内把单据占位为「处理中」，再推进到账状态，
+// 使同一单的并发审核在主库行锁上串行化，避免双重处理。
 // 口径与业务员 settle 一致：approve 只从「待审核」进入，retry 只从「到账异常」进入，
 // 「处理中」仅在占位超时后才允许接手
 func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark string, adminID uint, retryOnly bool) error {
@@ -600,23 +581,12 @@ func (s *PromotionAgentWithdrawService) settle(ctx context.Context, pk, remark s
 		return err
 	}
 
-	// 资金动作单独限时，避免单据长时间停留在处理中态
+	// 状态推进单独限时，避免单据长时间停留在处理中态
 	settleCtx, cancel := context.WithTimeout(ctx, withdrawSettleTimeout)
 	defer cancel()
 
-	// 平台币先写业务库加币（按单号幂等），失败即回落「到账异常」，不动代理余额（申请时已冻结）；
-	// 银行卡 / 钱包无跨库动作，占位后直接推进状态
-	if row.Type == model.WithdrawTypeCoin {
-		if cerr := s.creditCoin(settleCtx, &row, adminID); cerr != nil {
-			log.Printf("代理提现单 %s 发放平台币失败: %v", row.WithdrawNo, cerr)
-			if markErr := s.markFailed(settleCtx, row.ID, withdrawCoinFailedRemark); markErr != nil {
-				log.Printf("代理提现单 %s 回落到账异常失败: %v", row.WithdrawNo, markErr)
-				return errors.New("platform coin grant failed and status fell back to exception, please verify by withdrawal number manually")
-			}
-			return errors.New("platform coin grant failed, marked as receipt exception, can be resent in admin")
-		}
-	}
-
+	// 到账仅推进状态：不再在 stats 端执行业务库加币，平台币加币由业务系统按单据自行处理；
+	// 银行卡 / 钱包同样无跨库动作，占位后直接推进状态
 	updated, err := s.markPaid(settleCtx, row.ID, remark, adminID)
 	if err != nil {
 		return err
@@ -800,102 +770,8 @@ func (s *PromotionAgentWithdrawService) markPaid(ctx context.Context, id uint, r
 	return affected > 0, nil
 }
 
-// markFailed 把单据回落为「到账异常」并记录原因，供后台重发或驳回
-// 免审核直发的单建单即为已到账，审核路径的单此时处于处理中，两种来源都要能回落
-func (s *PromotionAgentWithdrawService) markFailed(ctx context.Context, id uint, reason string) error {
-	_, err := gorm.G[model.PromotionAgentWithdraw](s.repo.DB().WithContext(ctx)).
-		Where("id = ? AND status IN ?", id, []int8{model.WithdrawStatusProcessing, model.WithdrawStatusPaid}).
-		Set(
-			clause.Assignment{Column: clause.Column{Name: "status"}, Value: model.WithdrawStatusFailed},
-			clause.Assignment{Column: clause.Column{Name: "audit_remark"}, Value: clampRunes(reason, 255)},
-			clause.Assignment{Column: clause.Column{Name: "updated_at"}, Value: time.Now()},
-		).Update(ctx)
-	if err != nil {
-		return fmt.Errorf("fall back agent withdrawal %d to receipt exception: %w", id, err)
-	}
-	return nil
-}
-
-// creditCoin 平台币提现到账：在业务库给目标用户加币并写资金明细
-// 以「备注含提现单号」的明细作为幂等键，重发到账不会二次加币；与主库不同事务
-func (s *PromotionAgentWithdrawService) creditCoin(ctx context.Context, row *model.PromotionAgentWithdraw, adminID uint) error {
-	db, err := s.bizDB()
-	if err != nil {
-		return err
-	}
-	if row.UserID <= 0 {
-		return errors.New("withdrawal lacks platform coin recipient user")
-	}
-
-	comment := coinLogCommentPrefixAgent + row.WithdrawNo
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 先锁目标用户行，使同一用户的并发发放串行化
-		var user biz.User
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			First(&user, "id = ?", row.UserID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("target user not found")
-			}
-			return err
-		}
-		if user.Status != biz.UserStatusNormal {
-			return errors.New("target user is banned, cannot grant platform coins")
-		}
-
-		var business biz.UserBusiness
-		found, err := lockBusinessByID(ctx, tx, uint(row.UserID), &business)
-		if err != nil {
-			return err
-		}
-
-		// 幂等校验必须放在取锁之后，并同样用锁定读：本事务的普通一致性读沿用事务开始时的快照，
-		// 读不到并发事务刚提交的流水，会造成二次加币；泛型 API 未暴露 Clauses，此处使用传统 API
-		var credited int64
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Model(&biz.UserBusinessLog{}).
-			Where("user_id = ? AND comment = ?", uint(row.UserID), comment).
-			Count(&credited).Error; err != nil {
-			return fmt.Errorf("verify platform coin receipt records: %w", err)
-		}
-		if credited > 0 {
-			return nil
-		}
-
-		before := business.Amount
-		after := roundMoney(before + row.RealAmount)
-		if found {
-			if _, err := gorm.G[biz.UserBusiness](tx).Where("id = ?", row.UserID).
-				Set(clause.Assignment{Column: clause.Column{Name: "amount"}, Value: after}).
-				Update(ctx); err != nil {
-				return fmt.Errorf("failed to grant platform coins: %w", err)
-			}
-		} else {
-			// 业务扩展表尚无该用户记录（历史数据缺失），按零余额补建
-			business.ID = uint(row.UserID)
-			business.Amount = after
-			if err := tx.Create(&business).Error; err != nil {
-				return fmt.Errorf("failed to grant platform coins: %w", err)
-			}
-		}
-
-		uLog := biz.UserBusinessLog{
-			UserID:       uint(row.UserID),
-			Cate:         biz.LogCateIncrease,
-			From:         biz.LogFromOfficialBonus,
-			OriginAmount: before,
-			ChangeAmount: row.RealAmount,
-			Amount:       after,
-			Comment:      comment,
-			AdminID:      adminID,
-		}
-		if err := gorm.G[biz.UserBusinessLog](tx).Create(ctx, &uLog); err != nil {
-			return fmt.Errorf("write platform coin receipt records: %w", err)
-		}
-		return nil
-	})
-}
-
-// coinCredited 检查平台币是否已实际发放（按含单号的资金明细判定），供驳回前的防重复动作使用
+// coinCredited 检查平台币是否已实际发放（按含单号的资金明细判定），供驳回前的防重复动作使用，
+// 覆盖旧流程下已加币但单据状态未收敛的历史单
 func (s *PromotionAgentWithdrawService) coinCredited(ctx context.Context, row *model.PromotionAgentWithdraw) (bool, error) {
 	if row.Type != model.WithdrawTypeCoin || row.UserID <= 0 {
 		return false, nil

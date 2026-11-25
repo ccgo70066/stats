@@ -93,7 +93,7 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 //
 //	@Summary		申请提现
 //	@Description	提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币须提交状态正常的普通用户或主播 ID（不限归属，仅本笔到账使用）
-//	@Description	提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；申请金额不超过对应方式的免审核额度时直接置为已到账
+//	@Description	提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；银行卡 / 钱包申请金额不超过免审核额度时直接置为已到账；平台币一律进入待审核，后台审核到账仅推进单据状态，加币由业务系统按单据自行处理
 //	@Description	实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请；平台币不收手续费，实际到账金额 = 申请金额 × (1 + amount_rate)，即按配置比例多送（余额仍按申请金额冻结）
 //	@Tags			withdraw
 //	@Accept			json
@@ -128,7 +128,7 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 //	@Summary		提现历史
 //	@Description	本代理的提现单列表，按 ID 倒序分页；代理身份取自登录会话，不接受前端指定
 //	@Description	可选过滤：type 提现方式（bank=银行卡、wallet=钱包、coin=平台币）、status 状态档位（applying=申请中、success=成功、failed=失败、rejected=拒绝）、date 日期档位（current_month=当月、last_month=上一个月、recent_3months=近三月），空值不过滤
-//	@Description	状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（平台币发放失败，待后台重发）、4=处理中（发放途中，稍后刷新可见最终状态）；档位映射：applying→0、success→1、failed→3、rejected→2
+//	@Description	状态口径：0=待审核、1=已到账、2=已驳回、3=到账异常（历史平台币发放失败单，新单不再产生，可重发收敛状态）、4=处理中（审核途中的瞬时态）；档位映射：applying→0、success→1、failed→3、rejected→2
 //	@Description	日期区间按服务端本地时区的自然月切分（左闭右开）：当月=本月一号零点起，上一个月=上月整月，近三月=含本月的三个自然月
 //	@Tags			withdraw
 //	@Accept			json
