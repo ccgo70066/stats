@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ const ExtraDBName = "mysql_one"
 const (
 	userAlias     = "u"
 	businessAlias = "b"
+	recoveryAlias = "rec"
 )
 
 // queryColumns 对外字段名 → 联查列，未收录的字段将被静默忽略（字段名不直接拼 SQL，防注入）
@@ -171,11 +173,21 @@ func (r *UserRepository) ListRows(ctx context.Context, q ListQuery) ([]dto.UserR
 	return rows, total, nil
 }
 
-// listJoins 业务扩展表左连接（扩展表主键即用户 ID，与用户表一对一）
-// 连接条件同样只能引用用户表别名
+// listJoins 业务扩展表与取回金额聚合子查询的左连接
+// 业务扩展表主键即用户 ID，与用户表一对一；取回子查询按 user_id 分组后与用户同样最多一条，不影响行数与总数
 func (r *UserRepository) listJoins() string {
 	business := r.Quote(biz.UserBusiness{}.TableName())
-	return fmt.Sprintf("LEFT JOIN %s AS %s ON %s.id = %s.id", business, businessAlias, businessAlias, userAlias)
+	recovery := r.Quote(biz.GoodsRecovery{}.TableName())
+	statuses := make([]string, len(biz.GoodsRecoveryPendingStatuses))
+	for i, s := range biz.GoodsRecoveryPendingStatuses {
+		statuses[i] = strconv.Itoa(s)
+	}
+	return fmt.Sprintf(
+		"LEFT JOIN %s AS %s ON %s.id = %s.id "+
+			"LEFT JOIN (SELECT user_id, SUM(purchase_price) AS pending_amount FROM %s WHERE status IN (%s) GROUP BY user_id) AS %s ON %s.user_id = %s.id",
+		business, businessAlias, businessAlias, userAlias,
+		recovery, strings.Join(statuses, ", "), recoveryAlias, recoveryAlias, userAlias,
+	)
 }
 
 // userColumns 用户主表直出列（以别名限定，无需兜底）
@@ -214,6 +226,11 @@ func (r *UserRepository) listSelect() string {
 	for _, col := range businessColumns {
 		parts = append(parts, fmt.Sprintf("COALESCE(%s.%s, 0) AS %s", businessAlias, col.column, col.alias))
 	}
+	// 取回金额 = 已取回（b.recovery_amount）+ 取回中（取回子查询 pending_amount），两部分均以 0 兑底
+	parts = append(parts, fmt.Sprintf(
+		"COALESCE(%s.recovery_amount, 0) + COALESCE(%s.pending_amount, 0) AS recovery_total",
+		businessAlias, recoveryAlias,
+	))
 	return strings.Join(parts, ", ")
 }
 

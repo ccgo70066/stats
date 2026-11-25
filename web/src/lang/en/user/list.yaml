@@ -11,6 +11,7 @@ promoterName: Department
 companyName: Company
 totalRecharge: Total recharge
 balance: Balance
+recoveryAmount: Recovery amount
 joinTime: Register time
 loginTime: Last login time
 statusNormal: Normal

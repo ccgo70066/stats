@@ -290,6 +290,8 @@ const tableManager = useTableManager({
             // 历史总充值、余额仅展示，不再参与查询
             { label: t('user.list.totalRecharge'), prop: 'total_recharge', align: 'center', operator: false, sortable: 'custom' },
             { label: t('user.list.balance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
+            // 取回金额 = 已取回 + 取回中，服务层联查直接下推，仅展示
+            { label: t('user.list.recoveryAmount'), prop: 'recovery_total', align: 'center', operator: false, sortable: false },
             {
                 label: t('common.status'),
                 prop: 'status',

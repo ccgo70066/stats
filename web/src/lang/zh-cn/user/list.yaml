@@ -11,6 +11,7 @@ promoterName: 业务部门
 companyName: 公司
 totalRecharge: 历史总充值
 balance: 余额
+recoveryAmount: 取回金额
 joinTime: 注册时间
 loginTime: 最后登陆时间
 statusNormal: 正常
