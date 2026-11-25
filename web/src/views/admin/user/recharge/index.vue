@@ -199,6 +199,15 @@ const tableManager = useTableManager({
                 dict: reorderDict,
                 custom: { 0: 'success', 1: 'warning', 2: 'danger' },
             },
+            // 操作人昵称：仅后台充值（is_reorder=2）记录由服务层按 reorder_admin 跨库补全，其余为空
+            {
+                label: t('user.recharge.operatorNick'),
+                prop: 'operator_nick',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                showOverflowTooltip: true,
+            },
             {
                 label: t('user.recharge.createdTime'),
                 prop: 'created_at',

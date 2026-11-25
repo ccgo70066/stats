@@ -291,6 +291,47 @@ func (s *Service) agentIDsByUserID(ctx context.Context, value any) ([]int64, err
 	return ids, nil
 }
 
+// fillRechargeOperatorNicks 仅为后台充值记录（is_reorder=2）按 reorder_admin（本项目主库 admins 表 ID）跨库补全操作人昵称，
+// 其余类型不展示；同页多条同一操作人去重后一次 IN 查询避免 N+1
+func fillRechargeOperatorNicks(ctx context.Context, rows []dto.UserRechargeRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	isBackend := func(row dto.UserRechargeRow) bool {
+		return row.IsReorder == biz.PayOrderReorderBackendRecharge && row.ReorderAdmin != 0
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		if isBackend(row) {
+			ids = append(ids, row.ReorderAdmin)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	admins, err := gorm.G[model.Admin](database.DB().WithContext(ctx)).
+		Select("id", "nickname").
+		Where("id IN ?", uniqInt64(ids)).
+		Find(ctx)
+	if err != nil {
+		return err
+	}
+	nickByID := make(map[int64]string, len(admins))
+	for _, a := range admins {
+		nickByID[int64(a.ID)] = a.Nickname
+	}
+	for i := range rows {
+		if !isBackend(rows[i]) {
+			continue
+		}
+		if nick, ok := nickByID[rows[i].ReorderAdmin]; ok {
+			rows[i].OperatorNick = nick
+		}
+	}
+	return nil
+}
+
 // fillRechargePromotionInfo 为充值记录行按业务员编码补全推广信息
 func fillRechargePromotionInfo(ctx context.Context, rows []dto.UserRechargeRow) error {
 	if len(rows) == 0 {

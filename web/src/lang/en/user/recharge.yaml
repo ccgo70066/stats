@@ -10,6 +10,7 @@ companyName: Company
 channelName: Salesperson
 status: Status
 isReorder: Reorder flag
+operatorNick: Operator
 reorderNormal: Normal
 reorderSupplement: Reorder
 reorderBackend: Backend recharge

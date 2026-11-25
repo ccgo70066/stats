@@ -225,6 +225,8 @@ func (r *RechargeRepository) listSelect() string {
 		orderAlias + ".paid_at",
 		"COALESCE(" + orderAlias + ".is_reorder, 0) AS is_reorder",
 		orderAlias + ".reorder_at",
+		// 操作人主库管理员 ID（仅后台充值订单写入），供服务层跨库回填昵称；缺行以 0 兑底
+		"COALESCE(" + orderAlias + ".reorder_admin, 0) AS reorder_admin",
 	}
 	return strings.Join(parts, ", ")
 }

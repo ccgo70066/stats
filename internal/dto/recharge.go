@@ -32,6 +32,10 @@ type UserRechargeRow struct {
 	PaidAt       *time.Time `json:"paid_at"`
 	IsReorder    int        `json:"is_reorder"`
 	ReorderAt    *time.Time `json:"reorder_at"`
+	// ReorderAdmin 后台充值订单的操作人主库管理员 ID（aa_payx_order.reorder_admin），仅供服务层跨库回填昵称，不下发
+	ReorderAdmin int64 `json:"-"`
+	// OperatorNick 后台充值操作人昵称，服务层按 ReorderAdmin 从主库补全；非后台充值记录为空
+	OperatorNick string `json:"operator_nick"`
 
 	// PromotionInfo 业务员 / 业务部门 / 公司，服务层跨库补全
 	PromotionInfo

@@ -70,6 +70,10 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 	if err := fillRechargePromotionInfo(ctx, rows); err != nil {
 		return nil, 0, 0, err
 	}
+	// 后台充值记录按 reorder_admin 跨主库补全操作人昵称
+	if err := fillRechargeOperatorNicks(ctx, rows); err != nil {
+		return nil, 0, 0, err
+	}
 	// 对账场景只呈现支付成功的记录，状态列恒为该值，避免历史脏数据在列表上显示成未知状态
 	for i := range rows {
 		rows[i].Status = rechargeVisibleStatus
