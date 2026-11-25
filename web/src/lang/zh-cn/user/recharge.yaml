@@ -3,6 +3,7 @@ userType: 用户类型
 userTypeNormal: 用户
 userTypeAnchor: 主播
 amount: 充值金额
+totalLabel: 合计
 parentUserId: 上级裂变用户
 promoterName: 业务部门
 companyName: 公司

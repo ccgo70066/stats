@@ -101,61 +101,13 @@ func (r *RechargeRepository) ListRows(ctx context.Context, q RechargeQuery) ([]d
 		q.Limit = 10
 	}
 
-	base := func() *gorm.DB {
-		tx := r.DB().WithContext(ctx).
-			Table(r.Quote(biz.PayxOrder{}.TableName()) + " AS " + orderAlias).
-			Joins(r.listJoins())
-
-		// 对账口径：仅统计指定状态的订单，状态由服务层给定，不接受前端覆盖
-		if q.Statuses != nil {
-			tx = tx.Where(orderAlias+".status IN ?", q.Statuses)
-		}
-
-		for _, g := range q.Groups {
-			exprs := make([]clause.Expression, 0, len(g.Filters))
-			for _, f := range g.Filters {
-				col, ok := rechargeColumns[f.Field]
-				if !ok {
-					continue
-				}
-				op := normalizeLike(f.Operator, r.DB().Dialector.Name())
-				// 整型列（如下单用户 ID）参与模糊匹配时先按方言转为文本，避免整型与模式串直接比较
-				if _, isInt := rechargeFuzzyIntColumns[f.Field]; isInt && repository.IsLikeOp(op) {
-					col = repository.LikeTextCol(col, r.DB().Dialector.Name())
-				}
-				if expr := leafExpr(col, op, f.Value); expr != nil {
-					exprs = append(exprs, expr)
-				}
-			}
-			if len(exprs) == 0 {
-				continue
-			}
-			if g.Or {
-				tx = tx.Where(clause.OrConditions{Exprs: exprs})
-			} else {
-				tx = tx.Where(clause.AndConditions{Exprs: exprs})
-			}
-		}
-
-		if q.ChannelCodes != nil {
-			tx = tx.Where(orderUserAlias+".channel_code IN ?", q.ChannelCodes)
-		}
-		if q.AgentIDs != nil {
-			tx = tx.Where(orderUserAlias+".agent_id IN ?", q.AgentIDs)
-		}
-		if q.Types != nil {
-			tx = tx.Where(orderUserAlias+".type IN ?", q.Types)
-		}
-		return tx
-	}
-
 	var total int64
-	if err := base().Count(&total).Error; err != nil {
+	if err := r.applyListConditions(ctx, q).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	rows := make([]dto.UserRechargeRow, 0, q.Limit)
-	tx := base().Select(r.listSelect())
+	tx := r.applyListConditions(ctx, q).Select(r.listSelect())
 	if col, ok := rechargeSortColumns[q.SortField]; ok {
 		tx = tx.Order(col + " " + sortOrder(q.SortDesc))
 	}
@@ -165,6 +117,68 @@ func (r *RechargeRepository) ListRows(ctx context.Context, q RechargeQuery) ([]d
 		return nil, 0, err
 	}
 	return rows, total, nil
+}
+
+// applyListConditions 组装充值联查的表、连接与全部过滤条件（不含 Select / 排序 / 分页），
+// 供列表与合计共用，确保合计金额与列表命中同一批记录
+func (r *RechargeRepository) applyListConditions(ctx context.Context, q RechargeQuery) *gorm.DB {
+	tx := r.DB().WithContext(ctx).
+		Table(r.Quote(biz.PayxOrder{}.TableName()) + " AS " + orderAlias).
+		Joins(r.listJoins())
+
+	// 对账口径：仅统计指定状态的订单，状态由服务层给定，不接受前端覆盖
+	if q.Statuses != nil {
+		tx = tx.Where(orderAlias+".status IN ?", q.Statuses)
+	}
+
+	for _, g := range q.Groups {
+		exprs := make([]clause.Expression, 0, len(g.Filters))
+		for _, f := range g.Filters {
+			col, ok := rechargeColumns[f.Field]
+			if !ok {
+				continue
+			}
+			op := normalizeLike(f.Operator, r.DB().Dialector.Name())
+			// 整型列（如下单用户 ID）参与模糊匹配时先按方言转为文本，避免整型与模式串直接比较
+			if _, isInt := rechargeFuzzyIntColumns[f.Field]; isInt && repository.IsLikeOp(op) {
+				col = repository.LikeTextCol(col, r.DB().Dialector.Name())
+			}
+			if expr := leafExpr(col, op, f.Value); expr != nil {
+				exprs = append(exprs, expr)
+			}
+		}
+		if len(exprs) == 0 {
+			continue
+		}
+		if g.Or {
+			tx = tx.Where(clause.OrConditions{Exprs: exprs})
+		} else {
+			tx = tx.Where(clause.AndConditions{Exprs: exprs})
+		}
+	}
+
+	if q.ChannelCodes != nil {
+		tx = tx.Where(orderUserAlias+".channel_code IN ?", q.ChannelCodes)
+	}
+	if q.AgentIDs != nil {
+		tx = tx.Where(orderUserAlias+".agent_id IN ?", q.AgentIDs)
+	}
+	if q.Types != nil {
+		tx = tx.Where(orderUserAlias+".type IN ?", q.Types)
+	}
+	return tx
+}
+
+// SumAmount 按与列表相同的过滤条件对充值金额（amount）求和，供跨分页的合计展示
+func (r *RechargeRepository) SumAmount(ctx context.Context, q RechargeQuery) (float64, error) {
+	var sum float64
+	err := r.applyListConditions(ctx, q).
+		Select("COALESCE(SUM(" + orderAlias + ".amount), 0)").
+		Scan(&sum).Error
+	if err != nil {
+		return 0, err
+	}
+	return sum, nil
 }
 
 // Quote 按当前数据库方言包裹标识符（MySQL 反引号、PostgreSQL 双引号）

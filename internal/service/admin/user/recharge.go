@@ -27,24 +27,24 @@ func NewRechargeService(repo *repoUser.RechargeRepository, userSvc *Service) *Re
 }
 
 // ListRows 充值记录列表：仅取支付成功的订单且下单人为普通用户或主播（robot 等其余内部账号不计），
-// 按数据权限限定可见业务员，再从主库补全业务员 / 业务部门 / 公司
+// 按数据权限限定可见业务员，再从主库补全业务员 / 业务部门 / 公司；另返回同口径下跨分页的充值金额合计
 // 方法名避开基类的 List，以免破坏 IService 的接口实现
-func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRechargeRow, int64, error) {
+func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, adminID uint) ([]dto.UserRechargeRow, int64, float64, error) {
 	codes, unrestricted, err := s.userSvc.VisibleChannelCodes(ctx, adminID)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	// 非超管且无任何可见业务员时直接返回空集，无需查询业务库
 	if !unrestricted && len(codes) == 0 {
-		return []dto.UserRechargeRow{}, 0, nil
+		return []dto.UserRechargeRow{}, 0, 0, nil
 	}
 
 	groups, err := s.buildFilters(ctx, opts.Wheres, codes, unrestricted)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 
-	rows, total, err := s.repo.ListRows(ctx, repoUser.RechargeQuery{
+	q := repoUser.RechargeQuery{
 		Groups:   groups,
 		Statuses: []int{rechargeVisibleStatus},
 		// 口径：展示普通用户与主播的充值，robot 等其余内部账号的订单不呈现
@@ -54,19 +54,27 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 		SortDesc:  strings.EqualFold(strings.TrimSpace(opts.SortOrder), "desc"),
 		Page:      opts.Page,
 		Limit:     opts.Limit,
-	})
+	}
+
+	rows, total, err := s.repo.ListRows(ctx, q)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
+	}
+
+	// 与列表同一套过滤条件对充值金额求和（applyListConditions 不含分页，天然为全量命中）
+	amountSum, err := s.repo.SumAmount(ctx, q)
+	if err != nil {
+		return nil, 0, 0, err
 	}
 
 	if err := fillRechargePromotionInfo(ctx, rows); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	// 对账场景只呈现支付成功的记录，状态列恒为该值，避免历史脏数据在列表上显示成未知状态
 	for i := range rows {
 		rows[i].Status = rechargeVisibleStatus
 	}
-	return rows, total, nil
+	return rows, total, amountSum, nil
 }
 
 // buildFilters 将前端筛选条件转换为仓储过滤条件

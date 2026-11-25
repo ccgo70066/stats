@@ -46,14 +46,15 @@ func (h *RechargeHandler) List(c *gin.Context) {
 		return
 	}
 
-	list, total, err := h.svc.ListRows(c.Request.Context(), h.BuildSerOpts(c, "List", req.Request), admin.ID)
+	list, total, amountSum, err := h.svc.ListRows(c.Request.Context(), h.BuildSerOpts(c, "List", req.Request), admin.ID)
 	if err != nil {
 		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
 		return
 	}
 
 	httpx.Success(c, httpx.WithData(gin.H{
-		"list":  list,
-		"total": total,
+		"list":    list,
+		"total":   total,
+		"summary": gin.H{"amount": amountSum},
 	}))
 }

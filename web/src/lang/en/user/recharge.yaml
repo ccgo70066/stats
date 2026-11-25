@@ -3,6 +3,7 @@ userType: User type
 userTypeNormal: User
 userTypeAnchor: Anchor
 amount: Amount
+totalLabel: Total
 parentUserId: Parent fission user
 promoterName: Department
 companyName: Company

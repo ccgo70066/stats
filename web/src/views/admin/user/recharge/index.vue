@@ -6,7 +6,7 @@
             :buttons="['refresh', 'comSearch', 'quickSearch', 'columnDisplay']"
             :quick-search-placeholder="quickSearchPlaceholder"
         />
-        <Table ref="tableRef" :manager="tableManager" />
+        <Table ref="tableRef" :manager="tableManager" show-summary :summary-method="summaryMethod" />
     </div>
 </template>
 
@@ -16,11 +16,14 @@ import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
-import { onMounted, useTemplateRef } from 'vue'
+import { onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 const tableRef = useTemplateRef('tableRef')
+
+// 充值金额合计（跨分页，取自后端 summary.amount，与列表同一套筛选条件）
+const totalAmount = ref(0)
 
 // 订单状态字典：0=支付失败,1=支付成功,3=系统下单,4=渠道下单,5=已退款
 // 对账口径下列表仅返回支付成功（status=1）的记录，字典保留其余项以防未来放开筛选
@@ -232,7 +235,22 @@ const tableManager = useTableManager({
         // 外部业务库的对账数据，只读，禁用双击编辑
         dblClickNotEditColumn: ['all'],
     },
+    after: {
+        // 列表加载完成后回填后端返回的充值金额合计，供底部合计行读取
+        getData: ({ res }: any) => {
+            totalAmount.value = res?.data?.data?.summary?.amount ?? 0
+        },
+    },
 })
+
+// 底部合计行：首列显示「合计」，充值金额列显示跨分页合计，其余列留空
+const summaryMethod = ({ columns }: { columns: { property?: string }[] }) => {
+    return columns.map((col, index) => {
+        if (index === 0) return t('user.recharge.totalLabel')
+        if (col.property === 'amount') return Number(totalAmount.value).toFixed(2)
+        return ''
+    })
+}
 
 // 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
 const cascade = usePromotionCascade(tableManager)
