@@ -90,9 +90,9 @@ func NewUserRepository() *UserRepository {
 	}
 }
 
-// CountByAgent 统计绑定指定代理的用户数；since / until 非空时按 join_time 闭开区间 [since, until) 限定新增时间
+// CountByAgent 统计绑定指定代理的用户数，排除代理自身的主账号（id = agent_id）；since / until 非空时按 join_time 闭开区间 [since, until) 限定新增时间
 func (r *UserRepository) CountByAgent(ctx context.Context, agentID int64, since, until *time.Time) (int64, error) {
-	q := gorm.G[biz.User](r.DB().WithContext(ctx)).Where("agent_id = ?", agentID)
+	q := gorm.G[biz.User](r.DB().WithContext(ctx)).Where("agent_id = ? AND id <> agent_id", agentID)
 	if since != nil {
 		q = q.Where("join_time >= ?", *since)
 	}

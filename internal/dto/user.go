@@ -22,7 +22,7 @@ type UserRow struct {
 	ChannelCode   string  `json:"channel_code"`
 	TotalRecharge float64 `json:"total_recharge"`
 	Balance       float64 `json:"balance"`
-	// RecoveryTotal 取回金额 = 已取回（user_business.recovery_amount）+ 取回中（aa_goods_recovery status∈{1,2} 的 sum(purchase_price)）
+	// RecoveryTotal 取回金额 = 已取回（user_business.recovery_amount）+ 取回中（aa_goods_recovery status∈{12} 的 sum(purchase_price)）
 	RecoveryTotal float64   `json:"recovery_total"`
 	JoinTime      time.Time `json:"join_time"`
 	LoginTime     time.Time `json:"login_time"`
