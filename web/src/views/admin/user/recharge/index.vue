@@ -245,14 +245,14 @@ const tableManager = useTableManager({
         dblClickNotEditColumn: ['all'],
     },
     after: {
-        // 列表加载完成后回填后端返回的充值金额合计，供底部合计行读取
+        // 列表加载完成后回填后端返回的充值金额合计，供合计行读取
         getData: ({ res }: any) => {
             totalAmount.value = res?.data?.data?.summary?.amount ?? 0
         },
     },
 })
 
-// 底部合计行：首列显示「合计」，充值金额列显示跨分页合计，其余列留空
+// 合计行：首列显示「合计」，充值金额列显示跨分页合计，其余列留空
 const summaryMethod = ({ columns }: { columns: { property?: string }[] }) => {
     return columns.map((col, index) => {
         if (index === 0) return t('user.recharge.totalLabel')
@@ -271,4 +271,13 @@ onMounted(() => {
 })
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+/* 合计行置顶：el-table 无合计行位置配置，inner-wrapper 本身是 flex column，
+   用 order 把 footer-wrapper 重排到表头（order 0）与表体之间 */
+:deep(.el-table__footer-wrapper) {
+    order: 1;
+}
+:deep(.el-table__body-wrapper) {
+    order: 2;
+}
+</style>

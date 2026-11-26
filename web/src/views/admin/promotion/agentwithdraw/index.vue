@@ -4,16 +4,9 @@
             :manager="tableManager"
             v-model:com-search="tableManager.comSearch"
             :buttons="['refresh', 'comSearch', 'quickSearch', 'columnDisplay']"
-        >
-            <!-- 后台代代理发起提现（权限节点 promotion/agentwithdraw/add），非通用 create 节点，故不走内置 add 按钮 -->
-            <el-button v-blur v-if="auth('add')" class="table-header-operate withdraw-add-btn" type="primary" @click="openCreate">
-                <Icon size="16" :stroke-width="3" name="lucide-plus" color="#ffffff" />
-                <span class="table-header-operate-text">{{ t('promotion.agentwithdraw.create') }}</span>
-            </el-button>
-        </TableHeader>
+        />
         <Table ref="tableRef" :manager="tableManager" />
 
-        <CreateDialog :manager="tableManager" @refresh="tableManager.getData()" />
         <AuditDialog :manager="tableManager" @refresh="tableManager.getData()" />
     </div>
 </template>
@@ -29,7 +22,6 @@ import { auth } from '@/utils/common'
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AuditDialog from './auditDialog.vue'
-import CreateDialog from './createDialog.vue'
 import PayeeCell from './payeeCell.vue'
 
 const { t } = useI18n()
@@ -103,11 +95,6 @@ const openAudit = (row: TableRow, action: WithdrawAuditAction) => {
     if (!row) return
     tableManager.form.extend!['audit'] = { row, action }
     tableManager.form.operate = 'audit'
-}
-
-// 打开新增提现抽屉：代操作表单不依赖行数据
-const openCreate = () => {
-    tableManager.form.operate = 'create'
 }
 
 const tableManager = useTableManager({
@@ -353,9 +340,3 @@ const cascade = usePromotionCascade(tableManager, {
     lockChannelId: false,
 })
 </script>
-
-<style scoped lang="scss">
-.withdraw-add-btn {
-    margin-left: 12px;
-}
-</style>
