@@ -1,0 +1,16 @@
+{
+    "invalid_parameters": "parámetros no válidos: {0}",
+    "query_failed": "consulta fallida: {0}",
+    "update_failed": "actualización fallida: {0}",
+    "withdraw_apply_failed": "solicitud de retiro fallida: {0}",
+    "logout_failed": "cierre de sesión fallido: {0}",
+    "not_logged_in": "sin sesión iniciada",
+    "please_log_in_first": "inicie sesión primero",
+    "token_invalid_or_expired": "el token no es válido o ha caducado, inicie sesión de nuevo",
+    "please_log_in_again": "inicie sesión de nuevo",
+    "account_disabled": "la cuenta ha sido desactivada",
+    "third_party_not_bound": "la cuenta de terceros no está vinculada a un usuario de la plataforma",
+    "query_binding_failed": "error al consultar la vinculación de terceros",
+    "no_login_permission": "sin permiso de inicio de sesión",
+    "token_save_failed": "error al guardar el token"
+}

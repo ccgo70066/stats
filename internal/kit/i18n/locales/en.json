@@ -1,0 +1,16 @@
+{
+    "invalid_parameters": "invalid parameters: {0}",
+    "query_failed": "query failed: {0}",
+    "update_failed": "update failed: {0}",
+    "withdraw_apply_failed": "withdrawal application failed: {0}",
+    "logout_failed": "logout failed: {0}",
+    "not_logged_in": "not logged in",
+    "please_log_in_first": "please log in first",
+    "token_invalid_or_expired": "authentication token is invalid or expired, please log in again",
+    "please_log_in_again": "please log in again",
+    "account_disabled": "account has been disabled",
+    "third_party_not_bound": "third-party account is not bound to a platform user",
+    "query_binding_failed": "query third-party binding failed",
+    "no_login_permission": "no login permission",
+    "token_save_failed": "failed to save token"
+}

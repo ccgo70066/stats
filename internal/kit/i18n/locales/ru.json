@@ -1,0 +1,16 @@
+{
+    "invalid_parameters": "недопустимые параметры: {0}",
+    "query_failed": "ошибка запроса: {0}",
+    "update_failed": "ошибка обновления: {0}",
+    "withdraw_apply_failed": "ошибка заявки на вывод: {0}",
+    "logout_failed": "ошибка выхода: {0}",
+    "not_logged_in": "вы не авторизованы",
+    "please_log_in_first": "сначала войдите в аккаунт",
+    "token_invalid_or_expired": "токен недействителен или истёк, войдите снова",
+    "please_log_in_again": "войдите снова",
+    "account_disabled": "аккаунт отключён",
+    "third_party_not_bound": "сторонний аккаунт не привязан к пользователю платформы",
+    "query_binding_failed": "ошибка запроса привязки",
+    "no_login_permission": "нет прав для входа",
+    "token_save_failed": "не удалось сохранить токен"
+}

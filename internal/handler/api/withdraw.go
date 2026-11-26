@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
+	"github.com/ai-go-hub/ai-go-admin/internal/kit/i18n"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 
@@ -50,7 +51,7 @@ func (h *WithdrawHandler) Rule(c *gin.Context) {
 
 	rule, err := h.svc.RuleByAgent(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(rule))
@@ -77,13 +78,13 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 
 	var req dto.WithdrawUserSearchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	list, err := h.svc.SearchCoinUsers(c.Request.Context(), req.Keyword)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list}))
@@ -111,13 +112,13 @@ func (h *WithdrawHandler) Apply(c *gin.Context) {
 
 	var req dto.WithdrawApplyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	result, err := h.svc.ApplyByAgent(c.Request.Context(), session.ID, req)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("withdrawal application failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyWithdrawApplyFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(result))
@@ -146,14 +147,14 @@ func (h *WithdrawHandler) List(c *gin.Context) {
 
 	var req dto.WithdrawListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 	req.Page, req.Limit = clampPage(req.Page), clampLimit(req.Limit)
 
 	list, total, err := h.svc.ListByAgent(c.Request.Context(), session.ID, req)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))

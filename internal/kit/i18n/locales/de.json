@@ -1,0 +1,16 @@
+{
+    "invalid_parameters": "ungültige Parameter: {0}",
+    "query_failed": "Abfrage fehlgeschlagen: {0}",
+    "update_failed": "Aktualisierung fehlgeschlagen: {0}",
+    "withdraw_apply_failed": "Auszahlungsantrag fehlgeschlagen: {0}",
+    "logout_failed": "Abmeldung fehlgeschlagen: {0}",
+    "not_logged_in": "nicht angemeldet",
+    "please_log_in_first": "bitte zuerst anmelden",
+    "token_invalid_or_expired": "Authentifizierungstoken ist ungültig oder abgelaufen, bitte erneut anmelden",
+    "please_log_in_again": "bitte erneut anmelden",
+    "account_disabled": "Konto wurde deaktiviert",
+    "third_party_not_bound": "Drittkonto ist keinem Plattformbenutzer zugeordnet",
+    "query_binding_failed": "Abfrage der Drittanbindung fehlgeschlagen",
+    "no_login_permission": "keine Anmeldeberechtigung",
+    "token_save_failed": "Token konnte nicht gespeichert werden"
+}

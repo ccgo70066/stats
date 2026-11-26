@@ -1,0 +1,16 @@
+{
+    "invalid_parameters": "参数无效：{0}",
+    "query_failed": "查询失败：{0}",
+    "update_failed": "更新失败：{0}",
+    "withdraw_apply_failed": "提现申请失败：{0}",
+    "logout_failed": "注销失败：{0}",
+    "not_logged_in": "未登录",
+    "please_log_in_first": "请先登录",
+    "token_invalid_or_expired": "登录令牌无效或已过期，请重新登录",
+    "please_log_in_again": "请重新登录",
+    "account_disabled": "账号已被禁用",
+    "third_party_not_bound": "第三方账号未绑定平台用户",
+    "query_binding_failed": "查询第三方绑定失败",
+    "no_login_permission": "无登录权限",
+    "token_save_failed": "令牌保存失败"
+}

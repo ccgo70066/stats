@@ -10,6 +10,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/config"
 	"github.com/ai-go-hub/ai-go-admin/internal/infra/token"
+	"github.com/ai-go-hub/ai-go-admin/internal/kit/i18n"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
@@ -47,12 +48,12 @@ func (s *AuthService) Login(ctx context.Context, openid, lang string) (*dto.Agen
 	userID, err := s.userThirdRepo.GetUserIDByOpenID(ctx, openid)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("third-party account is not bound to a platform user")
+			return nil, i18n.New(i18n.KeyThirdPartyNotBound)
 		}
-		return nil, errors.New("query third-party binding failed")
+		return nil, i18n.New(i18n.KeyQueryBindingFailed)
 	}
 	if userID <= 0 {
-		return nil, errors.New("third-party account is not bound to a platform user")
+		return nil, i18n.New(i18n.KeyThirdPartyNotBound)
 	}
 
 	agent, err := s.findByUserID(ctx, userID)
@@ -60,7 +61,7 @@ func (s *AuthService) Login(ctx context.Context, openid, lang string) (*dto.Agen
 		return nil, err
 	}
 	if !agent.Status {
-		return nil, errors.New("account has been disabled")
+		return nil, i18n.New(i18n.KeyAccountDisabled)
 	}
 
 	// 界面语言随登录同步落库，仅写入有效值
@@ -86,7 +87,7 @@ func (s *AuthService) Login(ctx context.Context, openid, lang string) (*dto.Agen
 		CreatedAt: time.Now(),
 		ExpiredAt: expiredAt,
 	}); err != nil {
-		return nil, errors.New("failed to save token")
+		return nil, i18n.New(i18n.KeyTokenSaveFailed)
 	}
 
 	resp := &dto.AgentLoginResponse{
@@ -116,7 +117,7 @@ func (s *AuthService) findByUserID(ctx context.Context, userID int64) (*model.Pr
 	})
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("no login permission")
+			return nil, i18n.New(i18n.KeyNoLoginPermission)
 		}
 		return nil, err
 	}

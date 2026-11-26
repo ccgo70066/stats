@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
+	"github.com/ai-go-hub/ai-go-admin/internal/kit/i18n"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	svcAPI "github.com/ai-go-hub/ai-go-admin/internal/service/api"
 
@@ -41,13 +42,13 @@ func (h *AuthHandler) RegisterRoutes(group *gin.RouterGroup) {
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.AgentLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	resp, err := h.svc.Login(c.Request.Context(), req.OpenID, c.GetHeader("lang"))
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage(err.Error()))
+		httpx.Fail(c, httpx.WithMsgErr(err))
 		return
 	}
 	httpx.Success(c, httpx.WithData(resp))
@@ -65,14 +66,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 //	@Failure		401				{object}	Envelope	"未登录或令牌失效（HTTP 200，业务码 401）"
 //	@Router			/api/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
-	session := middleware.GetAgent(c)
+	session := requireAgent(c)
 	if session == nil {
-		httpx.Fail(c, httpx.WithMessage("not logged in"))
 		return
 	}
 
 	if err := h.svc.Logout(c.Request.Context(), session.Token); err != nil {
-		httpx.Fail(c, httpx.WithMessage("logout failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyLogoutFailed, err.Error()))
 		return
 	}
 	httpx.Success(c)

@@ -5,6 +5,7 @@ import (
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
+	"github.com/ai-go-hub/ai-go-admin/internal/kit/i18n"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	svcAPI "github.com/ai-go-hub/ai-go-admin/internal/service/api"
 
@@ -51,7 +52,7 @@ func (h *AgentHandler) Stats(c *gin.Context) {
 
 	stats, err := h.svc.Stats(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(stats))
@@ -75,7 +76,7 @@ func (h *AgentHandler) Profile(c *gin.Context) {
 
 	profile, err := h.svc.Profile(c.Request.Context(), session.ID)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(profile))
@@ -101,13 +102,13 @@ func (h *AgentHandler) BalanceLogs(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.BalanceLogs(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -133,13 +134,13 @@ func (h *AgentHandler) ScoreLogs(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.ScoreLogs(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -165,13 +166,13 @@ func (h *AgentHandler) Recharges(c *gin.Context) {
 
 	var req dto.ApiPageRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	list, total, err := h.svc.Recharges(c.Request.Context(), session.ID, req.Page, req.Limit)
 	if err != nil {
-		httpx.Fail(c, httpx.WithMessage("query failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyQueryFailed, err.Error()))
 		return
 	}
 	httpx.Success(c, httpx.WithData(gin.H{"list": list, "total": total}))
@@ -197,12 +198,12 @@ func (h *AgentHandler) SwitchLang(c *gin.Context) {
 
 	var req dto.AgentSwitchLangRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyInvalidParameters, err.Error()))
 		return
 	}
 
 	if err := h.svc.SwitchLang(c.Request.Context(), session.ID, req.Lang); err != nil {
-		httpx.Fail(c, httpx.WithMessage("update failed: "+err.Error()))
+		httpx.Fail(c, httpx.WithMsgKey(i18n.KeyUpdateFailed, err.Error()))
 		return
 	}
 	httpx.Success(c)
@@ -212,7 +213,7 @@ func (h *AgentHandler) SwitchLang(c *gin.Context) {
 func requireAgent(c *gin.Context) *dto.AgentSession {
 	session := middleware.GetAgent(c)
 	if session == nil {
-		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMsgKey(i18n.KeyNotLoggedIn))
 		return nil
 	}
 	return session
