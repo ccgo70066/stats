@@ -92,7 +92,7 @@ func (h *WithdrawHandler) Users(c *gin.Context) {
 // Apply 申请提现
 //
 //	@Summary		申请提现
-//	@Description	提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币 user_id 可选，未提交时默认取代理绑定的平台用户（coin_user_id），提交或绑定的用户须为状态正常的普通用户或主播（不限归属，仅本笔到账使用）
+//	@Description	提交提现申请：type=bank 银行卡、wallet 钱包、coin 平台币。银行卡随 bank 字段、钱包随 wallet 字段传入收款信息，服务端按方式落库供 rule 回显，未传入时回退使用已维护账号；平台币 user_id 可选，未提交时不回填默认值（单据 user_id 留空入库），提交时须为状态正常的普通用户或主播（不限归属）
 //	@Description	提交即在事务内冻结扣减可提现余额并写一条收益变动日志（驳回原额退回）；银行卡 / 钱包申请金额不超过免审核额度时直接置为已到账；平台币一律进入待审核，后台审核到账仅推进单据状态，加币由业务系统按单据自行处理
 //	@Description	实际到账金额 = 申请金额 - 手续费（按 withdraw_fee_rate 百分比计算），金额过小导致到账不为正时拒绝申请；平台币不收手续费，实际到账金额 = 申请金额 × (1 + amount_rate)，即按配置比例多送（余额仍按申请金额冻结）
 //	@Tags			withdraw

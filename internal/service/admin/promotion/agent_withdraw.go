@@ -248,7 +248,8 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 	}
 
 	// 收款信息取申请时的快照：银行卡 / 钱包优先用本次提交并落库的信息，未提交时回退后台已维护账号；
-	// 平台币未指定 user_id 时默认取代理绑定的平台用户，选定后须是状态正常的普通用户或主播
+	// 平台币未指定 user_id 时不回填默认值，留空入库，到账对象由后续环节确定；
+	// 指定了 user_id 时须是状态正常的普通用户或主播
 	switch typ {
 	case model.WithdrawTypeBank:
 		payment, perr := s.resolveBankPayment(ctx, int64(agentID), r.bank)
@@ -266,12 +267,14 @@ func (s *PromotionAgentWithdrawService) apply(ctx context.Context, r applyReques
 		row.Currency = payment.Currency
 		row.Address = payment.Address
 	case model.WithdrawTypeCoin:
-		user, uerr := s.resolveCoinTarget(ctx, agentID, userID)
-		if uerr != nil {
-			return nil, uerr
+		if userID > 0 {
+			user, uerr := s.coinTargetUser(ctx, userID)
+			if uerr != nil {
+				return nil, uerr
+			}
+			row.UserID = int64(user.ID)
+			row.UserNickname = user.Nickname
 		}
-		row.UserID = int64(user.ID)
-		row.UserNickname = user.Nickname
 	}
 
 	balanceAfter, err := s.freeze(ctx, &row, auditFree)
@@ -823,27 +826,6 @@ func (s *PromotionAgentWithdrawService) SearchCoinUsers(ctx context.Context, key
 		options = append(options, dto.WithdrawUserOption{ID: u.ID, Nickname: u.Nickname})
 	}
 	return options, nil
-}
-
-// resolveCoinTarget 解析平台币到账对象：申请提交了 user_id 则按提交值使用，
-// 未提交时回退代理绑定的平台用户；两者皆无则拒绝，选定结果仍须通过 coinTargetUser 校验
-func (s *PromotionAgentWithdrawService) resolveCoinTarget(ctx context.Context, agentID uint, userID int64) (*biz.User, error) {
-	if userID <= 0 {
-		agent, err := s.agentRepo.Get(ctx, repository.Options{
-			PrimaryKeyValue: strconv.FormatUint(uint64(agentID), 10),
-		})
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, errors.New("agent not found")
-			}
-			return nil, err
-		}
-		userID = agent.UserID
-	}
-	if userID <= 0 {
-		return nil, errors.New("please select the platform coin recipient user or bind one to the agent")
-	}
-	return s.coinTargetUser(ctx, userID)
 }
 
 // coinTargetUser 校验平台币提现的目标用户：状态正常的普通用户或主播
