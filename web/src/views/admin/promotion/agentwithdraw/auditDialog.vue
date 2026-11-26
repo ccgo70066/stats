@@ -11,7 +11,7 @@
             <div class="title">{{ actionTitle }}</div>
         </template>
 
-        <div class="audit-tip">
+        <div v-if="action != 'approve'" class="audit-tip">
             <el-alert type="info" :closable="false" show-icon :title="actionTip" />
         </div>
 
