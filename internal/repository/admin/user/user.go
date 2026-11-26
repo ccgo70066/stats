@@ -178,13 +178,13 @@ func (r *UserRepository) ListRows(ctx context.Context, q ListQuery) ([]dto.UserR
 func (r *UserRepository) listJoins() string {
 	business := r.Quote(biz.UserBusiness{}.TableName())
 	recovery := r.Quote(biz.GoodsRecovery{}.TableName())
-	statuses := make([]string, len(biz.GoodsRecoveryPendingStatuses))
-	for i, s := range biz.GoodsRecoveryPendingStatuses {
+	statuses := make([]string, len(biz.GoodsRecoveryAmountStatuses))
+	for i, s := range biz.GoodsRecoveryAmountStatuses {
 		statuses[i] = strconv.Itoa(s)
 	}
 	return fmt.Sprintf(
 		"LEFT JOIN %s AS %s ON %s.id = %s.id "+
-			"LEFT JOIN (SELECT user_id, SUM(purchase_price) AS pending_amount FROM %s WHERE status IN (%s) GROUP BY user_id) AS %s ON %s.user_id = %s.id",
+			"LEFT JOIN (SELECT user_id, SUM(purchase_price) AS recovery_amount FROM %s WHERE status IN (%s) GROUP BY user_id) AS %s ON %s.user_id = %s.id",
 		business, businessAlias, businessAlias, userAlias,
 		recovery, strings.Join(statuses, ", "), recoveryAlias, recoveryAlias, userAlias,
 	)
@@ -226,10 +226,10 @@ func (r *UserRepository) listSelect() string {
 	for _, col := range businessColumns {
 		parts = append(parts, fmt.Sprintf("COALESCE(%s.%s, 0) AS %s", businessAlias, col.column, col.alias))
 	}
-	// 取回金额 = 已取回（b.recovery_amount）+ 取回中（取回子查询 pending_amount），两部分均以 0 兑底
+	// 取回金额 = 取回订单（status ∈ GoodsRecoveryAmountStatuses）聚合金额，以 0 兜底
 	parts = append(parts, fmt.Sprintf(
-		"COALESCE(%s.recovery_amount, 0) + COALESCE(%s.pending_amount, 0) AS recovery_total",
-		businessAlias, recoveryAlias,
+		"COALESCE(%s.recovery_amount, 0) AS recovery_total",
+		recoveryAlias,
 	))
 	return strings.Join(parts, ", ")
 }
