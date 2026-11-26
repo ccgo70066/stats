@@ -1,22 +1,23 @@
-// Package i18n 提供轻量多语言文案能力：按 key 从内嵌 JSON 语言包取译文，
+// Package i18n 提供轻量多语言文案能力：按 key 从内嵌 YAML 语言包取译文，
 // 语言缺失或词条未定义时回退英文；并定义代理端（/api）全部响应文案的 key 目录
 package i18n
 
 import (
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
-//go:embed locales/*.json
+//go:embed locales/*.yaml
 var localeFS embed.FS
 
 // fallbackLang 找不到译文时的回退语言
 const fallbackLang = "en"
 
-// 代理端（/api）响应文案 key，与各 locales/*.json 词条一一对应
+// 代理端（/api）响应文案 key，与各 locales/*.yaml 词条一一对应
 const (
 	KeyInvalidParameters     = "invalid_parameters"       // 请求参数绑定失败（附技术细节）
 	KeyQueryFailed           = "query_failed"             // 查询失败（附技术细节）
@@ -49,10 +50,10 @@ func init() {
 			continue
 		}
 		var m map[string]string
-		if err := json.Unmarshal(raw, &m); err != nil {
+		if err := yaml.Unmarshal(raw, &m); err != nil {
 			panic("i18n: parse " + e.Name() + ": " + err.Error())
 		}
-		catalogs[normalizeLang(strings.TrimSuffix(e.Name(), ".json"))] = m
+		catalogs[normalizeLang(strings.TrimSuffix(e.Name(), ".yaml"))] = m
 	}
 }
 
