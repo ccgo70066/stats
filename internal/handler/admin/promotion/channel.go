@@ -86,6 +86,10 @@ func (h *PromotionChannelHandler) RegisterRoutes(group *gin.RouterGroup) {
 	// 业务员下拉数据源：仅登录验权，供权限受限账号在筛选项与表单下拉中取业务员选项（同样经数据权限收窄，并沿用业务部门下钻展开）
 	handler.RegisterDropdownRoute(h, group)
 
+	// 用户列表搜索专用业务员下拉：仅登录验权，不做数据权限收窄（用户列表已放开全量，搜索选项同步放开），
+	// 其他页面的 /options 仍按账号可见范围收敛
+	group.POST("/search_options", middleware.AdminAuth(), h.ListUnlimited)
+
 	// 设置业务员经验（独立权限节点 promotion/channel/set_score）
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
 

@@ -278,6 +278,17 @@ func (h *Handler[T]) Update(c *gin.Context) {
 
 // List 获取数据列表
 func (h *Handler[T]) List(c *gin.Context) {
+	h.list(c, true)
+}
+
+// ListUnlimited 获取数据列表，但不应用数据权限收窄
+// 供搜索专用下拉数据源等场景使用（如用户列表的查询条件源），其余逻辑与 List 完全一致
+func (h *Handler[T]) ListUnlimited(c *gin.Context) {
+	h.list(c, false)
+}
+
+// list 列表查询的共用实现，applyDataLimit 控制是否追加数据权限过滤
+func (h *Handler[T]) list(c *gin.Context, applyDataLimit bool) {
 	var req ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
@@ -294,9 +305,11 @@ func (h *Handler[T]) List(c *gin.Context) {
 	}
 	opts.Wheres = wheres
 
-	if err := h.applyDataLimitFilter(c, &opts); err != nil {
-		h.failDataLimit(c, err)
-		return
+	if applyDataLimit {
+		if err := h.applyDataLimitFilter(c, &opts); err != nil {
+			h.failDataLimit(c, err)
+			return
+		}
 	}
 
 	list, err := h.svc.List(c.Request.Context(), opts)

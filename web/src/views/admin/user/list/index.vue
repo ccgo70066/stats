@@ -221,25 +221,18 @@ const tableManager = useTableManager({
                 showOverflowTooltip: true,
             },
             // 公司 / 业务部门 / 业务员字段 - 筛选专用（严格级联：先选公司才能选业务部门，选了业务部门才能选业务员）
-            // 后端将这三个伪字段解析为业务员编码集合，并与数据权限白名单取交集（公司解析为名下全部业务部门的业务员）
+            // 后端将这三个伪字段解析为业务员编码集合（公司解析为名下全部业务部门的业务员）
+            // 用户列表已对全部角色放开：下拉走不做数据权限收窄的 search_options，也不按绑定身份锁定/隐藏筛选
             {
                 show: false,
                 label: t('user.list.companyName'),
                 prop: 'company_id',
                 operator: 'eq',
-                // 绑定公司/业务部门的账号隐藏公司筛选（锁定值仍由级联 hook 保留在查询条件中）
-                get comSearchHidden() {
-                    return cascade.companyHidden.value
-                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/company/options',
+                    remoteURL: '/admin/promotion/company/search_options',
                     pk: 'id',
                     field: 'name',
-                    // 绑定公司/业务部门的账号锁定公司为本司：字段隐藏，锁定值由级联 hook 自动回填并在清空时还原
-                    get disabled() {
-                        return cascade.companyDisabled.value
-                    },
                 },
             },
             {
@@ -247,21 +240,14 @@ const tableManager = useTableManager({
                 label: t('user.list.promoterName'),
                 prop: 'promoter_id',
                 operator: 'eq',
-                // 绑定业务部门的账号隐藏业务部门筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
-                get comSearchHidden() {
-                    return cascade.promoterHidden.value
-                },
                 comSearchRender: 'remoteSelect',
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/promoter/options',
+                    remoteURL: '/admin/promotion/promoter/search_options',
                     pk: 'id',
                     field: 'name',
                     // getter 保证每次渲染取到最新的已选公司，选项随之收窄并在上级变化时重新拉取
                     get remoteWheres() {
                         return cascade.promoterWheres.value
-                    },
-                    get disabled() {
-                        return cascade.promoterDisabled.value
                     },
                 },
             },
@@ -271,19 +257,12 @@ const tableManager = useTableManager({
                 prop: 'channel_id',
                 operator: 'eq',
                 comSearchRender: 'remoteSelect',
-                // 绑定业务员的账号隐藏业务员筛选（锁定为自身的值仍由级联 hook 保留在查询条件中）
-                get comSearchHidden() {
-                    return cascade.channelHidden.value
-                },
                 comSearchRemote: {
-                    remoteURL: '/admin/promotion/channel/options',
+                    remoteURL: '/admin/promotion/channel/search_options',
                     pk: 'id',
                     field: 'name',
                     get remoteWheres() {
                         return cascade.channelWheres.value
-                    },
-                    get disabled() {
-                        return cascade.channelDisabled.value
                     },
                 },
             },
@@ -332,8 +311,9 @@ const tableManager = useTableManager({
     },
 })
 
-// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres/disabled getter 引用本实例，渲染时才求值）
-const cascade = usePromotionCascade(tableManager)
+// 公司 → 业务部门 → 业务员 严格级联（列配置中的 remoteWheres getter 引用本实例，渲染时才求值）
+// lockIdentity 置 false：本页查询已放开全量，不按绑定身份锁定/隐藏筛选，三级下拉对全部账号自由开放
+const cascade = usePromotionCascade(tableManager, { lockIdentity: false })
 
 onMounted(() => {
     tableManager.table.ref = tableRef.value

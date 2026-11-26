@@ -34,6 +34,9 @@ export interface PromotionCascadeOptions {
     // 第三级字段是否以业务员「编码」而非主键 ID 为值（默认 false）：为 true 时（如推广代理页以 code 归属业务员），
     // 绑定业务员账号的第三级锁定改用 identity.channel_code 回填，下拉项也需以 code 为 pk
     channelValueIsCode?: boolean
+    // 是否按绑定身份锁定与隐藏筛选字段（默认 true）：为 false 时（如已放开全量数据的用户列表搜索）
+    // 不请求 /identity、不回填锁定值，三级筛选对全部账号自由开放，仅保留公司 → 业务部门 → 业务员的下拉级联收窄
+    lockIdentity?: boolean
 }
 
 // /identity 返回当前登录账号绑定的推广体系身份，模块级缓存：多页复用同一结果
@@ -62,6 +65,7 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     const channelProp = options.channel ?? 'channel_id'
     const lockChannelId = options.lockChannelId ?? true
     const channelValueIsCode = options.channelValueIsCode ?? false
+    const lockIdentity = options.lockIdentity ?? true
 
     // 空值判定：''/null/undefined 视为未选中
     const isBlank = (val: unknown) => val === '' || val === null || val === undefined
@@ -87,27 +91,30 @@ export function usePromotionCascade(manager: TableManagerInstance, options: Prom
     const channelLockValue = computed<string | number>(() => (channelValueIsCode ? lockedChannelCode.value : lockedChannelId.value))
     const channelLocked = computed(() => lockChannelId && (channelValueIsCode ? lockedChannelCode.value !== '' : lockedChannelId.value > 0))
 
-    loadChannelIdentity().then((identity) => {
-        if (identity.company_id > 0) {
-            lockedCompanyId.value = identity.company_id
-            manager.comSearch.form[companyProp] = identity.company_id
-        }
-        if (identity.promoter_id > 0) {
-            lockedPromoterId.value = identity.promoter_id
-            manager.comSearch.form[promoterProp] = identity.promoter_id
-        }
-        if (lockChannelId) {
-            if (channelValueIsCode) {
-                if (identity.channel_code !== '') {
-                    lockedChannelCode.value = identity.channel_code
-                    manager.comSearch.form[channelProp] = identity.channel_code
-                }
-            } else if (identity.channel_id > 0) {
-                lockedChannelId.value = identity.channel_id
-                manager.comSearch.form[channelProp] = identity.channel_id
+    // 不锁定身份时跳过身份查询与回填，锁定值恒为 0，隐藏/禁用随之全部失效
+    if (lockIdentity) {
+        loadChannelIdentity().then((identity) => {
+            if (identity.company_id > 0) {
+                lockedCompanyId.value = identity.company_id
+                manager.comSearch.form[companyProp] = identity.company_id
             }
-        }
-    })
+            if (identity.promoter_id > 0) {
+                lockedPromoterId.value = identity.promoter_id
+                manager.comSearch.form[promoterProp] = identity.promoter_id
+            }
+            if (lockChannelId) {
+                if (channelValueIsCode) {
+                    if (identity.channel_code !== '') {
+                        lockedChannelCode.value = identity.channel_code
+                        manager.comSearch.form[channelProp] = identity.channel_code
+                    }
+                } else if (identity.channel_id > 0) {
+                    lockedChannelId.value = identity.channel_id
+                    manager.comSearch.form[channelProp] = identity.channel_id
+                }
+            }
+        })
+    }
 
     // 锁定字段被清空（点「重置」重新初始化表单等路径）时立刻还原为绑定值
     // flush sync 保证在重置事件随后发出的列表查询前完成回填，查询条件不丢锁定值

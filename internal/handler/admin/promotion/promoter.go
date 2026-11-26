@@ -86,6 +86,9 @@ func (h *PromotionPromoterHandler) RegisterRoutes(group *gin.RouterGroup) {
 	// 业务部门下拉数据源：仅登录验权，供权限受限账号（公司 / 业务部门）在筛选项与表单下拉中取业务部门选项，可见范围仍由业务部门数据权限收敛
 	handler.RegisterDropdownRoute(h, group)
 
+	// 用户列表搜索专用业务部门下拉：仅登录验权，不做数据权限收窄（与业务员 / search_options 同口径）
+	group.POST("/search_options", middleware.AdminAuth(), h.ListUnlimited)
+
 	// 当前登录管理员绑定的推广公司：供前端新增业务部门时锁定公司字段
 	group.GET("/company", middleware.AdminAuth(), h.GetMyCompany)
 }

@@ -2,6 +2,7 @@ package promotion
 
 import (
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
+	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
 	"github.com/ai-go-hub/ai-go-admin/internal/model"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
@@ -41,4 +42,7 @@ func (h *PromotionCompanyHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 	// 推广公司下拉数据源：仅登录验权，供权限受限账号（公司 / 业务部门）在筛选项与表单下拉中取公司选项，可见范围仍由公司数据权限收敛
 	handler.RegisterDropdownRoute(h, group)
+
+	// 用户列表搜索专用公司下拉：仅登录验权，不做数据权限收窄（与业务员 / search_options 同口径）
+	group.POST("/search_options", middleware.AdminAuth(), h.ListUnlimited)
 }
