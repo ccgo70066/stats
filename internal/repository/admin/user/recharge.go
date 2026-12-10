@@ -29,6 +29,7 @@ var rechargeColumns = map[string]string{
 	"user_id":       orderAlias + ".user_id",
 	"user_type":     orderUserAlias + ".type",
 	"nickname":      orderUserAlias + ".nickname",
+	"is_agent":      orderUserAlias + ".is_agent",
 	"channel_code":  orderUserAlias + ".channel_code",
 	"amount":        orderAlias + ".amount",
 	"pay_amount":    orderAlias + ".pay_amount",
@@ -215,6 +216,8 @@ func (r *RechargeRepository) listSelect() string {
 		"COALESCE(" + orderUserAlias + ".nickname, '') AS nickname",
 		"COALESCE(" + parentAlias + ".id, 0) AS parent_user_id",
 		"COALESCE(" + parentAlias + ".nickname, '') AS parent_nick",
+		// 下单用户是否代理（aa_user.is_agent，1=代理），供服务层判定代理用户染色与筛选同口径
+		"COALESCE(" + orderUserAlias + ".is_agent, 0) AS is_agent",
 		"COALESCE(" + orderUserAlias + ".channel_code, '') AS channel_code",
 		"COALESCE(" + orderAlias + ".amount, 0) AS amount",
 		"COALESCE(" + orderAlias + ".extra_amount, 0) AS extra_amount",

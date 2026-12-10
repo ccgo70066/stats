@@ -23,3 +23,6 @@ statusSysCreated: 系统下单
 statusChanCreated: 渠道下单
 statusRefunded: 已退款
 quickSearchTip: 搜索用户ID或订单号
+isAgentUser: 代理用户
+optYes: 是
+optNo: 否

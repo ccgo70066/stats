@@ -22,6 +22,8 @@ type UserRechargeRow struct {
 	Nickname     string     `json:"nickname"`
 	ParentUserID uint       `json:"parent_user_id"`
 	ParentNick   string     `json:"parent_nick"`
+	IsAgent      int        `json:"-"`             // 下单用户 aa_user.is_agent（1=代理），仅供服务端判定代理用户，不外抛
+	IsAgentUser  bool       `json:"is_agent_user"` // 代理用户：aa_user.is_agent=1，前端按此将下单用户 ID 显示为橘色
 	ChannelCode  string     `json:"channel_code"`
 	Amount       float64    `json:"amount"`
 	ExtraAmount  float64    `json:"extra_amount"`

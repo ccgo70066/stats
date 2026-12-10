@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/dto"
@@ -74,9 +75,11 @@ func (s *RechargeService) ListRows(ctx context.Context, opts service.Options, ad
 	if err := fillRechargeOperatorNicks(ctx, rows); err != nil {
 		return nil, 0, 0, err
 	}
-	// 对账场景只呈现支付成功的记录，状态列恒为该值，避免历史脏数据在列表上显示成未知状态
+	// 对账场景只呈现支付成功的记录，状态列恒为该值，避免历史脏数据在列表上显示成未知状态；
+	// 代理用户标记与用户列表同口径（aa_user.is_agent=1），前端按此将下单用户 ID 显示为橘色
 	for i := range rows {
 		rows[i].Status = rechargeVisibleStatus
+		rows[i].IsAgentUser = rows[i].IsAgent == 1
 	}
 	return rows, total, amountSum, nil
 }
@@ -108,6 +111,21 @@ func (s *RechargeService) buildFilters(ctx context.Context, wg []service.WhereGr
 				}
 				// 空集合以 IN (NULL) 表达「无匹配」，与权限过滤同样取交集
 				filters = append(filters, repoUser.Filter{Field: "channel_code", Operator: "IN", Value: codes})
+			case FieldIsAgentUser:
+				// 与用户列表同口径：选「是」只看代理用户（is_agent=1）；选「否」取反为 OR 组：is_agent=0 或 is_agent IS NULL；
+				// 条件独立成组与其余筛选取 AND，不受所在组或/且影响
+				ids := toIDs(w.Value)
+				if slices.Contains(ids, 1) {
+					groups = append(groups, repoUser.FilterGroup{Filters: []repoUser.Filter{
+						{Field: "is_agent", Operator: "=", Value: 1},
+					}})
+				} else if slices.Contains(ids, 0) {
+					groups = append(groups, repoUser.FilterGroup{Or: true, Filters: []repoUser.Filter{
+						{Field: "is_agent", Operator: "=", Value: 0},
+						{Field: "is_agent", Operator: "IS NULL"},
+					}})
+				}
+				continue
 			default:
 				// 下单用户 ID 等整型列的模糊条件下发给仓储层，由仓储按方言将列转为文本后 LIKE，实现按键值片段模糊匹配
 				filters = append(filters, repoUser.Filter{Field: w.Field, Operator: op, Value: w.Value})

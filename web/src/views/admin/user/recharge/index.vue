@@ -65,6 +65,19 @@ const tableManager = useTableManager({
                 width: 110,
                 sortable: 'custom',
                 quickSearch: true,
+                // 代理用户（服务端判定 is_agent_user：aa_user.is_agent=1，与用户列表同口径）的下单用户 ID 显示为橘色
+                render: 'customTemplate',
+                customTemplate: (row: TableRow) =>
+                    row.is_agent_user ? `<span style="color: #ff8c00">${row.user_id}</span>` : String(row.user_id ?? ''),
+            },
+            // 代理用户筛选：仅参与查询，命中者即下单用户 ID 显示为橘色的记录（后端按 aa_user.is_agent=1 过滤）
+            {
+                show: false,
+                label: t('user.recharge.isAgentUser'),
+                prop: 'is_agent_user',
+                operator: 'eq',
+                comSearchRender: 'select',
+                dict: { 1: t('user.recharge.optYes'), 0: t('user.recharge.optNo') },
             },
             // 用户类型由 JOIN aa_user 取出，仅展示（SQL 可下推但口径已由服务层限定，不开放筛选）
             {

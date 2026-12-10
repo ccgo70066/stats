@@ -23,3 +23,6 @@ statusSysCreated: System order
 statusChanCreated: Channel order
 statusRefunded: Refunded
 quickSearchTip: Search user ID or order no
+isAgentUser: Agent user
+optYes: Yes
+optNo: No

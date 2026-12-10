@@ -154,7 +154,7 @@ const tableManager = useTableManager({
                 width: 100,
                 sortable: 'custom',
                 quickSearch: true,
-                // 代理用户（服务端判定 is_agent_user：parent_id=0 且 agent_id>0）的 ID 显示为橘色，与下方筛选条件同口径
+                // 代理用户（服务端判定 is_agent_user：aa_user.is_agent=1）的 ID 显示为橘色，与下方筛选条件同口径
                 render: 'customTemplate',
                 customTemplate: (row: TableRow) =>
                     row.is_agent_user ? `<span style="color: #ff8c00">${row.id}</span>` : String(row.id ?? ''),
@@ -184,7 +184,7 @@ const tableManager = useTableManager({
                 operator: 'eq',
                 width: 130,
             },
-            // 代理用户筛选：仅参与查询，命中者即 ID 显示为橘色的用户（后端展开为 parent_id=0 且 agent_id>0）
+            // 代理用户筛选：仅参与查询，命中者即 ID 显示为橘色的用户（后端按 aa_user.is_agent=1 过滤）
             {
                 show: false,
                 label: t('user.list.isAgentUser'),
