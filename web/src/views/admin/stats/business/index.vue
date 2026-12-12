@@ -16,11 +16,14 @@
 <script setup lang="ts">
 import { buildReportExportBody, exportReportCSV } from '@/api/admin/stats/report'
 import { TableManagerAPI } from '@/api/table'
+import { autoSizeColumn } from '@/components/table/index'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { ArrowDown } from '@element-plus/icons-vue'
+import { ElIcon } from 'element-plus'
+import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -50,6 +53,23 @@ const colKinds: Record<string, 'int' | 'money' | 'rate'> = {
 
 const money = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2))
 const rate = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2) + '%')
+
+// 数字币 / 信用卡 / 饰品充值金额细分列默认折叠，通过充值金额表头后的箭头展开收起
+const rechargeDetailExpanded = ref(false)
+const rechargeDetailProps = ['recharge_coin', 'recharge_card', 'recharge_skin']
+
+const toggleRechargeDetail = (e: MouseEvent) => {
+    // 阻止冒泡避免触发充值金额列的表头点击排序
+    e.stopPropagation()
+    rechargeDetailExpanded.value = !rechargeDetailExpanded.value
+    for (const col of tableManager.table.column) {
+        if (col.prop && rechargeDetailProps.includes(col.prop)) {
+            col.show = rechargeDetailExpanded.value
+        }
+    }
+    // 新展开的列此前未参与列宽种子估算，切换后重新估算
+    autoSizeColumn(tableManager.table)
+}
 
 const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/business/'),
@@ -134,10 +154,50 @@ const tableManager = useTableManager({
             { label: t('stats.business.payRate'), prop: 'pay_rate', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => rate(v) },
             { label: t('stats.business.activeUsers'), prop: 'active_users', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.business.rechargeUsers'), prop: 'recharge_users', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('stats.business.rechargeAmount'), prop: 'recharge_amount', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.business.rechargeCoin'), prop: 'recharge_coin', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.business.rechargeCard'), prop: 'recharge_card', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.business.rechargeSkin'), prop: 'recharge_skin', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
+            {
+                label: t('stats.business.rechargeAmount'),
+                prop: 'recharge_amount',
+                align: 'center',
+                operator: false,
+                sortable: 'custom',
+                formatter: (_r, _c, v) => money(v),
+                renderHeader: ({ column }) =>
+                    h('span', { class: 'recharge-detail-header' }, [
+                        column.label,
+                        h(
+                            ElIcon,
+                            { class: ['recharge-detail-arrow', { expanded: rechargeDetailExpanded.value }], onClick: toggleRechargeDetail },
+                            () => h(ArrowDown)
+                        ),
+                    ]),
+            },
+            {
+                show: false,
+                label: t('stats.business.rechargeCoin'),
+                prop: 'recharge_coin',
+                align: 'center',
+                operator: false,
+                sortable: 'custom',
+                formatter: (_r, _c, v) => money(v),
+            },
+            {
+                show: false,
+                label: t('stats.business.rechargeCard'),
+                prop: 'recharge_card',
+                align: 'center',
+                operator: false,
+                sortable: 'custom',
+                formatter: (_r, _c, v) => money(v),
+            },
+            {
+                show: false,
+                label: t('stats.business.rechargeSkin'),
+                prop: 'recharge_skin',
+                align: 'center',
+                operator: false,
+                sortable: 'custom',
+                formatter: (_r, _c, v) => money(v),
+            },
             { label: t('stats.business.rechargeAdmin'), prop: 'recharge_admin', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             // 余额 / 库存为区间最后一天快照，未固化时为空
             { label: t('stats.business.balanceEnd'), prop: 'balance_end', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
@@ -196,12 +256,18 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-/* 合计行置顶：el-table 无合计行位置配置，inner-wrapper 本身是 flex column，
-   用 order 把 footer-wrapper 重排到表头（order 0）与表体之间 */
-:deep(.el-table__footer-wrapper) {
-    order: 1;
+:deep(.recharge-detail-header) {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
-:deep(.el-table__body-wrapper) {
-    order: 2;
+:deep(.recharge-detail-arrow) {
+    cursor: pointer;
+    transition: transform 0.2s;
+    // 展开/收起箭头置灰，作为次级操作标识
+    color: var(--el-text-color-secondary);
+    &.expanded {
+        transform: rotate(180deg);
+    }
 }
 </style>

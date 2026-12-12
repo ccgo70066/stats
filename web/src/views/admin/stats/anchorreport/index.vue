@@ -205,12 +205,3 @@ onMounted(() => {
     tableManager.getData()
 })
 </script>
-
-<style scoped lang="scss">
-:deep(.el-table__footer-wrapper) {
-    order: 1;
-}
-:deep(.el-table__body-wrapper) {
-    order: 2;
-}
-</style>
