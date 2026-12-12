@@ -30,19 +30,22 @@ const (
 
 // User 业务库用户主表
 type User struct {
-	ID          uint      `gorm:"column:id;primarykey" json:"id"`
-	Nickname    string    `gorm:"column:nickname" json:"nickname"`
-	Avatar      string    `gorm:"column:avatar" json:"avatar"`
-	Type        int       `gorm:"column:type" json:"type"`
-	AgentID     int64     `gorm:"column:agent_id" json:"agent_id"` // 所属代理记录 ID，指向主库 promotion_agent.id；0 表示未绑定代理
-	IsAgent     int       `gorm:"column:is_agent" json:"is_agent"` // 是否代理：1=代理，0/NULL=非代理，由业务系统维护
-	Status      int       `gorm:"column:status" json:"status"`
-	Mobile      string    `gorm:"column:mobile" json:"mobile"`
-	Email       string    `gorm:"column:email" json:"email"`
-	ChannelCode string    `gorm:"column:channel_code" json:"channel_code"`
-	InviteCode  string    `gorm:"column:invite_code" json:"invite_code"`
-	JoinTime    time.Time `gorm:"column:join_time" json:"join_time"`
-	LoginTime   time.Time `gorm:"column:login_time" json:"login_time"`
+	ID            uint       `gorm:"column:id;primarykey" json:"id"`
+	Nickname      string     `gorm:"column:nickname" json:"nickname"`
+	Avatar        string     `gorm:"column:avatar" json:"avatar"`
+	Type          int        `gorm:"column:type" json:"type"`
+	AgentID       int64      `gorm:"column:agent_id" json:"agent_id"` // 所属代理记录 ID，指向主库 promotion_agent.id；0 表示未绑定代理
+	IsAgent       int        `gorm:"column:is_agent" json:"is_agent"` // 是否代理：1=代理，0/NULL=非代理，由业务系统维护
+	Status        int        `gorm:"column:status" json:"status"`
+	Mobile        string     `gorm:"column:mobile" json:"mobile"`
+	Email         string     `gorm:"column:email" json:"email"`
+	ChannelCode   string     `gorm:"column:channel_code" json:"channel_code"`
+	InviteCode    string     `gorm:"column:invite_code" json:"invite_code"`
+	ParentID      int64      `gorm:"column:parent_id" json:"parent_id"`             // 上级用户 ID，主播统计下级树展开用；存量数据存在自引用脏值，遍历时须防环
+	AnchorTime    *time.Time `gorm:"column:anchor_time" json:"anchor_time"`         // 主播身份获取时间，普通号转主播时记录
+	AnchorAdminID int64      `gorm:"column:anchor_admin_id" json:"anchor_admin_id"` // 授予主播身份的后台操作人 admin_id，0=未记录
+	JoinTime      time.Time  `gorm:"column:join_time" json:"join_time"`
+	LoginTime     time.Time  `gorm:"column:login_time" json:"login_time"`
 }
 
 // TableName 指定 User 模型表名

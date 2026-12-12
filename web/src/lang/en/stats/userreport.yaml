@@ -1,0 +1,31 @@
+userId: User ID
+userInfo: User info
+userType: User type
+typeNormal: User
+typeAnchor: Anchor
+typeAgent: User agent
+parentId: Parent ID
+rechargeAmount: Channel recharge
+rechargeCoin: Coin recharge
+rechargeCard: Card recharge
+rechargeSkin: Skin recharge
+rechargeAdmin: Admin recharge
+welfareTotal: Welfare total
+welfareFreeBox: Free box
+welfareRoll: Roll reward
+welfareGrant: Admin grant
+bonusPromo: Recharge bonus
+bonusMethod: Recharge method bonus
+inventoryEnd: Inventory
+balanceEnd: Balance
+pickupAmount: Pickup
+profitLoss: Profit / Loss
+joinTime: Register time
+loginTime: Last login
+date: Stat date
+companyName: Company
+promoterName: Department
+channelName: Promoter
+exportBtn: Export
+totalLabel: Total
+quickSearchTip: Search by user ID or nickname

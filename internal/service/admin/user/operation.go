@@ -50,9 +50,13 @@ func (s *Service) SetAnchor(ctx context.Context, pk string, powers biz.AnchorPow
 			return errors.New("user not found")
 		}
 
-		// 非主播才升级身份，已是主播时只改权限列
+		// 非主播才升级身份，已是主播时只改权限列；升级同时记录主播身份获取时间与授予操作人（推广报表口径）
 		if user.Type != biz.UserTypeAnchor {
-			if err := tx.Model(&biz.User{}).Where("id = ?", id).Update("type", biz.UserTypeAnchor).Error; err != nil {
+			if err := tx.Model(&biz.User{}).Where("id = ?", id).Updates(map[string]any{
+				"type":            biz.UserTypeAnchor,
+				"anchor_time":     time.Now(),
+				"anchor_admin_id": adminID,
+			}).Error; err != nil {
 				return fmt.Errorf("failed to set anchor identity: %w", err)
 			}
 		}

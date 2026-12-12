@@ -1,0 +1,20 @@
+date: Date
+newUsers: New registered users
+newPaid: New paid today
+completeRate: Complete rate
+payRate: Pay rate
+activeUsers: Daily active users
+rechargeUsers: Recharge users
+rechargeAmount: Recharge amount
+rechargeCoin: Coin recharge
+rechargeCard: Card recharge
+rechargeSkin: Skin recharge
+rechargeAdmin: Admin recharge amount
+balanceEnd: User balance
+inventoryEnd: User inventory
+pickupAmount: Pickup amount
+companyName: Company
+promoterName: Department
+channelName: Promoter
+exportBtn: Export
+totalLabel: Total
