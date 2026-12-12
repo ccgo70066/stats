@@ -71,6 +71,9 @@ const toggleRechargeDetail = (e: MouseEvent) => {
     autoSizeColumn(tableManager.table)
 }
 
+// 细分列展开显示时表头置灰，标识其为充值金额的拆分列
+const rechargeDetailHeader = ({ column }: { column: { label?: string } }) => h('span', { class: 'recharge-detail-label' }, column.label)
+
 const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/business/'),
     table: {
@@ -179,6 +182,7 @@ const tableManager = useTableManager({
                 operator: false,
                 sortable: 'custom',
                 formatter: (_r, _c, v) => money(v),
+                renderHeader: rechargeDetailHeader,
             },
             {
                 show: false,
@@ -188,6 +192,7 @@ const tableManager = useTableManager({
                 operator: false,
                 sortable: 'custom',
                 formatter: (_r, _c, v) => money(v),
+                renderHeader: rechargeDetailHeader,
             },
             {
                 show: false,
@@ -197,6 +202,7 @@ const tableManager = useTableManager({
                 operator: false,
                 sortable: 'custom',
                 formatter: (_r, _c, v) => money(v),
+                renderHeader: rechargeDetailHeader,
             },
             { label: t('stats.business.rechargeAdmin'), prop: 'recharge_admin', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             // 余额 / 库存为区间最后一天快照，未固化时为空
@@ -269,5 +275,9 @@ onMounted(() => {
     &.expanded {
         transform: rotate(180deg);
     }
+}
+// 展开显示的细分列表头置灰
+:deep(.recharge-detail-label) {
+    color: var(--el-text-color-secondary);
 }
 </style>
