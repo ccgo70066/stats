@@ -205,3 +205,18 @@ onMounted(() => {
     tableManager.getData()
 })
 </script>
+
+<style scoped lang="scss">
+// 默认 fixed 布局下合计行是独立的 footer-wrapper，而横向滚动条嵌套在 body-wrapper > el-scrollbar 内，
+// 两层容器都是 relative + overflow hidden，滚动条锚在 body 底边卡在数据与合计之间。
+// 将两层容器同时改为 static 并放开溢出，滚动条改以 inner-wrapper 为容器落在全表底部，合计行位于滚动条上方
+:deep(.el-table__body-wrapper),
+:deep(.el-table__body-wrapper .el-scrollbar) {
+    position: static;
+    overflow: visible;
+}
+// 横向可滚时底部预留滚动条高度，避免其遮挡合计行下沿
+:deep(.el-table--scrollable-x .el-table__footer-wrapper) {
+    margin-bottom: 10px;
+}
+</style>

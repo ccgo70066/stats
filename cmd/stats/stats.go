@@ -21,7 +21,7 @@ func NewCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "stats",
 		Short:         "统计补算工具",
-		Long:          "统计域的手动补算工具，用于定时任务遗漏或口径修正后重跑历史天",
+		Long:          "统计域的手动补算工具，用于定时任务遗漏或口径修正后重跑历史天的推广 / 代理统计",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
@@ -40,8 +40,49 @@ func NewCommand() *cobra.Command {
 		},
 	}
 	root.AddCommand(promotionCmd())
+	root.AddCommand(agentCmd())
 	root.AddCommand(rebuildCmd())
 	return root
+}
+
+// agentCmd 构造按日期重跑代理统计的子命令
+func agentCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "agent",
+		Short: "按日期重跑代理统计（补算历史天）",
+		Long: "以当前代理等级与业务库数据重建指定统计日的代理统计，逐日幂等（先清理该日旧行再整批写入）\n" +
+			"用法：--date 指定单个统计日，或 --from 与 --to 指定闭区间按天补算",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			date, _ := cmd.Flags().GetString("date")
+			from, _ := cmd.Flags().GetString("from")
+			to, _ := cmd.Flags().GetString("to")
+
+			days, err := resolveDays(date, from, to)
+			if err != nil {
+				return err
+			}
+
+			daily := svcStats.NewDailyAgent(
+				repoStats.NewStatsAgentRepository(),
+				repoUser.NewUserRepository(),
+				repoUser.NewRechargeRepository(),
+			)
+
+			ctx := cmd.Context()
+			for _, day := range days {
+				if err := daily.CollectDate(ctx, day); err != nil {
+					return fmt.Errorf("rerun agent stats for %s: %w", day.Format(time.DateOnly), err)
+				}
+				fmt.Printf("已重跑代理统计：%s\n", day.Format(time.DateOnly))
+			}
+			fmt.Printf("共补算 %d 天\n", len(days))
+			return nil
+		},
+	}
+	cmd.Flags().String("date", "", "统计日，格式 2006-01-02")
+	cmd.Flags().String("from", "", "起始统计日（含），与 --to 搭配按天闭区间补算")
+	cmd.Flags().String("to", "", "结束统计日（含），与 --from 搭配按天闭区间补算")
+	return cmd
 }
 
 // promotionCmd 构造按日期重跑推广统计的子命令

@@ -12,6 +12,7 @@ import (
 const (
 	dailyPromotionName = "stats_daily_promotion"
 	dailyPromotionSpec = "1 0 0 * * *"
+	dailyAgentName     = "stats_daily_agent"
 )
 
 func init() {
@@ -21,6 +22,11 @@ func init() {
 		Spec:  dailyPromotionSpec,
 		Build: newDailyPromotion,
 	})
+	registry.Add(registry.Task{
+		Name:  dailyAgentName,
+		Spec:  dailyPromotionSpec,
+		Build: newDailyAgent,
+	})
 }
 
 // newDailyPromotion 构造每日推广统计任务
@@ -28,6 +34,17 @@ func init() {
 func newDailyPromotion() (registry.Job, error) {
 	daily := svcStats.NewDailyPromotion(
 		repoStats.NewStatsPromotionRepository(),
+		repoUser.NewUserRepository(),
+		repoUser.NewRechargeRepository(),
+	)
+	return daily.Run, nil
+}
+
+// newDailyAgent 构造每日代理统计任务
+// 装配方式与 newDailyPromotion 相同，归属键改为代理主键
+func newDailyAgent() (registry.Job, error) {
+	daily := svcStats.NewDailyAgent(
+		repoStats.NewStatsAgentRepository(),
 		repoUser.NewUserRepository(),
 		repoUser.NewRechargeRepository(),
 	)
