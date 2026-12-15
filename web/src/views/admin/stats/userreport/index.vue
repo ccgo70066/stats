@@ -37,7 +37,8 @@ const tableRef = useTemplateRef('tableRef')
 const summaryRow = ref<AnyObj>({})
 const exporting = ref(false)
 
-const money = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2))
+// 金额为 0 显示为 -，null/undefined（未固化）留空
+const money = (v: any) => (v === null || v === undefined ? '' : Number(v) === 0 ? '-' : Number(v).toFixed(2))
 
 // 用户类型展示：主播 / 用户代理（is_agent）/ 用户，与后端 userReportTypeLabel 同口径
 const typeLabel = (row: TableRow) => (row.user_type === 2 ? t('stats.userreport.typeAnchor') : row.is_agent === 1 ? t('stats.userreport.typeAgent') : t('stats.userreport.typeNormal'))

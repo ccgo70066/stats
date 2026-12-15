@@ -55,8 +55,10 @@ const colKinds: Record<string, 'int' | 'money' | 'rate'> = {
     pickup_amount: 'money',
 }
 
-const money = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2))
-const rate = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2) + '%')
+// 金额为 0 显示为 -，null/undefined（未固化）留空
+const money = (v: any) => (v === null || v === undefined ? '' : Number(v) === 0 ? '-' : Number(v).toFixed(2))
+const rate = (v: any) => (v === null || v === undefined ? '' : Number(v) === 0 ? '-' : Number(v).toFixed(2) + '%')
+const int = (v: any) => (v === null || v === undefined ? '' : Number(v) === 0 ? '-' : String(Math.round(Number(v))))
 
 // 数字币 / 信用卡 / 饰品为充值金额的拆分口径，不作为表格列展示，点击某行充值金额链接弹窗查看该行拆分
 const rechargeVisible = ref(false)
@@ -156,12 +158,12 @@ const tableManager = useTableManager({
                 comSearchRender: 'date',
             },
             // 各项指标仅展示与排序，不提供查询条件
-            { label: t('stats.business.newUsers'), prop: 'new_users', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('stats.business.newPaid'), prop: 'new_paid', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.business.newUsers'), prop: 'new_users', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
+            { label: t('stats.business.newPaid'), prop: 'new_paid', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
             { label: t('stats.business.completeRate'), prop: 'complete_rate', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => rate(v) },
             { label: t('stats.business.payRate'), prop: 'pay_rate', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => rate(v) },
-            { label: t('stats.business.activeUsers'), prop: 'active_users', align: 'center', operator: false, sortable: 'custom' },
-            { label: t('stats.business.rechargeUsers'), prop: 'recharge_users', align: 'center', operator: false, sortable: 'custom' },
+            { label: t('stats.business.activeUsers'), prop: 'active_users', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
+            { label: t('stats.business.rechargeUsers'), prop: 'recharge_users', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
             // 充值金额渲染为可点击链接，点击查看该行数字币/信用卡/饰品拆分
             {
                 label: t('stats.business.rechargeAmount'),
@@ -209,7 +211,7 @@ const summaryMethod = ({ columns }: { columns: { property?: string }[] }): any[]
             case 'money':
                 return money(v)
             case 'int':
-                return String(Math.round(Number(v)))
+                return int(v)
             default:
                 return ''
         }

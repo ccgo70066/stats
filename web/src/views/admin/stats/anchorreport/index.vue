@@ -37,7 +37,8 @@ const tableRef = useTemplateRef('tableRef')
 const summaryRow = ref<AnyObj>({})
 const exporting = ref(false)
 
-const money = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2))
+// 金额为 0 显示为 -，null/undefined（未固化）留空
+const money = (v: any) => (v === null || v === undefined ? '' : Number(v) === 0 ? '-' : Number(v).toFixed(2))
 
 // 参与合计的金额 / 数量列（inventory_end 快照可能为 null 亦纳入格式化）
 const summaryCols = [
@@ -88,7 +89,7 @@ const detailMap: Record<string, { label: string; kind: 'int' | 'money'; children
     },
 }
 
-const fmt = (kind: 'int' | 'money', v: any) => (v === null || v === undefined ? '' : kind === 'money' ? money(v) : String(Math.round(Number(v))))
+const fmt = (kind: 'int' | 'money', v: any) => (v === null || v === undefined ? '' : kind === 'money' ? money(v) : Number(v) === 0 ? '-' : String(Math.round(Number(v))))
 
 const detailVisible = ref(false)
 const detail = ref<{ title: string; rows: { label: string; value: string }[] }>({ title: '', rows: [] })
