@@ -264,25 +264,6 @@ type userMini struct {
 	JoinTime time.Time `gorm:"column:join_time"`
 }
 
-// loadUserTree 全量加载剔除机器人的用户 (id, parent_id, join_time) 构建父子邻接表（与主后台主播统计同口径）
-func (s *StatReportShared) loadUserTree(ctx context.Context) (map[int64][]userMini, error) {
-	var rows []userMini
-	err := s.repo.DB().WithContext(ctx).Model(new(biz.User)).
-		Select("id", "parent_id", "join_time").
-		Where("type NOT IN (?)", []int{biz.UserTypeRobot, biz.UserTypeBattleRobot}).
-		Scan(&rows).Error
-	if err != nil {
-		return nil, fmt.Errorf("load user tree: %w", err)
-	}
-	children := make(map[int64][]userMini, len(rows))
-	for _, r := range rows {
-		if r.ParentID > 0 {
-			children[r.ParentID] = append(children[r.ParentID], r)
-		}
-	}
-	return children, nil
-}
-
 // subtreeCounts 主播下级树计数：区间新增（直接/间接）与累计总数（直接/间接）。
 // parent_id 存在自引用脏数据，visited 防止环导致死循环；口径与主后台 Anchor::subtreeStats 一致
 func subtreeCounts(children map[int64][]userMini, anchorID int64, from, to string) (directNew, indirectNew, direct, indirect int) {

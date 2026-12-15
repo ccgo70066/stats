@@ -13,7 +13,7 @@ import (
 
 func init() {
 	registry.RegisterAdmin(func(group *gin.RouterGroup) {
-		// 推广后台三报表直读业务库统计宽表，共用一个仓储；业务员服务提供数据权限编码口径
+		// 推广后台两报表直读业务库统计宽表，共用一个仓储；业务员服务提供数据权限编码口径
 		repo := repoStats.NewStatReportRepository()
 		channelSvc := svcPromotion.NewPromotionChannelService(repoPromotion.NewPromotionChannelRepository())
 
@@ -22,8 +22,5 @@ func init() {
 
 		userGroup := group.Group("/stats/userreport")
 		handlerStats.NewStatsUserReportHandler(svcStats.NewUserReportService(repo), channelSvc).RegisterRoutes(userGroup)
-
-		anchorGroup := group.Group("/stats/anchorreport")
-		handlerStats.NewStatsAnchorHandler(svcStats.NewAnchorReportService(repo), channelSvc).RegisterRoutes(anchorGroup)
 	})
 }
