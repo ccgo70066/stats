@@ -12,6 +12,7 @@ agentLevel: 代理等级
 totalShare: 总分成
 shareBalance: 分成余额
 registerTime: 注册时间
+addAdmin: 添加人
 balance: 余额
 totalAmount: 总收益
 score: 积分
@@ -19,6 +20,10 @@ level: 等级
 totalRecharge: 累计充值
 totalCount: 累计人数
 remark: 备注
+addUser: 添加代理
+addUserTip: 选择用户与目标业务员，确认后将创建代理并变更该用户的代理身份与所属业务员，已有上级时一并取消
+pickUser: 选择用户
+setAnchor: 设置为主播
 setScore: 设置积分
 setScoreTip: 经验将被设为所选等级的充值门槛，等级也会按门槛自动重算
 setLevel: 目标等级

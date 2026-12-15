@@ -12,6 +12,7 @@ agentLevel: Level
 totalShare: Total share
 shareBalance: Share balance
 registerTime: Register time
+addAdmin: Added by
 balance: balance
 totalAmount: total_amount
 score: score
@@ -19,6 +20,10 @@ level: level
 totalRecharge: total_recharge
 totalCount: total_count
 remark: remark
+addUser: Add agent
+addUserTip: Pick a user and a target salesperson; on confirm an agent is created and the user's agent identity and salesperson are updated, and the upline is removed if any
+pickUser: Select user
+setAnchor: Set as anchor
 setScore: Set experience
 setScoreTip: Experience will be set to the recharge threshold of the selected level, and the level will be recalculated automatically
 setLevel: Target level

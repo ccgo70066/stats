@@ -43,6 +43,7 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 			{Association: "PromotionChannel"},
 			{Association: "PromotionChannel.PromotionCompany"},
 			{Association: "PromotionChannel.PromotionPromoter"},
+			{Association: "AddAdmin"},
 		}),
 		// 数据权限（口径对齐代理统计）：代理以 code 列（即业务员编码）归属，超管不受限，
 		// 业务员只看自身、业务部门看自身与下级、公司看名下业务部门，其余账号零可见；写操作额外校验目标行归属
@@ -64,6 +65,9 @@ func (h *PromotionAgentHandler) RegisterRoutes(group *gin.RouterGroup) {
 
 	// 设置代理经验（独立权限节点 promotion/agent/set_score），口径对齐业务员
 	group.POST("/set_score/:pk", middleware.AdminAuth(), middleware.AdminPermission(), h.SetScore)
+
+	// 将用户添加为代理（独立权限节点 promotion/agent/add_user）：选择用户与目标业务员，同步变更用户身份
+	group.POST("/add_user", middleware.AdminAuth(), middleware.AdminPermission(), h.AddUser)
 
 	// 代理变动记录（独立权限节点 promotion/agent/balance_log、promotion/agent/score_log）
 	// 挂在本控制器下，有代理菜单权限的账号可单独获授，无需再授予日志菜单
@@ -91,6 +95,29 @@ func (h *PromotionAgentHandler) SetScore(c *gin.Context) {
 
 	if err := h.svc.SetScore(c.Request.Context(), c.Param("pk"), req.LevelID, req.Memo, admin.ID); err != nil {
 		httpx.Fail(c, httpx.WithMessage("set failed: "+err.Error()))
+		return
+	}
+
+	httpx.Success(c)
+}
+
+// AddUser 将用户添加为代理: 以所选业务员名义创建代理记录，并同步变更用户的代理身份、
+// 可选的主播身份与所属业务员，服务层校验目标业务员与用户当前归属均在数据权限内
+func (h *PromotionAgentHandler) AddUser(c *gin.Context) {
+	admin := middleware.GetAdmin(c)
+	if admin == nil {
+		httpx.Fail(c, httpx.WithCode(http.StatusUnauthorized), httpx.WithMessage("not logged in"))
+		return
+	}
+
+	var req dto.AgentAddUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
+		return
+	}
+
+	if err := h.svc.AddUser(c.Request.Context(), req, admin.ID); err != nil {
+		httpx.Fail(c, httpx.WithMessage("add failed: "+err.Error()))
 		return
 	}
 

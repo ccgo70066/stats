@@ -4,10 +4,22 @@
             :manager="tableManager"
             v-model:com-search="tableManager.comSearch"
             :buttons="['refresh', 'delete', 'comSearch', 'quickSearch', 'columnDisplay']"
-        />
+        >
+            <!-- 添加代理入口：不走内置 add（其提交泛型 create 手填字段），改为选用户 + 选业务员的专属弹窗 -->
+            <template #refreshAppend>
+                <el-tooltip v-if="auth('add_user')" :content="t('promotion.agent.addUser')" placement="top">
+                    <el-button v-blur @click="openAddUser" class="table-header-operate btns-ml-12" type="primary">
+                        <Icon size="16" :stroke-width="3" name="lucide-plus" color="#ffffff" />
+                        <span class="table-header-operate-text">{{ t('promotion.agent.addUser') }}</span>
+                    </el-button>
+                </el-tooltip>
+            </template>
+        </TableHeader>
         <Table :manager="tableManager" />
 
         <DialogForm :manager="tableManager" v-model:form-items="tableManager.form.items!" />
+
+        <AddUserDialog :manager="tableManager" @refresh="tableManager.getData()" />
 
         <SetScoreDialog :manager="tableManager" @refresh="tableManager.getData()" />
 
@@ -29,6 +41,7 @@ import { auth } from '@/utils/common'
 import { cloneDeep } from 'lodash-es'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AddUserDialog from './addUserDialog.vue'
 import DialogForm from './dialogForm.vue'
 import LogDialog from './logDialog.vue'
 import PaymentDialog from './paymentDialog.vue'
@@ -103,6 +116,11 @@ const optButtons: OptButton[] = [
         children: [],
     },
 ]
+
+// 打开添加代理弹窗：无需行数据，具体取值由弹窗内选择
+const openAddUser = () => {
+    tableManager.form.operate = 'add_user'
+}
 
 // 打开设置经验弹窗：深克隆行数据，避免弹窗内的改动影响表格
 const openSetScore = (row: TableRow) => {
@@ -236,6 +254,16 @@ const tableManager = useTableManager({
             { label: t('promotion.agent.totalShare'), prop: 'total_amount', align: 'center', operator: false, sortable: 'custom' },
             { label: t('promotion.agent.shareBalance'), prop: 'balance', align: 'center', operator: false, sortable: 'custom' },
             // { label: t('common.status'), prop: 'status', align: 'center', operator: 'eq', render: 'switch', width: 80, sortable: 'custom' },
+            // 添加人：取「添加代理」时落库的管理员，预加载 add_admin 展示用户名；其他途径创建的代理此列为空
+            {
+                label: t('promotion.agent.addAdmin'),
+                prop: 'add_admin.username',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                render: 'tags',
+                showOverflowTooltip: true,
+            },
             {
                 label: t('promotion.agent.registerTime'),
                 prop: 'created_at',

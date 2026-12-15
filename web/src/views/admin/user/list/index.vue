@@ -177,6 +177,14 @@ const tableManager = useTableManager({
                 dict: userTypeDict,
                 custom: { 1: 'info', 2: 'success', 3: 'warning' },
             },
+            // 国家：后端按 aa_user.country_id 关联 aa_country_all 取中文名直出，不参与查询
+            {
+                label: t('user.list.country'),
+                prop: 'country',
+                align: 'center',
+                operator: false,
+                sortable: false,
+            },
             {
                 label: t('user.list.agentUserId'),
                 prop: 'agent_user_id',

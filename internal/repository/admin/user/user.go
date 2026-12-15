@@ -24,6 +24,7 @@ const (
 	userAlias     = "u"
 	businessAlias = "b"
 	recoveryAlias = "rec"
+	countryAlias  = "ca"
 )
 
 // queryColumns 对外字段名 → 联查列，未收录的字段将被静默忽略（字段名不直接拼 SQL，防注入）
@@ -178,15 +179,18 @@ func (r *UserRepository) ListRows(ctx context.Context, q ListQuery) ([]dto.UserR
 func (r *UserRepository) listJoins() string {
 	business := r.Quote(biz.UserBusiness{}.TableName())
 	recovery := r.Quote(biz.GoodsRecovery{}.TableName())
+	country := r.Quote(biz.CountryAll{}.TableName())
 	statuses := make([]string, len(biz.GoodsRecoveryAmountStatuses))
 	for i, s := range biz.GoodsRecoveryAmountStatuses {
 		statuses[i] = strconv.Itoa(s)
 	}
 	return fmt.Sprintf(
 		"LEFT JOIN %s AS %s ON %s.id = %s.id "+
-			"LEFT JOIN (SELECT user_id, SUM(purchase_price) AS recovery_amount FROM %s WHERE status IN (%s) GROUP BY user_id) AS %s ON %s.user_id = %s.id",
+			"LEFT JOIN (SELECT user_id, SUM(purchase_price) AS recovery_amount FROM %s WHERE status IN (%s) GROUP BY user_id) AS %s ON %s.user_id = %s.id "+
+			"LEFT JOIN %s AS %s ON %s.id = %s.country_id",
 		business, businessAlias, businessAlias, userAlias,
 		recovery, strings.Join(statuses, ", "), recoveryAlias, recoveryAlias, userAlias,
+		country, countryAlias, countryAlias, userAlias,
 	)
 }
 
@@ -231,6 +235,8 @@ func (r *UserRepository) listSelect() string {
 		"COALESCE(%s.recovery_amount, 0) AS recovery_total",
 		recoveryAlias,
 	))
+	// 国家名称：按 aa_user.country_id 关联 aa_country_all，取中文名；无国家（country_id=0 或无匹配）时为空
+	parts = append(parts, fmt.Sprintf("COALESCE(%s.name_zh, '') AS country", countryAlias))
 	return strings.Join(parts, ", ")
 }
 

@@ -63,6 +63,13 @@ type AgentSetScoreRequest struct {
 	Memo    string `json:"memo" binding:"required,max=255"` // 调整原因，必填并记入积分变动日志
 }
 
+// AgentAddUserRequest 将业务库用户添加为代理请求
+type AgentAddUserRequest struct {
+	UserID    int64 `json:"user_id" binding:"required"`    // 目标用户 ID（aa_user.id），不得已是代理
+	ChannelID uint  `json:"channel_id" binding:"required"` // 目标业务员 ID（promotion_channel.id），代理 code 与用户 channel_code 均改为其编码
+	SetAnchor bool  `json:"set_anchor"`                    // 是否同时设置为主播，false 时仅变更代理身份与所属业务员
+}
+
 // AgentPaymentBank 代理银行卡收款信息：收款人姓名、收款账号、收款银行名称
 type AgentPaymentBank struct {
 	PayeeName string `json:"payee_name"`

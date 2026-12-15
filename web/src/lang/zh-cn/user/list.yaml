@@ -1,5 +1,6 @@
 nickname: 用户昵称
 type: 用户类型
+country: 国家
 agentUserId: 代理用户ID
 isAgentUser: 代理用户
 userTypeNormal: 用户

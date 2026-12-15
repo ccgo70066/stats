@@ -1,5 +1,6 @@
 nickname: Nickname
 type: User type
+country: Country
 agentUserId: Agent User ID
 isAgentUser: Agent user
 userTypeNormal: User

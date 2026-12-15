@@ -19,6 +19,7 @@ type UserRow struct {
 	AgentUserID   int64   `json:"agent_user_id"` // 所属代理用户ID：按 AgentID 到主库 promotion_agent.user_id 补全，0 表示无代理
 	IsAgentUser   bool    `json:"is_agent_user"` // 代理用户：aa_user.is_agent=1，前端按此将 ID 显示为橘色
 	Status        int     `json:"status"`
+	Country       string  `json:"country"` // 国家名称（中文）：按 aa_user.country_id 关联 aa_country_all.name_zh 查出，无国家时为空
 	ChannelCode   string  `json:"channel_code"`
 	TotalRecharge float64 `json:"total_recharge"`
 	Balance       float64 `json:"balance"`

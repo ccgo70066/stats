@@ -24,6 +24,8 @@ type PromotionAgent struct {
 	Remark           string            `gorm:"comment:备注;type:text;not null" json:"remark"`
 	Lang             string            `gorm:"comment:界面语言;type:varchar(20);not null;default:''" json:"lang"`
 	Status           bool              `gorm:"comment:状态;type:tinyint(1);not null;default:1" json:"status"`
+	AddAdminID       uint              `gorm:"comment:添加管理员;type:bigint;not null;default:0" json:"add_admin_id"` // 添加来源：执行「添加代理」的管理员 ID，其他途径创建的为 0
+	AddAdmin         *Admin            `gorm:"foreignKey:AddAdminID;references:ID" json:"add_admin,omitempty"`   // 供列表预加载展示添加人名称
 	CreatedAt        *time.Time        `gorm:"comment:创建时间;type:datetime(3)" json:"created_at"`
 }
 
