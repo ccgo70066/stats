@@ -12,6 +12,7 @@
             :default-sort="defaultSort"
             :show-summary="props.showSummary"
             :summary-method="props.summaryMethod"
+            :scrollbar-always-on="props.scrollbarAlwaysOn"
             v-loading="manager.table.loading"
             stripe
             @select="onSelect"

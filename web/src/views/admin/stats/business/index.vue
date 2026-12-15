@@ -9,7 +9,7 @@
                 {{ t('stats.business.exportBtn') }}
             </el-button>
         </TableHeader>
-        <Table ref="tableRef" :manager="tableManager" show-summary :summary-method="summaryMethod" />
+        <Table ref="tableRef" :manager="tableManager" show-summary :summary-method="summaryMethod" scrollbar-always-on />
 
         <el-dialog v-model="rechargeVisible" :title="t('stats.business.rechargeAmount')" width="360px" align-center>
             <el-descriptions :column="1" border>
@@ -245,7 +245,9 @@ onMounted(() => {
 }
 // 默认 fixed 布局下合计行是独立的 footer-wrapper，而横向滚动条嵌套在 body-wrapper > el-scrollbar 内，
 // 两层容器都是 relative + overflow hidden，滚动条锚在 body 底边卡在数据与合计之间。
-// 将两层容器同时改为 static 并放开溢出，滚动条改以 inner-wrapper 为容器落在全表底部，合计行位于滚动条上方
+// 将两层容器同时改为 static 并放开溢出，滚动条改以 inner-wrapper 为容器落在全表底部，合计行位于滚动条上方。
+// 移出后滑块脱离了 el-scrollbar 根节点的 hover 感知范围（mouseleave 会将其 display:none 导致无法拖拽），
+// 需配合 el-table 的 scrollbar-always-on 使其常显
 :deep(.el-table__body-wrapper),
 :deep(.el-table__body-wrapper .el-scrollbar) {
     position: static;
