@@ -10,20 +10,27 @@
             </el-button>
         </TableHeader>
         <Table ref="tableRef" :manager="tableManager" show-summary :summary-method="summaryMethod" />
+
+        <el-dialog v-model="rechargeVisible" :title="t('stats.business.rechargeAmount')" width="360px" align-center>
+            <el-descriptions :column="1" border>
+                <el-descriptions-item :label="t('stats.business.date')">{{ rechargeRow.date }}</el-descriptions-item>
+                <el-descriptions-item :label="t('stats.business.rechargeAmount')">{{ money(rechargeRow.recharge_amount) }}</el-descriptions-item>
+                <el-descriptions-item :label="t('stats.business.rechargeCoin')">{{ money(rechargeRow.recharge_coin) }}</el-descriptions-item>
+                <el-descriptions-item :label="t('stats.business.rechargeCard')">{{ money(rechargeRow.recharge_card) }}</el-descriptions-item>
+                <el-descriptions-item :label="t('stats.business.rechargeSkin')">{{ money(rechargeRow.recharge_skin) }}</el-descriptions-item>
+            </el-descriptions>
+        </el-dialog>
     </div>
 </template>
 
 <script setup lang="ts">
 import { buildReportExportBody, exportReportCSV } from '@/api/admin/stats/report'
 import { TableManagerAPI } from '@/api/table'
-import { autoSizeColumn } from '@/components/table/index'
 import TableHeader from '@/components/table/header/index.vue'
 import Table from '@/components/table/index.vue'
 import { usePromotionCascade } from '@/hooks/usePromotionCascade'
 import { useTableManager } from '@/hooks/useTableManager'
-import { ArrowDown } from '@element-plus/icons-vue'
-import { ElIcon } from 'element-plus'
-import { h, onMounted, ref, useTemplateRef } from 'vue'
+import { defineComponent, h, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -42,9 +49,6 @@ const colKinds: Record<string, 'int' | 'money' | 'rate'> = {
     complete_rate: 'rate',
     pay_rate: 'rate',
     recharge_amount: 'money',
-    recharge_coin: 'money',
-    recharge_card: 'money',
-    recharge_skin: 'money',
     recharge_admin: 'money',
     balance_end: 'money',
     inventory_end: 'money',
@@ -54,25 +58,26 @@ const colKinds: Record<string, 'int' | 'money' | 'rate'> = {
 const money = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2))
 const rate = (v: any) => (v === null || v === undefined ? '' : Number(v).toFixed(2) + '%')
 
-// 数字币 / 信用卡 / 饰品充值金额细分列默认折叠，通过充值金额表头后的箭头展开收起
-const rechargeDetailExpanded = ref(false)
-const rechargeDetailProps = ['recharge_coin', 'recharge_card', 'recharge_skin']
+// 数字币 / 信用卡 / 饰品为充值金额的拆分口径，不作为表格列展示，点击某行充值金额链接弹窗查看该行拆分
+const rechargeVisible = ref(false)
+const rechargeRow = ref<AnyObj>({})
 
-const toggleRechargeDetail = (e: MouseEvent) => {
-    // 阻止冒泡避免触发充值金额列的表头点击排序
-    e.stopPropagation()
-    rechargeDetailExpanded.value = !rechargeDetailExpanded.value
-    for (const col of tableManager.table.column) {
-        if (col.prop && rechargeDetailProps.includes(col.prop)) {
-            col.show = rechargeDetailExpanded.value
-        }
-    }
-    // 新展开的列此前未参与列宽种子估算，切换后重新估算
-    autoSizeColumn(tableManager.table)
+const openRecharge = (row: AnyObj) => {
+    rechargeRow.value = row
+    rechargeVisible.value = true
 }
 
-// 细分列展开显示时表头置灰，标识其为充值金额的拆分列
-const rechargeDetailHeader = ({ column }: { column: { label?: string } }) => h('span', { class: 'recharge-detail-label' }, column.label)
+// 充值金额单元格渲染为可点击的 a 链接，提示可点击并弹窗查看拆分
+const RechargeAmountLink = defineComponent({
+    inheritAttrs: false,
+    props: {
+        renderRow: { type: Object, default: () => ({}) },
+        renderValue: { default: null },
+    },
+    setup(props) {
+        return () => h('a', { class: 'recharge-amount-link', onClick: () => openRecharge(props.renderRow as AnyObj) }, money(props.renderValue))
+    },
+})
 
 const tableManager = useTableManager({
     api: new TableManagerAPI('/admin/stats/business/'),
@@ -157,52 +162,15 @@ const tableManager = useTableManager({
             { label: t('stats.business.payRate'), prop: 'pay_rate', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => rate(v) },
             { label: t('stats.business.activeUsers'), prop: 'active_users', align: 'center', operator: false, sortable: 'custom' },
             { label: t('stats.business.rechargeUsers'), prop: 'recharge_users', align: 'center', operator: false, sortable: 'custom' },
+            // 充值金额渲染为可点击链接，点击查看该行数字币/信用卡/饰品拆分
             {
                 label: t('stats.business.rechargeAmount'),
                 prop: 'recharge_amount',
                 align: 'center',
                 operator: false,
                 sortable: 'custom',
-                formatter: (_r, _c, v) => money(v),
-                renderHeader: ({ column }) =>
-                    h('span', { class: 'recharge-detail-header' }, [
-                        column.label,
-                        h(
-                            ElIcon,
-                            { class: ['recharge-detail-arrow', { expanded: rechargeDetailExpanded.value }], onClick: toggleRechargeDetail },
-                            () => h(ArrowDown)
-                        ),
-                    ]),
-            },
-            {
-                show: false,
-                label: t('stats.business.rechargeCoin'),
-                prop: 'recharge_coin',
-                align: 'center',
-                operator: false,
-                sortable: 'custom',
-                formatter: (_r, _c, v) => money(v),
-                renderHeader: rechargeDetailHeader,
-            },
-            {
-                show: false,
-                label: t('stats.business.rechargeCard'),
-                prop: 'recharge_card',
-                align: 'center',
-                operator: false,
-                sortable: 'custom',
-                formatter: (_r, _c, v) => money(v),
-                renderHeader: rechargeDetailHeader,
-            },
-            {
-                show: false,
-                label: t('stats.business.rechargeSkin'),
-                prop: 'recharge_skin',
-                align: 'center',
-                operator: false,
-                sortable: 'custom',
-                formatter: (_r, _c, v) => money(v),
-                renderHeader: rechargeDetailHeader,
+                render: 'customRender',
+                customRender: RechargeAmountLink,
             },
             { label: t('stats.business.rechargeAdmin'), prop: 'recharge_admin', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             // 余额 / 库存为区间最后一天快照，未固化时为空
@@ -224,13 +192,17 @@ const tableManager = useTableManager({
     },
 })
 
-// 合计行：首列「合计」，其余按后端总计行取值格式化
-const summaryMethod = ({ columns }: { columns: { property?: string }[] }) => {
+// 合计行：首列「合计」，其余按后端总计行取值格式化；充值金额列为可点击链接（返回 VNode），故返回值放宽为 any[]
+const summaryMethod = ({ columns }: { columns: { property?: string }[] }): any[] => {
     return columns.map((col, index) => {
         if (index === 0) return t('stats.business.totalLabel')
         const prop = col.property ?? ''
         const v = summaryRow.value[prop]
         if (v === undefined || v === null) return ''
+        // 充值金额合计同样渲染为可点击链接，点击弹窗查看整段区间拆分（日期行为“总计”）
+        if (prop === 'recharge_amount') {
+            return h('a', { class: 'recharge-amount-link', onClick: () => openRecharge(summaryRow.value) }, money(v))
+        }
         switch (colKinds[prop]) {
             case 'rate':
                 return rate(v)
@@ -262,23 +234,12 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-:deep(.recharge-detail-header) {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-}
-:deep(.recharge-detail-arrow) {
+// 充值金额单元格渲染为链接样式，提示可点击查看拆分
+:deep(.recharge-amount-link) {
+    color: var(--el-color-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
     cursor: pointer;
-    transition: transform 0.2s;
-    // 展开/收起箭头置灰，作为次级操作标识
-    color: var(--el-text-color-secondary);
-    &.expanded {
-        transform: rotate(180deg);
-    }
-}
-// 展开显示的细分列表头置灰
-:deep(.recharge-detail-label) {
-    color: var(--el-text-color-secondary);
 }
 // 默认 fixed 布局下合计行是独立的 footer-wrapper，而横向滚动条嵌套在 body-wrapper > el-scrollbar 内，
 // 两层容器都是 relative + overflow hidden，滚动条锚在 body 底边卡在数据与合计之间。
