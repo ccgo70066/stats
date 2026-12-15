@@ -100,13 +100,14 @@ const tableManager = useTableManager({
     table: {
         pk: 'user_id',
         column: [
-            // 统计日期（用户×日明细，每用户每天一行），兼公共搜索 BETWEEN 过滤
+            // 统计日期（用户×日明细，每用户每天一行），兼公共搜索 BETWEEN 过滤；与用户ID一起冻结在左侧
             {
                 label: t('stats.userreport.date'),
                 prop: 'date',
                 align: 'center',
                 operator: 'BETWEEN',
                 width: 120,
+                fixed: 'left',
                 comSearchRender: 'date',
             },
             // 公司 / 业务部门 / 业务员级联筛选
@@ -176,6 +177,7 @@ const tableManager = useTableManager({
                 align: 'center',
                 operator: 'eq',
                 width: 110,
+                fixed: 'left',
                 sortable: 'custom',
                 quickSearch: true,
             },
