@@ -248,7 +248,7 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpda
 	// 源用户与其全部下级在同一事务内批量改到目标业务员编码，保证整棵子树一致迁移；
 	// 代理改绑仅作用于源用户自身，在下级迁移之后单独更新，避免影响下级
 	return s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		ids, err := subtreeUserIDs(ctx, tx, id)
+		ids, err := SubtreeUserIDs(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -264,9 +264,9 @@ func (s *Service) UpdateChannel(ctx context.Context, pk string, req dto.UserUpda
 	})
 }
 
-// subtreeUserIDs 沿业务库 aa_user.parent_id 树自 root 逐层下钻，收集 root 自身及其全部下级用户 ID
+// SubtreeUserIDs 沿业务库 aa_user.parent_id 树自 root 逐层下钻，收集 root 自身及其全部下级用户 ID
 // 以 seen 集合去重，异常自指数据（如 parent_id 指向自身或形成环路）不会导致死循环
-func subtreeUserIDs(ctx context.Context, tx *gorm.DB, root uint) ([]uint, error) {
+func SubtreeUserIDs(ctx context.Context, tx *gorm.DB, root uint) ([]uint, error) {
 	seen := map[uint]struct{}{root: {}}
 	frontier := []uint{root}
 	for len(frontier) > 0 {

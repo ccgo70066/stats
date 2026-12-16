@@ -21,7 +21,7 @@ totalRecharge: total_recharge
 totalCount: total_count
 remark: remark
 addUser: Add agent
-addUserTip: Pick a user and a target salesperson; on confirm an agent is created and the user's agent identity and salesperson are updated, and the upline is removed if any
+addUserTip: Pick a user and a target salesperson; on confirm an agent is created and the user's agent identity and salesperson are updated, and the upline is removed if any; if the user is top-level, their downline is attached to this agent
 pickUser: Select user
 setAnchor: Set as anchor
 setScore: Set experience

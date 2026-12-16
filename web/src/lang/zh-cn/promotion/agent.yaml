@@ -21,7 +21,7 @@ totalRecharge: 累计充值
 totalCount: 累计人数
 remark: 备注
 addUser: 添加代理
-addUserTip: 选择用户与目标业务员，确认后将创建代理并变更该用户的代理身份与所属业务员，已有上级时一并取消
+addUserTip: 选择用户与目标业务员，确认后将创建代理并变更该用户的代理身份与所属业务员，已有上级时一并取消；若该用户为顶级，其下级将一并挂至该代理
 pickUser: 选择用户
 setAnchor: 设置为主播
 setScore: 设置积分
