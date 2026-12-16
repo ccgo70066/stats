@@ -26,7 +26,7 @@ selectPromoterFirst: 请先选择业务部门
 selectChannelFirst: 请先选择业务员
 agentName: 代理
 setAnchor: 设置主播
-setAnchorTip: 设置为主播的同时可调整以下主播权限
+setAnchorTip: 设置为主播的同时可调整以下主播权限，并取消其上级与绑定代理
 anchorPowers: 主播权限
 anchorPowersTip: 调整该主播的功能权限与档位，保存后立即生效
 optYes: 是

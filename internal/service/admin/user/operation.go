@@ -29,7 +29,8 @@ import (
 const rechargeOrderQueue = "promotion_recharge_order"
 
 // SetAnchor 设置主播身份并写入主播功能权限
-// 已是主播的用户不再重复变更身份，仅调整权限，以支持后台随时修改主播权限
+// 已是主播的用户不再重复变更身份，仅调整权限，以支持后台随时修改主播权限；
+// 升级身份时同步取消上级与绑定代理（parent_id / agent_id 置 0），口径对齐「添加代理」的主播变更
 func (s *Service) SetAnchor(ctx context.Context, pk string, powers biz.AnchorPowers, adminID uint) error {
 	id, err := parseID(pk)
 	if err != nil {
@@ -50,12 +51,14 @@ func (s *Service) SetAnchor(ctx context.Context, pk string, powers biz.AnchorPow
 			return errors.New("user not found")
 		}
 
-		// 非主播才升级身份，已是主播时只改权限列；升级同时记录主播身份获取时间与授予操作人（推广报表口径）
+		// 非主播才升级身份，已是主播时只改权限列；升级同时记录主播身份获取时间与授予操作人（推广报表口径），并取消上级与绑定代理
 		if user.Type != biz.UserTypeAnchor {
 			if err := tx.Model(&biz.User{}).Where("id = ?", id).Updates(map[string]any{
 				"type":            biz.UserTypeAnchor,
 				"anchor_time":     time.Now(),
 				"anchor_admin_id": adminID,
+				"parent_id":       0,
+				"agent_id":        0,
 			}).Error; err != nil {
 				return fmt.Errorf("failed to set anchor identity: %w", err)
 			}

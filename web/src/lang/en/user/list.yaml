@@ -26,7 +26,7 @@ selectPromoterFirst: Select a department first
 selectChannelFirst: Select a salesperson first
 agentName: Agent
 setAnchor: Set anchor
-setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor
+setAnchorTip: Anchor powers can be adjusted while setting the user as an anchor; the upline and bound agent will be cleared
 anchorPowers: Anchor powers
 anchorPowersTip: Adjust this anchor's powers and tiers, effective once saved
 optYes: Yes
