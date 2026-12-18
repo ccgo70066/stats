@@ -25,6 +25,7 @@
                     :remote-wheres="userWheres"
                     :label-formatter="formatUserLabel"
                     :placeholder="placeholderOf(t('promotion.agent.pickUser'))"
+                    @row="onUserRow"
                 />
             </el-form-item>
             <!-- 目标业务员：仅列启用业务员，选项已按当前账号的数据权限收窄 -->
@@ -36,6 +37,7 @@
                     remote-url="/admin/promotion/channel/options"
                     :remote-search-fields="['id', 'name']"
                     :remote-wheres="channelWheres"
+                    :label-formatter="formatChannelLabel"
                     :placeholder="placeholderOf(t('promotion.agent.channelName'))"
                 />
             </el-form-item>
@@ -54,6 +56,7 @@
 
 <script setup lang="ts">
 import { addAgentUser } from '@/api/admin/promotion'
+import { selectList } from '@/api/common'
 import RemoteSelect from '@/components/agInput/components/remoteSelect.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -79,6 +82,30 @@ const channelWheres = computed<ComSearchData[]>(() => [{ field: 'status', value:
 
 // 用户无唯一可读标识，标签拼接 ID 便于确认所选用户
 const formatUserLabel = (optionData: AnyObj) => `${optionData.id} ${optionData.nickname ?? ''}`
+
+// 业务员可能存在同名，标签拼接编码便于区分
+const formatChannelLabel = (optionData: AnyObj) => `${optionData.name ?? ''}（${optionData.code ?? ''}）`
+
+// 选中用户后回显其当前业务员：行数据仅带 channel_code，按编码反查可见范围内的业务员 ID；
+// 无业务员、已停用或反查不到（如不在当前账号数据权限内）时置空由操作者自选，与后端校验口径一致；
+// 序号守卫丢弃连续切换用户时的过期响应
+let channelEchoSeq = 0
+const onUserRow = (row: AnyObj) => {
+    const seq = ++channelEchoSeq
+    const code = String(row?.channel_code ?? '').trim()
+    if (!code) {
+        form.channelId = 0
+        return
+    }
+    selectList('/admin/promotion/channel/options', {
+        selector: true,
+        page: 1,
+        wheres: [{ wheres: [...channelWheres.value, { field: 'code', value: code, operator: 'eq' }], or: false }],
+    }).then((res) => {
+        if (seq != channelEchoSeq) return
+        form.channelId = res.data.data.list?.[0]?.id ?? 0
+    })
+}
 
 // 每次打开重新选择，避免上次残留的半成品提交
 watch(
