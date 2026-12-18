@@ -103,6 +103,20 @@ func (r *UserRepository) CountByAgent(ctx context.Context, agentID int64, since,
 	return q.Count(ctx, "id")
 }
 
+// CountStatSubUsersOfAgent 按主后台代理日统计（aa_stat_agent_daily）口径统计下级总数：
+// 剔除机器人类型与已删除用户、排除自引用，until 非空时只计注册日早于该时点的用户
+// 与 CountByAgent 的区别在于额外剔除机器人与删号，新增代理补建基线行时须与主后台小时任务数字一致
+func (r *UserRepository) CountStatSubUsersOfAgent(ctx context.Context, agentID int64, until *time.Time) (int64, error) {
+	q := gorm.G[biz.User](r.DB().WithContext(ctx)).
+		Where("agent_id = ? AND id <> agent_id", agentID).
+		Where("type NOT IN ?", []int{biz.UserTypeRobot, biz.UserTypeBattleRobot}).
+		Where("status <> -1")
+	if until != nil {
+		q = q.Where("join_time < ?", *until)
+	}
+	return q.Count(ctx, "id")
+}
+
 // ListRows 联查用户列表并返回行数据与总数
 // 泛型 API 的 Joins 仅支持 Schema 关联，此处查询目标是跨表结果集（dto.UserRow），故使用传统 API 拼装
 // 方法名避开基类的 List，以免破坏 IRepository 的接口实现

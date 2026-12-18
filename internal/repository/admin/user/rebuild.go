@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+
+	"gorm.io/gorm"
 )
 
 // 统计全量重构用到的业务库聚合查询
@@ -125,6 +127,20 @@ func (r *UserRepository) CountUsersByAgent(ctx context.Context, period *Period) 
 	return result, nil
 }
 
+// CountUsersOfAgent 统计绑定单个代理的用户数，period 为 nil 时不限注册窗口
+// 口径与 CountUsersByAgent 取该代理的那一项完全一致（同一归属键、同一窗口，无额外过滤），
+// 供新增代理时即时建行使用，避免为取一个代理跑全站分组
+func (r *UserRepository) CountUsersOfAgent(ctx context.Context, agentID int64, period *Period) (int64, error) {
+	if agentID <= 0 {
+		return 0, nil
+	}
+	q := gorm.G[biz.User](r.DB().WithContext(ctx)).Where("COALESCE(agent_id, 0) = ?", agentID)
+	if period != nil {
+		q = q.Where("join_time >= ? AND join_time < ?", period.From, period.To)
+	}
+	return q.Count(ctx, "id")
+}
+
 // MinUserJoinTime 业务库最早的用户注册时间，无数据时返回零值时间
 func (r *UserRepository) MinUserJoinTime(ctx context.Context) (time.Time, error) {
 	var row minTimeRow
@@ -206,6 +222,27 @@ func (r *RechargeRepository) SumRechargeByAgent(ctx context.Context, period Peri
 		result[row.AgentID] += row.Amount
 	}
 	return result, nil
+}
+
+// SumRechargeOfAgent 统计单个代理团队在窗口内的充值金额合计
+// 口径与 SumRechargeByAgent 取该代理的那一项完全一致，仅把归属键收窄到单个代理
+func (r *RechargeRepository) SumRechargeOfAgent(ctx context.Context, agentID int64, period Period) (float64, error) {
+	if agentID <= 0 {
+		return 0, nil
+	}
+	var row channelDayRow
+	err := r.DB().WithContext(ctx).
+		Table(r.Quote(biz.PayxOrder{}.TableName())+" AS "+orderAlias).
+		Joins(r.userJoin()).
+		Where(orderAlias+".status = ?", biz.PayOrderStatusSuccess).
+		Where(orderAlias+".created_at >= ? AND "+orderAlias+".created_at < ?", period.From, period.To).
+		Where(orderUserAlias+".agent_id = ?", agentID).
+		Select("COALESCE(SUM(" + orderAlias + ".amount), 0) AS amount").
+		Scan(&row).Error
+	if err != nil {
+		return 0, err
+	}
+	return row.Amount, nil
 }
 
 // MinOrderCreatedAt 业务库最早的成功订单创建时间，无数据时返回零值时间

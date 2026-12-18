@@ -16,8 +16,10 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
 	"github.com/ai-go-hub/ai-go-admin/internal/repository"
 	repoPromotion "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/promotion"
+	repoStats "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/stats"
 	repoUser "github.com/ai-go-hub/ai-go-admin/internal/repository/admin/user"
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
+	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 	svcUser "github.com/ai-go-hub/ai-go-admin/internal/service/admin/user"
 
 	"gorm.io/gorm"
@@ -34,10 +36,14 @@ type PromotionAgentService struct {
 	// 数据权限口径复用业务员服务：代理已按 code 回填 company_id / promoter_id，
 	// 可见范围与业务员列表完全一致（超管不受限，业务部门沿 pid 树看自身与下级，公司看名下业务部门，其余零可见）
 	channelSvc *PromotionChannelService
+	// 添加代理后即时补统计行：stats_agent 按当日窗口产数，aa_stat_agent_daily 补建基线行待主后台小时任务覆写真值
+	dailyAgent *svcStats.DailyAgent
+	userRepo   *repoUser.UserRepository
 }
 
 // NewPromotionAgentService 创建推广代理服务实例
 func NewPromotionAgentService(repo *repoPromotion.PromotionAgentRepository, channelSvc *PromotionChannelService) *PromotionAgentService {
+	userRepo := repoUser.NewUserRepository()
 	return &PromotionAgentService{
 		IService:      service.NewService(repo),
 		repo:          repo,
@@ -45,6 +51,12 @@ func NewPromotionAgentService(repo *repoPromotion.PromotionAgentRepository, chan
 		scoreLogSvc:   service.NewService[model.PromotionAgentScoreLog](repoPromotion.NewPromotionAgentScoreLogRepository()),
 		paymentRepo:   repoPromotion.NewPromotionAgentPaymentRepository(),
 		channelSvc:    channelSvc,
+		dailyAgent: svcStats.NewDailyAgent(
+			repoStats.NewStatsAgentRepository(),
+			userRepo,
+			repoUser.NewRechargeRepository(),
+		),
+		userRepo: userRepo,
 	}
 }
 
@@ -381,7 +393,34 @@ func (s *PromotionAgentService) AddUser(ctx context.Context, req dto.AgentAddUse
 		}
 		return err
 	}
+
+	s.initAgentStats(ctx, bizDB, &agent)
 	return nil
+}
+
+// initAgentStats 添加代理成功后补齐其统计行：主库 stats_agent 的当日行与业务库 aa_stat_agent_daily 的当日基线行
+// 两侧统计原本分别由每日 0 点任务与主后台小时任务产出，新代理要等下一轮任务才出现在代理统计里；
+// 补行失败只记日志不回滚代理身份变更，后续任务按同一口径覆写
+func (s *PromotionAgentService) initAgentStats(ctx context.Context, bizDB *gorm.DB, agent *model.PromotionAgent) {
+	// 请求上下文在响应返回后取消不影响补行执行
+	ctx = context.WithoutCancel(ctx)
+	now := time.Now()
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	if err := s.dailyAgent.InitAgent(ctx, *agent, day); err != nil {
+		log.Printf("service/promotion: 初始化代理 %d 的 stats_agent 当日统计失败: %v", agent.ID, err)
+	}
+
+	until := day.AddDate(0, 0, 1)
+	total, err := s.userRepo.CountStatSubUsersOfAgent(ctx, int64(agent.ID), &until)
+	if err != nil {
+		log.Printf("service/promotion: 统计代理 %d 的下级总数失败，跳过主后台代理日统计补行: %v", agent.ID, err)
+		return
+	}
+	row := biz.StatAgentDaily{AgentID: int64(agent.ID), StatDate: day, SubTotalCount: total}
+	if err := bizDB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+		log.Printf("service/promotion: 补建代理 %d 的主后台代理日统计行失败: %v", agent.ID, err)
+	}
 }
 
 // applyUserAgentIdentity 在业务库事务内变更用户身份：锁行复查代理身份，防并发重复添加；

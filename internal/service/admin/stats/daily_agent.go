@@ -45,6 +45,22 @@ func (d *DailyAgent) CollectDate(ctx context.Context, day time.Time) error {
 	return d.collectWindow(ctx, newDayWindowFromDay(dayStart(day)))
 }
 
+// InitAgent 新注册代理的统计日建行：只为该代理汇总并覆盖统计日的一行，不动同日其他代理的实时累加结果
+// 供推广后台添加代理后立即补出代理统计行；次日定时任务按同一口径整日重建该行，重跑结果一致
+func (d *DailyAgent) InitAgent(ctx context.Context, ag model.PromotionAgent, day time.Time) error {
+	w := newDayWindowFromDay(dayStart(day))
+	rates, err := giveRateByLevel(ctx)
+	if err != nil {
+		return err
+	}
+	team, err := d.agentTeamData(ctx, w, int64(ag.ID))
+	if err != nil {
+		return err
+	}
+	agentID := int64(ag.ID)
+	return d.repo.ReplaceDaily(ctx, w.day, []int64{agentID}, []model.StatsAgent{buildAgentRow(ag, w, rates, map[int64]teamData{agentID: team})})
+}
+
 // collectWindow 按给定统计窗口汇总各代理的分成与团队数据并落库
 // 先取主库代理与等级比例，再按窗口从业务库聚合归属数据，最后交给 collectWith 落库
 func (d *DailyAgent) collectWindow(ctx context.Context, w dayWindow) error {
@@ -100,6 +116,45 @@ func buildAgentRow(ag model.PromotionAgent, w dayWindow, rates map[int64]float64
 		MonthCount:        util.Ptr(int(data.month)),
 		LastMonthCount:    util.Ptr(int(data.lastMonth)),
 	}
+}
+
+// agentTeamData 按单个代理聚合业务库的用户与充值数据
+// 与 loadAgentData 共用窗口顺序与口径，逐窗口按代理过滤，使新增代理时无需全站分组
+func (d *DailyAgent) agentTeamData(ctx context.Context, w dayWindow, agentID int64) (teamData, error) {
+	total, err := d.userRepo.CountUsersOfAgent(ctx, agentID, nil)
+	if err != nil {
+		return teamData{}, fmt.Errorf("count agent %d users: %w", agentID, err)
+	}
+
+	userPeriods := w.userPeriods()
+	newUsers := make([]int64, 0, len(userPeriods))
+	for i := range userPeriods {
+		cnt, err := d.userRepo.CountUsersOfAgent(ctx, agentID, &userPeriods[i])
+		if err != nil {
+			return teamData{}, fmt.Errorf("count new agent %d users: %w", agentID, err)
+		}
+		newUsers = append(newUsers, cnt)
+	}
+
+	rechargePeriods := w.rechargePeriods()
+	recharges := make([]float64, 0, len(rechargePeriods))
+	for i := range rechargePeriods {
+		amount, err := d.rechargeRepo.SumRechargeOfAgent(ctx, agentID, rechargePeriods[i])
+		if err != nil {
+			return teamData{}, fmt.Errorf("sum agent %d team recharges: %w", agentID, err)
+		}
+		recharges = append(recharges, amount)
+	}
+
+	return teamData{
+		total:             total,
+		today:             newUsers[idxToday],
+		yesterday:         newUsers[idxYesterday],
+		month:             newUsers[idxMonth],
+		lastMonth:         newUsers[idxLastMonth],
+		rechargeToday:     recharges[idxToday],
+		rechargeYesterday: recharges[idxYesterday],
+	}, nil
 }
 
 // loadAgentData 按代理 ID 聚合业务库的用户与充值数据
