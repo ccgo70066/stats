@@ -1,0 +1,22 @@
+date: Date
+agentId: Agent ID
+userInfo: User info
+joinTime: Register time
+rechargeTotal: Recharge today
+consumeTotal: Agent consume
+inventoryEnd: Agent inventory
+pickupAmount: Agent pickup
+returnAmount: Agent return
+subUserCount: New sub-users today
+subRechargeAmount: Sub-user recharge today
+subTotalCount: Sub-users total
+subRechargeCum: Sub-user recharge
+subAdminCum: Sub-user admin recharge
+rewardToday: Reward today
+rewardCum: Reward total
+companyName: Company
+promoterName: Department
+channelName: Promoter
+exportBtn: Export
+totalLabel: Total
+quickSearchTip: Search by agent ID or nickname

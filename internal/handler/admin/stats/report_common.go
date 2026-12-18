@@ -9,17 +9,23 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/handler"
 	"github.com/ai-go-hub/ai-go-admin/internal/kit/httpx"
 	"github.com/ai-go-hub/ai-go-admin/internal/middleware"
-	"github.com/ai-go-hub/ai-go-admin/internal/model/biz"
+	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcPromotion "github.com/ai-go-hub/ai-go-admin/internal/service/admin/promotion"
 	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 
 	"github.com/gin-gonic/gin"
 )
 
+// reportOptsBuilder 查询选项构造能力：控制器泛型参数随所读宽表模型而变，
+// 而报表过滤器解析只依赖请求体与分页排序，与模型无关，故此处按能力抽象而非具体控制器类型
+type reportOptsBuilder interface {
+	BuildSerOpts(c *gin.Context, action string, opts handler.Request) service.Options
+}
+
 // bindReportFilter 解析列表 / 导出请求体并构建报表过滤器：
 // 数据权限取业务员编码白名单（与业务员列表同口径），级联筛选经 promotion 解析为编码集合后取交集；
 // shortCircuited=true 表示当前账号零可见或筛选未命中任何业务员，调用方直接返回空结果
-func bindReportFilter(c *gin.Context, h *handler.Handler[biz.StatUserDaily], channelSvc *svcPromotion.PromotionChannelService, noPaging bool) (*svcStats.ReportFilter, bool, bool) {
+func bindReportFilter(c *gin.Context, h reportOptsBuilder, channelSvc *svcPromotion.PromotionChannelService, noPaging bool) (*svcStats.ReportFilter, bool, bool) {
 	var req handler.ListRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		httpx.Fail(c, httpx.WithMessage("invalid parameters: "+err.Error()))
