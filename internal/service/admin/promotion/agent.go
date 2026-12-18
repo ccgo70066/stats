@@ -314,7 +314,7 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 
 // AddUser 将业务库用户添加为代理：以所选业务员名义创建代理记录，并同步变更用户的代理身份（is_agent=1）、
 // 可选的主播身份（type=2，记录获取时间与授予操作人）和所属业务员（channel_code）；
-// 用户已有上级或绑定代理时一并清空 parent_id / agent_id，下级不随迁 parent_id / channel_code，
+// 用户清空上级 parent_id，agent_id 自挂为本人（代理记录主键即用户 ID），下级不随迁 parent_id / channel_code，
 // 仅当用户原为顶级（parent_id=0）时其全部下级改挂 agent_id 至新代理。
 // 数据权限沿用代理列表口径：目标业务员与用户当前所属业务员均须在可见范围内；已是代理拒绝重复添加。
 // 主库与业务库无法并入同一事务，先创建代理记录，再在业务库事务内变更用户行，业务库失败时补偿删除新建的代理记录
@@ -424,8 +424,8 @@ func (s *PromotionAgentService) initAgentStats(ctx context.Context, bizDB *gorm.
 }
 
 // applyUserAgentIdentity 在业务库事务内变更用户身份：锁行复查代理身份，防并发重复添加；
-// 代理身份与所属业务员变更（is_agent / channel_code / 清空上级与绑定代理）恒常写入；
-// 用户原为顶级（parent_id=0）时，其子树内全部下级（不含本人）的 agent_id 改挂新建代理，与代理团队统计口径对齐；
+// 代理身份与所属业务员变更（is_agent / channel_code / 清空上级 / agent_id 自挂本人）恒常写入；
+// 用户原为顶级（parent_id=0）时，其子树内全部下级的 agent_id 改挂新建代理，与代理团队统计口径对齐；
 // 升级主播时记录身份获取时间与授予操作人，业务扩展表无该用户记录时补写默认主播权限，已有记录保留现有设置
 func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizDB *gorm.DB, agent *model.PromotionAgent, setAnchor bool, adminID uint) error {
 	return bizDB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -444,7 +444,7 @@ func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizD
 			"is_agent":     1,
 			"channel_code": agent.Code,
 			"parent_id":    0,
-			"agent_id":     0,
+			"agent_id":     agent.UserID, // 代理记录主键即用户 ID，本人的 agent_id 自挂为自身
 		}
 		upgradeAnchor := setAnchor && user.Type != biz.UserTypeAnchor
 		if upgradeAnchor {
@@ -457,7 +457,7 @@ func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizD
 			return fmt.Errorf("update user identity failed: %w", err)
 		}
 
-		// 原顶级用户设为代理：沿 parent_id 树把全部下级的 agent_id 改挂到新代理（本人不自挂）；
+		// 原顶级用户设为代理：沿 parent_id 树把全部下级的 agent_id 改挂到新代理（本人已在上方自挂）；
 		// 非顶级用户的下级仍随原上级代理链，不随本次变更
 		if user.ParentID == 0 {
 			ids, err := svcUser.SubtreeUserIDs(ctx, tx, uint(agent.UserID))

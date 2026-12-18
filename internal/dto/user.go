@@ -14,9 +14,8 @@ type UserRow struct {
 	Nickname      string  `json:"nickname"`
 	Avatar        string  `json:"avatar"`
 	Type          int     `json:"type"`
-	AgentID       int64   `json:"-"`             // 业务库 aa_user.agent_id（指向主库 promotion_agent.id），仅供服务层跨库补全不外抛
+	AgentID       int64   `json:"agent_id"`      // 所属代理用户 ID：业务库 aa_user.agent_id 指向主库 promotion_agent.id，代理记录主键即绑定用户 ID，0 表示无代理
 	IsAgent       int     `json:"-"`             // 业务库 aa_user.is_agent（1=代理），仅供服务端判定代理用户，不外抛
-	AgentUserID   int64   `json:"agent_user_id"` // 所属代理用户ID：按 AgentID 到主库 promotion_agent.user_id 补全，0 表示无代理
 	IsAgentUser   bool    `json:"is_agent_user"` // 代理用户：aa_user.is_agent=1，前端按此将 ID 显示为橘色
 	Status        int     `json:"status"`
 	Country       string  `json:"country"` // 国家名称（中文）：按 aa_user.country_id 关联 aa_country_all.name_zh 查出，无国家时为空

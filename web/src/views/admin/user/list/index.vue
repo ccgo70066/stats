@@ -187,7 +187,8 @@ const tableManager = useTableManager({
             },
             {
                 label: t('user.list.agentUserId'),
-                prop: 'agent_user_id',
+                // 代理记录主键即绑定用户 ID，aa_user.agent_id 直接就是代理用户 ID，筛选同样直接下推真实列
+                prop: 'agent_id',
                 align: 'center',
                 operator: 'eq',
                 width: 130,
