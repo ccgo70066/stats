@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// StatsUserReportHandler 推广后台用户统计控制器：按用户聚合统计宽表，默认剔主播、可筛类型，只读 + CSV 导出
+// StatsUserReportHandler 推广后台用户统计控制器：按用户聚合统计宽表，只统计普通用户（剔主播与代理），只读 + CSV 导出
 type StatsUserReportHandler struct {
 	*handler.Handler[biz.StatUserDaily]
 	svc        *svcStats.UserReportService
@@ -59,18 +59,18 @@ func (h *StatsUserReportHandler) Export(c *gin.Context) {
 			return
 		}
 	}
-	titles := []string{"日期", "用户ID", "用户信息", "用户类型", "上级ID", "渠道充值金额", "数字币充值", "信用卡充值", "饰品充值",
+	titles := []string{"日期", "用户ID", "用户信息", "国家", "用户类型", "上级ID", "渠道充值金额", "数字币充值", "信用卡充值", "饰品充值",
 		"后台充值金额", "福利金额", "免费箱子金额", "roll房奖励", "后台奖励发放", "充值奖励金额", "充值方式奖励金额",
 		"库存", "余额", "提货", "用户盈亏", "注册时间", "最后登录时间"}
 	data := make([][]string, 0, len(rows)+1)
 	for _, r := range rows {
-		data = append(data, userReportCSVRow(r.Date, r.UserID, r.Nickname, userReportTypeLabel(r.UserType, r.IsAgent), r.ParentID,
+		data = append(data, userReportCSVRow(r.Date, r.UserID, r.Nickname, r.Country, userReportTypeLabel(r.UserType, r.IsAgent), r.ParentID,
 			r.RechargeAmount, r.RechargeCoin, r.RechargeCard, r.RechargeSkin, r.RechargeAdmin,
 			r.WelfareTotal, r.WelfareFreeBox, r.WelfareRoll, r.WelfareGrant, r.BonusPromo, r.BonusMethod,
 			r.InventoryEnd, r.BalanceEnd, r.PickupAmount, r.ProfitLoss, r.JoinTime, r.LoginTime))
 	}
 	if summary != nil {
-		data = append(data, userReportCSVRow("", 0, "总计", "", 0,
+		data = append(data, userReportCSVRow("", 0, "总计", "", "", 0,
 			summary.RechargeAmount, summary.RechargeCoin, summary.RechargeCard, summary.RechargeSkin, summary.RechargeAdmin,
 			summary.WelfareTotal, summary.WelfareFreeBox, summary.WelfareRoll, summary.WelfareGrant, summary.BonusPromo, summary.BonusMethod,
 			summary.InventoryEnd, summary.BalanceEnd, summary.PickupAmount, summary.ProfitLoss, "", ""))
@@ -78,7 +78,7 @@ func (h *StatsUserReportHandler) Export(c *gin.Context) {
 	writeReportCSV(c, "user_report", titles, data)
 }
 
-func userReportCSVRow(date string, userID int64, nickname, typeLabel string, parentID int64,
+func userReportCSVRow(date string, userID int64, nickname, country, typeLabel string, parentID int64,
 	recharge, coin, card, skin, admin, welfare, freeBox, roll, grant, bonusPromo, bonusMethod float64,
 	inventory, balance *float64, pickup float64, profitLoss *float64, joinTime, loginTime string) []string {
 	idText := ""
@@ -89,7 +89,7 @@ func userReportCSVRow(date string, userID int64, nickname, typeLabel string, par
 	if parentID > 0 {
 		parentText = csvNum(parentID)
 	}
-	return []string{date, idText, nickname, typeLabel, parentText,
+	return []string{date, idText, nickname, country, typeLabel, parentText,
 		csvNum(recharge), csvNum(coin), csvNum(card), csvNum(skin), csvNum(admin),
 		csvNum(welfare), csvNum(freeBox), csvNum(roll), csvNum(grant), csvNum(bonusPromo), csvNum(bonusMethod),
 		csvOpt(inventory), csvOpt(balance), csvNum(pickup), csvOpt(profitLoss), joinTime, loginTime}

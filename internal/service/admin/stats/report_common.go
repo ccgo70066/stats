@@ -31,14 +31,13 @@ type ReportFilter struct {
 	codes     []string // 可见∩筛选的业务员编码；nil=不受限
 	userID    int64    // 用户 ID 精确检索
 	nickname  string   // 昵称模糊检索
-	userTypes []int64  // 用户统计类型筛选：1=用户 2=主播 3=代理（用户中的 is_agent）；空=默认剔主播
 	sortField string
 	sortOrder string
 	page      int
 	limit     int // 0=不分页（导出）
 }
 
-// BuildReportFilter 从通用查询选项解析报表过滤器：日期 / 检索 / 类型直取，
+// BuildReportFilter 从通用查询选项解析报表过滤器：日期 / 检索直取，
 // 级联筛选经 resolve 解析为编码集合后与数据权限 permCodes 取交集。
 // permCodes 取自 VisibleChannelCodes：nil=超管不受限，空切片=未绑定任何业务员（零可见，shortCircuited=true）
 func BuildReportFilter(ctx context.Context, opts service.Options, permCodes []string, resolve CodesResolver) (f *ReportFilter, shortCircuited bool, err error) {
@@ -78,8 +77,6 @@ func BuildReportFilter(ctx context.Context, opts service.Options, permCodes []st
 				}
 			case "nickname":
 				f.nickname = strings.TrimSpace(valueToString(w.Value))
-			case "user_type":
-				f.userTypes = append(f.userTypes, valueToAnyIDs(w.Value)...)
 			}
 		}
 	}

@@ -192,13 +192,20 @@ const tableManager = useTableManager({
                 showOverflowTooltip: true,
             },
             {
+                label: t('stats.userreport.country'),
+                prop: 'country',
+                align: 'center',
+                operator: false,
+                sortable: false,
+                width: 110,
+                showOverflowTooltip: true,
+            },
+            {
                 label: t('stats.userreport.userType'),
                 prop: 'user_type',
                 align: 'center',
-                // 用户类型筛选：空=默认剔主播（1用户/2主播/3代理）；后端按 user_type + is_agent 组合下推
-                operator: 'IN',
-                comSearchRender: 'select',
-                dict: { 1: t('stats.userreport.typeNormal'), 2: t('stats.userreport.typeAnchor'), 3: t('stats.userreport.typeAgent') },
+                // 只统计普通用户（后端固定剔主播与代理），类型列仅展示不参与筛选
+                operator: false,
                 sortable: false,
                 width: 100,
                 render: 'customTemplate',
@@ -220,9 +227,9 @@ const tableManager = useTableManager({
             { label: t('stats.userreport.inventoryEnd'), prop: 'inventory_end', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             { label: t('stats.userreport.balanceEnd'), prop: 'balance_end', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             { label: t('stats.userreport.pickupAmount'), prop: 'pickup_amount', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.userreport.profitLoss'), prop: 'profit_loss', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.userreport.joinTime'), prop: 'join_time', align: 'center', operator: false, sortable: false, width: 160 },
-            { label: t('stats.userreport.loginTime'), prop: 'login_time', align: 'center', operator: false, sortable: false, width: 160 },
+            { label: t('stats.userreport.profitLoss'), prop: 'profit_loss', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
+            { label: t('stats.userreport.joinTime'), prop: 'join_time', align: 'center', operator: false, sortable: 'custom', width: 160 },
+            { label: t('stats.userreport.loginTime'), prop: 'login_time', align: 'center', operator: false, sortable: 'custom', width: 160 },
         ],
         filter: {
             sort: 'date',

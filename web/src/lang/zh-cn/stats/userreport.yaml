@@ -1,5 +1,6 @@
 userId: 用户ID
 userInfo: 用户信息
+country: 国家
 userType: 用户类型
 typeNormal: 用户
 typeAnchor: 主播

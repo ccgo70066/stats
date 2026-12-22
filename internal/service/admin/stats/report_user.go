@@ -16,6 +16,7 @@ type UserReportRow struct {
 	UserID         int64    `json:"user_id" gorm:"column:user_id"`
 	Nickname       string   `json:"nickname" gorm:"column:nickname"`
 	Avatar         string   `json:"avatar" gorm:"column:avatar"`
+	Country        string   `json:"country" gorm:"column:country"`
 	UserType       int      `json:"user_type" gorm:"column:user_type"`
 	IsAgent        int      `json:"is_agent" gorm:"column:is_agent"`
 	ParentID       int64    `json:"parent_id" gorm:"column:parent_id"`
@@ -52,25 +53,19 @@ func NewUserReportService(repo *repoStats.StatReportRepository) *UserReportServi
 	}
 }
 
-// userReportTypeCond 类型筛选（单选）：未筛选默认剔主播；主播走互补条件；代理为用户中的 is_agent
-func userReportTypeCond(userTypes []int64) string {
-	if len(userTypes) == 0 {
-		return repoStats.UserRowCond
-	}
-	switch userTypes[0] {
-	case biz.UserTypeAnchor:
-		return repoStats.AnchorRowCond
-	case biz.UserTypeUser:
-		return repoStats.UserRowCond + " AND IFNULL(u.`type`, 1) = 1"
-	default:
-		return repoStats.UserRowCond + " AND IFNULL(u.`is_agent`, 0) = 1"
-	}
-}
+// userReportRowCond 只统计普通用户：共享条件剔主播，再剔代理（当前 is_agent 与建行时点冻结为代理的行），
+// 代理数值归「代理统计新」页；不提供类型筛选，与主后台用户统计口径一致
+const userReportRowCond = repoStats.UserRowCond + " AND IFNULL(u.`is_agent`, 0) = 0 AND d.`user_type` <> 3"
+
+// userReportJoin 在国家名表关联出注册 IP 定位的国家，中文名优先、缺失回落英文名再回落原_name
+var userReportJoin = statJoin +
+	" LEFT JOIN `" + biz.CountryAll{}.TableName() + "` ca ON ca.`id` = u.`country_id`"
 
 // userReportSelect 明细行 SELECT：当日金额/计数直接取宽表列，快照未固化置 null
 func userReportSelect() string {
 	return "DATE_FORMAT(d.`stat_date`, '%Y-%m-%d') AS `stat_date`, d.`user_id`, " +
 		"IFNULL(u.`nickname`, '') AS `nickname`, IFNULL(u.`avatar`, '') AS `avatar`, " +
+		"COALESCE(NULLIF(ca.`name_zh`, ''), NULLIF(ca.`name_en`, ''), ca.`name`, '') AS `country`, " +
 		"IFNULL(u.`type`, 1) AS `user_type`, IFNULL(u.`is_agent`, 0) AS `is_agent`, IFNULL(u.`parent_id`, 0) AS `parent_id`, " +
 		"d.`recharge_amount`, d.`recharge_coin`, d.`recharge_card`, d.`recharge_skin`, d.`recharge_admin`, " +
 		"d.`welfare_free_box`, d.`welfare_roll`, d.`welfare_admin_grant`, d.`recharge_bonus_promo`, d.`recharge_bonus_method`, " +
@@ -81,10 +76,10 @@ func userReportSelect() string {
 		"DATE_FORMAT(u.`login_time`, '%Y-%m-%d %H:%i:%s') AS `login_time`"
 }
 
-// applyUser 基础条件 + 类型 + 检索
+// applyUser 普通用户基础条件 + 检索
 func (f *ReportFilter) applyUser(w *condWriter) {
 	f.applyBase(w)
-	w.add(userReportTypeCond(f.userTypes))
+	w.add(userReportRowCond)
 	if f.userID > 0 {
 		w.add("d.`user_id` = ?", f.userID)
 	}
@@ -101,7 +96,7 @@ func (s *UserReportService) UserList(ctx context.Context, f *ReportFilter) ([]Us
 
 	var total int64
 	if err := s.db().WithContext(ctx).Raw(
-		"SELECT COUNT(*) FROM `"+statDailyTable+"` d "+statJoin+" WHERE "+where,
+		"SELECT COUNT(*) FROM `"+statDailyTable+"` d "+userReportJoin+" WHERE "+where,
 		base.args...).Scan(&total).Error; err != nil {
 		return nil, 0, nil, err
 	}
@@ -109,7 +104,7 @@ func (s *UserReportService) UserList(ctx context.Context, f *ReportFilter) ([]Us
 		return nil, 0, nil, nil
 	}
 
-	sql := "SELECT " + userReportSelect() + " FROM `" + statDailyTable + "` d " + statJoin +
+	sql := "SELECT " + userReportSelect() + " FROM `" + statDailyTable + "` d " + userReportJoin +
 		" WHERE " + where + " ORDER BY " + userReportOrderSQL(f.sortField, f.sortOrder)
 	listArgs := base.args
 	if f.limit > 0 {
@@ -201,7 +196,8 @@ func finalizeUserRow(r *UserReportRow) {
 	r.ProfitLoss = &v
 }
 
-// userReportOrderSQL 排序白名单（Excel：支持充值/后台充值/提货/库存/余额排序），默认统计日降序 + 用户托底保证分页稳定
+// userReportOrderSQL 排序白名单（Excel：支持充值/后台充值/提货/库存/余额/用户盈亏/注册与最后登录时间排序），
+// 默认统计日降序 + 用户托底保证分页稳定
 func userReportOrderSQL(sortField, sortOrder string) string {
 	order := " DESC"
 	if strings.EqualFold(sortOrder, "asc") {
@@ -221,6 +217,8 @@ func userReportOrderSQL(sortField, sortOrder string) string {
 		return "d.`user_id`" + order + ", d.`stat_date` DESC"
 	case "date":
 		return "d.`stat_date`" + order + ", d.`user_id` DESC"
+	case "join_time", "login_time":
+		return "u.`" + sortField + "`" + order + ", d.`stat_date` DESC, d.`user_id` DESC"
 	}
 	return "d.`stat_date` DESC, d.`user_id` DESC"
 }
