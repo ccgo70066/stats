@@ -21,6 +21,7 @@ import (
 	"github.com/ai-go-hub/ai-go-admin/internal/service"
 	svcStats "github.com/ai-go-hub/ai-go-admin/internal/service/admin/stats"
 	svcUser "github.com/ai-go-hub/ai-go-admin/internal/service/admin/user"
+	"github.com/ai-go-hub/ai-go-admin/pkg/util"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -378,8 +379,8 @@ func (s *PromotionAgentService) AddUser(ctx context.Context, req dto.AgentAddUse
 		return errors.New("user not found or no permission")
 	}
 
-	// 代理记录主键直接使用用户 ID，与存量迁移数据口径（promotion_agent.id = user_id）对齐
-	agent := model.PromotionAgent{ID: uint(req.UserID), UserID: req.UserID, Code: code, Status: true, AddAdminID: adminID}
+	// 代理记录主键直接使用用户 ID，与存量迁移数据口径（promotion_agent.id = user_id）对齐；新代理等级默认为 1
+	agent := model.PromotionAgent{ID: uint(req.UserID), UserID: req.UserID, Code: code, Status: true, AddAdminID: adminID, Level: util.Ptr(1)}
 	if err := gorm.G[model.PromotionAgent](db).Create(ctx, &agent); err != nil {
 		return fmt.Errorf("create agent record failed: %w", err)
 	}

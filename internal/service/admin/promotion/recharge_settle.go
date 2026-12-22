@@ -68,13 +68,13 @@ func (s *RechargeSettle) Settle(ctx context.Context, msg dto.RechargeSettleMessa
 			return fmt.Errorf("lock promoter %q: %w", code, err)
 		}
 
-		rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(channel.Level)))
+		scoreBefore := util.FromPtr(channel.Score)
+		rate, err := settleRate(ctx, tx, int64(util.FromPtr(channel.Level)), scoreBefore)
 		if err != nil {
 			return err
 		}
 		income := roundMoney(msg.Amount * rate / 100)
 
-		scoreBefore := util.FromPtr(channel.Score)
 		scoreAfter := scoreBefore + msg.Amount
 		balanceBefore, balanceAfter := channel.Balance, channel.Balance+income
 
@@ -153,17 +153,35 @@ func createSettleLogs(ctx context.Context, tx *gorm.DB, channelID int64, amount,
 	return nil
 }
 
-// giveRateOfLevel 取指定等级的赠送比例（百分数），等级未配置或已禁用时按 0 处理
-func giveRateOfLevel(ctx context.Context, tx *gorm.DB, level int64) (float64, error) {
+// giveRateOfLevel 取指定等级的赠送比例（百分数）与等级是否命中配置，第二个返回值区分「比例为 0」与「等级未配置或已禁用」
+func giveRateOfLevel(ctx context.Context, tx *gorm.DB, level int64) (float64, bool, error) {
 	got, err := gorm.G[model.PromotionLevel](tx).
 		Where("level = ? AND status = ?", level, true).First(ctx)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, nil
+		return 0, false, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("query gift ratio of level %d: %w", level, err)
+		return 0, false, fmt.Errorf("query gift ratio of level %d: %w", level, err)
 	}
-	return got.GiveRate, nil
+	return got.GiveRate, true, nil
+}
+
+// settleRate 取本笔充值的赠送比例：档案等级能命中启用配置即按其比例；
+// 命中不到（含新建档案时尚未落级的 0 级、该等级被停用）回落按充值前经验已达的启用等级取档，避免首笔按 0% 结算
+func settleRate(ctx context.Context, tx *gorm.DB, level int64, score float64) (float64, error) {
+	rate, found, err := giveRateOfLevel(ctx, tx, level)
+	if err != nil || found {
+		return rate, err
+	}
+	reached, err := reachLevel(ctx, tx, score)
+	if err != nil {
+		return 0, err
+	}
+	if reached == level {
+		return 0, nil
+	}
+	rate, _, err = giveRateOfLevel(ctx, tx, reached)
+	return rate, err
 }
 
 // reachLevel 按变更后经验取已达到的最高启用等级（门槛不超过经验），无任何门槛满足时归 0
@@ -200,14 +218,14 @@ func (s *RechargeSettle) settleAgent(ctx context.Context, tx *gorm.DB, agentID i
 	}
 	agentID = int64(agent.ID)
 
-	rate, err := giveRateOfLevel(ctx, tx, int64(util.FromPtr(agent.Level)))
+	scoreBefore := util.FromPtr(agent.Score)
+	rate, err := settleRate(ctx, tx, int64(util.FromPtr(agent.Level)), scoreBefore)
 	if err != nil {
 		return err
 	}
 	income := roundMoney(amount * rate / 100)
 
 	// 充值流水累加到 total_recharge 并按 1:1 同步累加积分 score，本笔收益分别累加到 balance 与 total_amount（与业务员口径一致）
-	scoreBefore := util.FromPtr(agent.Score)
 	scoreAfter := scoreBefore + amount
 	balanceBefore, balanceAfter := agent.Balance, agent.Balance+income
 
