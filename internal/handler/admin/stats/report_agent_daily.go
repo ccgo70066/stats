@@ -62,7 +62,7 @@ func (h *StatsAgentDailyHandler) Export(c *gin.Context) {
 	}
 	titles := []string{"用户ID", "用户信息", "注册时间", "日期", "今日充值", "代理消费统计", "代理库存", "代理提货",
 		"代理退回金额", "今日新增下级用户", "今日下级用户充值", "下级用户总数", "下级用户总充值", "下级用户后台充值",
-		"今日下级受益", "下级总收益"}
+		"今日分成", "总分成"}
 	data := make([][]string, 0, len(rows)+1)
 	for i := range rows {
 		data = append(data, agentDailyCSVRow(&rows[i]))

@@ -154,13 +154,14 @@ const tableManager = useTableManager({
             { label: t('stats.agentdaily.inventoryEnd'), prop: 'inventory_end', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             { label: t('stats.agentdaily.pickupAmount'), prop: 'pickup_amount', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
             { label: t('stats.agentdaily.returnAmount'), prop: 'return_amount', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.agentdaily.subUserCount'), prop: 'sub_user_count', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
-            { label: t('stats.agentdaily.subRechargeAmount'), prop: 'sub_recharge_amount', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.agentdaily.subTotalCount'), prop: 'sub_total_count', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => int(v) },
+            // 下级人数/下级充值/分成按业务源现算（注册与充值发生即计入），无法进 SQL 排序
+            { label: t('stats.agentdaily.subUserCount'), prop: 'sub_user_count', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => int(v) },
+            { label: t('stats.agentdaily.subRechargeAmount'), prop: 'sub_recharge_amount', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
+            { label: t('stats.agentdaily.subTotalCount'), prop: 'sub_total_count', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => int(v) },
             // 累计列为该代理截至统计日的历史累计，非区间求和，不提供排序（排序需按行取末日值）
             { label: t('stats.agentdaily.subRechargeCum'), prop: 'sub_recharge_cum', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
             { label: t('stats.agentdaily.subAdminCum'), prop: 'sub_admin_cum', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
-            { label: t('stats.agentdaily.rewardToday'), prop: 'reward_today', align: 'center', operator: false, sortable: 'custom', formatter: (_r, _c, v) => money(v) },
+            { label: t('stats.agentdaily.rewardToday'), prop: 'reward_today', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
             { label: t('stats.agentdaily.rewardCum'), prop: 'reward_cum', align: 'center', operator: false, sortable: false, formatter: (_r, _c, v) => money(v) },
         ],
         filter: {
