@@ -8,6 +8,7 @@ import (
 type PromotionAgent struct {
 	ID                uint               `gorm:"comment:ID;type:bigint;primarykey;autoIncrement" json:"id"`
 	UserID            int64              `gorm:"comment:绑定用户;type:bigint;not null;default:0" json:"user_id"`
+	UserNickname      string             `gorm:"-" json:"user_nickname,omitempty"` // 绑定用户昵称：跨库无关联，列表查询时按 user_id 从业务库 aa_user 批量补出
 	CompanyID         int64              `gorm:"comment:公司;type:bigint;not null;default:0;index" json:"company_id"`
 	PromotionCompany  *PromotionCompany  `gorm:"foreignKey:CompanyID;references:ID" json:"promotion_company,omitempty"`
 	PromoterID        int64              `gorm:"comment:业务部门;type:bigint;not null;default:0;index" json:"promoter_id"`

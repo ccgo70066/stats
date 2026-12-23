@@ -1,5 +1,6 @@
 userId: user_id
 agentUserId: agent user id
+userNickname: Nickname
 code: code
 companyName: company
 promoterName: department

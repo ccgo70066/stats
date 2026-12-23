@@ -149,6 +149,15 @@ const tableManager = useTableManager({
         column: [
             { type: 'selection', align: 'center', operator: false },
             { label: t('promotion.agent.agentUserId'), prop: 'user_id', align: 'center', operator: 'eq', sortable: 'custom' },
+            // 用户昵称：后端按 user_id 跨库从业务库 aa_user 批量补出，非主库列，不参与查询与排序；默认隐藏，可在列显示中勾选
+            {
+                label: t('promotion.agent.userNickname'),
+                prop: 'user_nickname',
+                align: 'center',
+                operator: false,
+                showOverflowTooltip: true,
+                show: false,
+            },
             // 公司 → 业务部门 三级联动筛选专用隐藏列（业务员级见下方「业务员推广码」之后的隐藏列）：
             // 严格级联（未选上级禁用下级、上级变化清空下级），选项由各 options 接口按角色数据权限收窄，绑定身份时对应层级自动锁定并隐藏
             {
@@ -194,7 +203,7 @@ const tableManager = useTableManager({
                     },
                 },
             },
-            // 列表展示字段按需求顺序：所属公司、所属部门、所属业务员、业务员推广码、代理用户ID、积分、代理等级、累计充值、累计人数、总分成、分成余额、状态、成为代理时间
+            // 列表展示字段按需求顺序：所属公司、所属部门、所属业务员、业务员推广码、代理用户ID、用户昵称、积分、代理等级、累计充值、累计人数、总分成、分成余额、状态、成为代理时间
             // 所属公司 / 所属部门 / 所属业务员 均由 code 关联到业务员后取其归属（promotion_channel → 公司/业务部门），不参与查询（查询由下方隐藏列承担）
             {
                 label: t('promotion.agent.agentCompany'),

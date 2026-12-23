@@ -33,6 +33,17 @@ func NewPromotionAgentHandler(svc *svcPromotion.PromotionAgentService) *Promotio
 			FilterWheres: func(ctx context.Context, groups []service.WhereGroup) ([]service.WhereGroup, error) {
 				return svcPromotion.ExpandAgentCascadeWheres(ctx, groups)
 			},
+			// 列表加工：代理绑定用户在业务库，跨库无法 join，按本页 user_id 批量补出用户昵称
+			List: func(ctx context.Context, data any, opts service.Options) (any, error) {
+				agents, ok := data.([]model.PromotionAgent)
+				if !ok {
+					return data, nil
+				}
+				if err := svc.FillUserNicknames(ctx, agents); err != nil {
+					return nil, err
+				}
+				return agents, nil
+			},
 		}),
 		handler.WithOmitFields(handler.ActionFields{
 			Update: []string{"id"},

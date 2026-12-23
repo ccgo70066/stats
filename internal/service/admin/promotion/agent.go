@@ -67,6 +67,38 @@ func (s *PromotionAgentService) VisibleChannelCodes(ctx context.Context, adminID
 	return s.channelSvc.VisibleChannelCodes(ctx, adminID)
 }
 
+// FillUserNicknames 批量补全代理行的绑定用户昵称：代理在主库、用户在业务库，无法 join，
+// 按本页 user_id 集合一次查 aa_user；业务库未配置或用户行缺失时昵称留空，不阻断列表
+func (s *PromotionAgentService) FillUserNicknames(ctx context.Context, agents []model.PromotionAgent) error {
+	ids := make([]int64, 0, len(agents))
+	for _, a := range agents {
+		if a.UserID > 0 {
+			ids = append(ids, a.UserID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	bizDB := database.ExtraDB(repoUser.ExtraDBName)
+	if bizDB == nil {
+		return nil
+	}
+	users, err := gorm.G[biz.User](bizDB).Select("id", "nickname").Where("id IN ?", ids).Find(ctx)
+	if err != nil {
+		return err
+	}
+
+	nicknames := make(map[int64]string, len(users))
+	for _, u := range users {
+		nicknames[int64(u.ID)] = u.Nickname
+	}
+	for i := range agents {
+		agents[i].UserNickname = nicknames[agents[i].UserID]
+	}
+	return nil
+}
+
 // AssertAgentsVisible 校验目标代理是否全部在当前管理员的数据权限范围内（代理以 code 列即业务员编码归属），
 // 口径复用业务员服务的可见业务员集合，与代理列表完全一致
 func (s *PromotionAgentService) AssertAgentsVisible(ctx context.Context, adminID uint, pks []string) error {
