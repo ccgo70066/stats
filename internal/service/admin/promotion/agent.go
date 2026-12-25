@@ -346,7 +346,7 @@ func (s *PromotionAgentService) SetScore(ctx context.Context, pk string, levelID
 }
 
 // AddUser 将业务库用户添加为代理：以所选业务员名义创建代理记录，并同步变更用户的代理身份（is_agent=1）、
-// 可选的主播身份（type=2，记录获取时间与授予操作人）和所属业务员（channel_code）；
+// 可选的主播身份（type=2，记录获取时间与授予操作人）、所属业务员（channel_code）与推广来源（promotion_from）；
 // 用户清空上级 parent_id，agent_id 自挂为本人（代理记录主键即用户 ID），下级不随迁 parent_id / channel_code，
 // 无论用户原本是否为顶级，其全部下级改挂 agent_id 至新代理。
 // 数据权限沿用代理列表口径：目标业务员与用户当前所属业务员均须在可见范围内；已是代理拒绝重复添加。
@@ -417,7 +417,7 @@ func (s *PromotionAgentService) AddUser(ctx context.Context, req dto.AgentAddUse
 		return fmt.Errorf("create agent record failed: %w", err)
 	}
 
-	if err := s.applyUserAgentIdentity(ctx, bizDB, &agent, req.SetAnchor, adminID); err != nil {
+	if err := s.applyUserAgentIdentity(ctx, bizDB, &agent, req, adminID); err != nil {
 		// 补偿删除：业务库未变更，回收刚创建的代理记录；请求 ctx 已取消不影响回收执行
 		if _, delErr := gorm.G[model.PromotionAgent](database.DB()).
 			Where("id = ?", agent.ID).
@@ -457,10 +457,10 @@ func (s *PromotionAgentService) initAgentStats(ctx context.Context, bizDB *gorm.
 }
 
 // applyUserAgentIdentity 在业务库事务内变更用户身份：锁行复查代理身份，防并发重复添加；
-// 代理身份与所属业务员变更（is_agent / channel_code / 清空上级 / agent_id 自挂本人）恒常写入；
+// 代理身份与所属业务员变更（is_agent / channel_code / 清空上级 / agent_id 自挂本人 / promotion_from）恒常写入；
 // 无论用户原本是否为顶级，其子树内全部下级的 agent_id 改挂新建代理，与代理团队统计口径对齐；
 // 升级主播时记录身份获取时间与授予操作人，业务扩展表无该用户记录时补写默认主播权限，已有记录保留现有设置
-func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizDB *gorm.DB, agent *model.PromotionAgent, setAnchor bool, adminID uint) error {
+func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizDB *gorm.DB, agent *model.PromotionAgent, req dto.AgentAddUserRequest, adminID uint) error {
 	return bizDB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var user biz.User
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, "id = ?", agent.UserID).Error; err != nil {
@@ -474,12 +474,13 @@ func (s *PromotionAgentService) applyUserAgentIdentity(ctx context.Context, bizD
 		}
 
 		updates := map[string]any{
-			"is_agent":     1,
-			"channel_code": agent.Code,
-			"parent_id":    0,
-			"agent_id":     agent.UserID, // 代理记录主键即用户 ID，本人的 agent_id 自挂为自身
+			"is_agent":       1,
+			"channel_code":   agent.Code,
+			"parent_id":      0,
+			"agent_id":       agent.UserID, // 代理记录主键即用户 ID，本人的 agent_id 自挂为自身
+			"promotion_from": req.PromotionFrom,
 		}
-		upgradeAnchor := setAnchor && user.Type != biz.UserTypeAnchor
+		upgradeAnchor := req.SetAnchor && user.Type != biz.UserTypeAnchor
 		if upgradeAnchor {
 			now := time.Now()
 			updates["type"] = biz.UserTypeAnchor

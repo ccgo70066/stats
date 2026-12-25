@@ -253,9 +253,14 @@ export function saveAgentPayments(pk: string | number, data: { bank: ChannelPaym
 /**
  * 将用户添加为代理：后端以所选业务员名义创建代理记录，并同步变更用户的代理身份、
  * 可选的主播身份与所属业务员（已有上级/绑定代理时一并清空，仅变更本人）
- * @param data user_id=目标用户 ID，channel_id=目标业务员 ID，set_anchor=是否设置为主播
+ * @param data user_id=目标用户 ID，channel_id=目标业务员 ID，set_anchor=是否设置为主播，promotion_from=推广来源(0其它/1主播侧/2视频侧/3社群侧)
  */
-export function addAgentUser(data: { user_id: number; channel_id: number; set_anchor: boolean }) {
+export function addAgentUser(data: {
+    user_id: number
+    channel_id: number
+    set_anchor: boolean
+    promotion_from: number
+}) {
     return request(
         {
             url: `${agentControllerURL}add_user`,

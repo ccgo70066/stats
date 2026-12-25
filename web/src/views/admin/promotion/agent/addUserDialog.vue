@@ -44,6 +44,20 @@
             <el-form-item :label="t('promotion.agent.setAnchor')">
                 <el-switch v-model="form.setAnchor" />
             </el-form-item>
+            <!-- 推广来源：写入业务库 aa_user.promotion_from，默认其它 -->
+            <el-form-item :label="t('promotion.agent.promotionFrom')">
+                <el-select
+                    v-model="form.promotionFrom"
+                    :placeholder="placeholderOf(t('promotion.agent.promotionFrom'))"
+                >
+                    <el-option
+                        v-for="opt in promotionFromOptions"
+                        :key="opt.value"
+                        :label="opt.label"
+                        :value="opt.value"
+                    />
+                </el-select>
+            </el-form-item>
         </el-form>
         <template #footer>
             <el-button v-blur @click="manager.toggleForm()">{{ t('common.cancel') }}</el-button>
@@ -71,8 +85,16 @@ const emit = defineEmits<{ (e: 'refresh'): void }>()
 const { t } = useI18n()
 const submitting = ref(false)
 
-// 是否设置为主播默认开启
-const form = reactive({ userId: 0, channelId: 0, setAnchor: true })
+// 是否设置为主播默认开启；推广来源默认其它（0）
+const form = reactive({ userId: 0, channelId: 0, setAnchor: true, promotionFrom: 0 })
+
+// 推广来源选项，与后端 promotion_from 口径一致
+const promotionFromOptions = computed(() => [
+    { value: 1, label: t('promotion.agent.promotionFromAnchor') },
+    { value: 2, label: t('promotion.agent.promotionFromVideo') },
+    { value: 3, label: t('promotion.agent.promotionFromCommunity') },
+    { value: 0, label: t('promotion.agent.promotionFromOther') },
+])
 
 const placeholderOf = (field: string) => t('common.pleaseSelect', { field })
 
@@ -115,6 +137,7 @@ watch(
         form.userId = 0
         form.channelId = 0
         form.setAnchor = true
+        form.promotionFrom = 0
     }
 )
 
@@ -124,7 +147,12 @@ const submit = () => {
     if (!submittable.value) return
 
     submitting.value = true
-    addAgentUser({ user_id: form.userId, channel_id: form.channelId, set_anchor: form.setAnchor })
+    addAgentUser({
+        user_id: form.userId,
+        channel_id: form.channelId,
+        set_anchor: form.setAnchor,
+        promotion_from: form.promotionFrom,
+    })
         .then(() => {
             props.manager.toggleForm()
             emit('refresh')
